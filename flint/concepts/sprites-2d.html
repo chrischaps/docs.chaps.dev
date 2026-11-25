@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="2d-sprites"><a class="header" href="#2d-sprites">2D Sprites</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Flint’s 2D sprite system provides GPU-instanced flat-quad rendering for side-scrollers, top-down games, and any project that needs sprite-based visuals. It sits alongside the existing 3D billboard sprite pipeline but uses an orthographic camera and XY-plane alignment instead of camera-facing quads.</p>
 <h2 id="how-it-works"><a class="header" href="#how-it-works">How It Works</a></h2>
 <p>2D sprites render as axis-aligned quads on the XY plane using a dedicated <code>Sprite2dPipeline</code> in <code>flint-render</code>. The pipeline follows the same storage-buffer instancing pattern as the particle system — one draw call per texture batch, quads generated from <code>vertex_index</code> in the shader, no vertex buffers needed.</p>
@@ -278,7 +281,7 @@ run_1   = [64, 64, 64, 64]
 run_2   = [128, 64, 64, 64]
 run_3   = [192, 64, 64, 64]
 </code></pre>
-<p>Each region is <code>[x, y, width, height]</code> in pixel coordinates. The <code>AtlasRegistry</code> loads all <code>.atlas.toml</code> files from a directory and resolves region names to UV rectangles at runtime.</p>
+<p>Each region is <code>[x, y, width, height]</code> in pixel coordinates. The <code>AtlasRegistry</code> loads all <code>.atlas.toml</code> files from a directory and resolves region names to UV rectangles at runtime. A region that isn’t four whole numbers is skipped with a warning naming it, and so is any key the format doesn’t know (see <a href="scenes.html#a-key-belongs-to-the-header-above-it">A key belongs to the header above it</a>).</p>
 <h2 id="sprite-sheet-animation"><a class="header" href="#sprite-sheet-animation">Sprite Sheet Animation</a></h2>
 <p>The <code>flint-animation</code> crate provides frame-based sprite animation through <code>.sprite.toml</code> clip files and the <code>sprite_animator</code> component.</p>
 <h3 id="defining-clips"><a class="header" href="#defining-clips">Defining Clips</a></h3>
@@ -375,10 +378,10 @@ speed = 1.0
 <tr><th>Function</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>sprite_play(entity_id, clip_name)</code></td><td>Start playing a clip</td></tr>
-<tr><td><code>sprite_stop(entity_id)</code></td><td>Stop playback</td></tr>
-<tr><td><code>sprite_set_speed(entity_id, speed)</code></td><td>Set playback speed</td></tr>
-<tr><td><code>sprite_is_playing(entity_id)</code></td><td>Check if currently playing</td></tr>
+<tr><td><code>play_sprite(entity_id, clip_name)</code></td><td>Start playing a clip</td></tr>
+<tr><td><code>stop_sprite(entity_id)</code></td><td>Stop playback</td></tr>
+<tr><td><code>set_sprite_speed(entity_id, speed)</code></td><td>Set playback speed</td></tr>
+<tr><td><code>is_sprite_playing(entity_id)</code></td><td>Check if currently playing</td></tr>
 </tbody>
 </table>
 </div>
@@ -388,27 +391,27 @@ speed = 1.0
 </span>// Rhai script: character animation controller
 fn on_init() {
     let me = self_entity();
-    sprite_play(me, "idle");
+    play_sprite(me, "idle");
 }
 
 fn on_update() {
     let me = self_entity();
     let vx = 0.0;
 
-    if action_held("move_right") { vx = 1.0; }
-    if action_held("move_left")  { vx = -1.0; }
+    if is_action_pressed("move_right") { vx = 1.0; }
+    if is_action_pressed("move_left") { vx = -1.0; }
 
     if vx != 0.0 {
-        sprite_play(me, "run");
+        play_sprite(me, "run");
         set_field(me, "sprite", "flip_x", vx &lt; 0.0);
     } else {
-        sprite_play(me, "idle");
+        play_sprite(me, "idle");
     }
 }
 
 fn on_animation_end(clip) {
     if clip == "jump" {
-        sprite_play(self_entity(), "idle");
+        play_sprite(self_entity(), "idle");
     }
 }
 <span class="boring">}</span></code></pre>

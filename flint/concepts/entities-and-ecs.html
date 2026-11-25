@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="entities-and-ecs"><a class="header" href="#entities-and-ecs">Entities and ECS</a></h1>
-<p>Flint uses an Entity-Component-System (ECS) architecture, built on top of the <a href="https://crates.io/crates/hecs">hecs</a> crate. This page explains how entities, components, and IDs work in Flint.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>Flint uses an Entity-Component-System (ECS) architecture, with a world of its own (<code>flint-ecs</code>). This page explains how entities, components, and IDs work in Flint.</p>
 <h2 id="what-is-ecs"><a class="header" href="#what-is-ecs">What Is ECS?</a></h2>
 <p>In an ECS architecture:</p>
 <ul>
@@ -191,18 +194,20 @@
 <h2 id="entity-ids"><a class="header" href="#entity-ids">Entity IDs</a></h2>
 <p>Every entity gets a stable <code>EntityId</code> — a 64-bit integer that:</p>
 <ul>
-<li>Is unique within a scene</li>
-<li>Never gets recycled (monotonically increasing)</li>
-<li>Persists across save/load cycles</li>
-<li>Is deterministic (the same scene always produces the same IDs)</li>
+<li>Is unique within a world, and never reused by it (each world counts its own ids up from 1)</li>
+<li>Is deterministic: a scene spawns its entities in name order, so the same scene gives the same names the same ids every load, in this process or the next</li>
+<li>Is never reused across a scene transition or an editor’s reload either: the next world’s ids start past the last one’s, so an id a script kept names nothing in the new scene</li>
 </ul>
-<p>Internally, Flint maintains a bidirectional map (<code>BiMap</code>) between <code>EntityId</code> values and hecs <code>Entity</code> handles. This allows efficient lookup in both directions.</p>
+<p>The world keys everything by <code>EntityId</code>: an entity’s record (its name and components), its parent and its children. A name finds its id, and an id its name, in one map access.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>// From flint-core
 pub struct EntityId(pub u64);
 <span class="boring">}</span></code></pre>
-<p>When loading a saved scene, the ID counter is adjusted to be higher than any existing ID, preventing collisions when new entities are created.</p>
+<p>Ids are a world’s to hand out (<code>world.spawn(name)</code>); there is no way to make one on its own. An entity spawned with a given id (<code>spawn_with_id</code>) moves the world’s counter past it, so the next spawn can’t collide.</p>
+<p>The ids are the names’ ranks, so adding or renaming an entity moves the ids after it. Something that should stay the same while the scene is edited, such as a seed, comes from the entity’s name.</p>
+<h3 id="order"><a class="header" href="#order">Order</a></h3>
+<p>Everything that walks the world does it in a fixed order, the same every run: the entities with a component (<code>entities_with_component</code>) by id, which for a loaded scene is name order; all entities, their names and an entity’s children by name. Physics creates its bodies in that order, so a pile of dynamic bodies settles the same way every time a scene is loaded (<a href="https://github.com/chrischaps/flint-examples/blob/main/physics_pile.scene.toml"><code>flint-examples/physics_pile.scene.toml</code></a>).</p>
 <h2 id="named-entities"><a class="header" href="#named-entities">Named Entities</a></h2>
 <p>While entity IDs are the internal identifier, entities in Flint are also <strong>named</strong>. The name is the key in the scene file:</p>
 <pre><code class="language-toml">[entities.front_door]     # "front_door" is the name
@@ -243,11 +248,11 @@ parent = "main_hall"
 <ul>
 <li>Hierarchical transforms (child positions are relative to parent). A parent with no <code>transform</code> is a bare group: it moves nothing, and its children are placed relative to the nearest ancestors above it that have one</li>
 <li>Tree queries (“find all children of main_hall”)</li>
-<li>Cascading operations (deleting a parent removes children)</li>
+<li>Cascading operations: despawning an entity removes all its descendants with it (a child’s position is relative to its parent, so left behind it would jump). To keep a child, give it another parent first. <code>flint entity delete</code> refuses an entity with children unless given <code>--recursive</code></li>
 </ul>
 <h2 id="archetypes"><a class="header" href="#archetypes">Archetypes</a></h2>
 <p>An archetype is a named bundle of components that defines an entity “type”:</p>
-<pre><code class="language-toml"># schemas/archetypes/door.toml
+<pre><code class="language-toml"># schemas/examples/archetypes/door.toml (the examples' layer)
 [archetype.door]
 description = "A door entity"
 components = ["transform", "door"]
@@ -265,8 +270,11 @@ flint entity create --archetype door --name "vault_door" \
     --schemas schemas \
     --props '{"transform":{"position":[0,0,0]},"door":{"locked":true}}'
 
-# Delete an entity
-flint entity delete --name "vault_door" --scene levels/dungeon.scene.toml
+# Delete an entity (refused while it has children)
+flint entity delete vault_door --scene levels/dungeon.scene.toml
+
+# Delete an entity and everything under it
+flint entity delete vault_room --recursive --scene levels/dungeon.scene.toml
 
 # List entities in a scene
 flint query "entities" --scene levels/dungeon.scene.toml
@@ -274,6 +282,7 @@ flint query "entities" --scene levels/dungeon.scene.toml
 # Filter by archetype
 flint query "entities where archetype == 'door'" --scene levels/dungeon.scene.toml
 </code></pre>
+<p><code>create</code> and <code>delete</code> change one table in the file and leave every other line as it was, comments, order and <code>[prefabs]</code> included, so <code>git diff</code> shows only the entity added or removed. <code>create</code> writes the archetype, the parent and the <code>--props</code> you gave; the archetype’s defaults are filled in when the scene loads, as for an entity written by hand. Both commands load the edited text before writing it, so an edit that would break the scene (a parent that isn’t there, a field of the wrong type for its schema) is refused and the file is left alone. An entity made by a prefab instance has no table of its own: delete the <code>[prefabs.&lt;instance&gt;]</code> entry instead.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="schemas.html">Schemas</a> — how components and archetypes are defined</li>

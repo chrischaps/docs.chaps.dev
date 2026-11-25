@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_NOTES"],"enum":["NoteKind"],"fn":["begin","listen","listening","note","take","timed"],"struct":["FrameNote","Timing"]};

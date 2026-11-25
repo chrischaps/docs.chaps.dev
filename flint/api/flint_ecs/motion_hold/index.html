@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Who is drawn on ticks, and when a tick turns (#405, #873)."><title>flint_ecs::motion_hold - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_ecs" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module motion_hold</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_ecs/index.html">flint_<wbr>ecs</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module motion_<wbr>hold</a></h2><h3><a href="#constants">Module Items</a></h3><ul class="block"><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>ecs</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_ecs</a></div><h1>Module <span>motion_<wbr>hold</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_ecs/motion_hold.rs.html#1-125">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Who is drawn on ticks, and when a tick turns (#405, #873).</p>
+<p>The clock (<code>flint_core::step_clock::tick</code>, re-exported) and the
+hierarchy rule of <code>motion_hold</code>, shared by everything that draws a held
+entity: the renderer (its matrix, bones and lights,
+<code>flint_render::motion_hold</code>) and the particle sync (where a held emitter
+emits from). They live here, beside the world, so that crates which
+cannot see the renderer hold on the same frames it does.</p>
+</div></details><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.DEFAULT_RATE.html" title="constant flint_ecs::motion_hold::DEFAULT_RATE">DEFAULT_<wbr>RATE</a></dt><dd>The default rate of a <code>motion_hold</code> component: twelve drawings a second,
+on twos at 24 frames a second.</dd><dt><a class="constant" href="constant.TICK_EARLY.html" title="constant flint_ecs::motion_hold::TICK_EARLY">TICK_<wbr>EARLY</a></dt><dd>A tick lands this far (in ticks) early, so a time that sums to a whole tick
+a hair short in floating point (5 steps of 1/60 against 1/12) still counts
+as on it. A thousandth of a tick is 83 µs at 12 a second: far below a frame
+at any rate a film uses.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.held_rate.html" title="fn flint_ecs::motion_hold::held_rate">held_<wbr>rate</a></dt><dd>The rate <code>entity</code> is drawn at: its own <code>motion_hold</code>, or its nearest
+ancestor’s, else <code>whole</code> (the <code>[post_process]</code> rate, 0 for none). <code>None</code>
+when that comes to 0: it moves smoothly. Walks the parent chain only in a
+scene with a <code>motion_hold</code> somewhere.</dd><dt><a class="fn" href="fn.held_rates.html" title="fn flint_ecs::motion_hold::held_rates">held_<wbr>rates</a></dt><dd>The rate each held entity draws at this frame (see <a href="fn.held_rate.html" title="fn flint_ecs::motion_hold::held_rate"><code>held_rate</code></a>).
+Entities that end up at 0 are left out, so an empty map means nothing is
+held, and a scene with no component and no whole-frame rate walks nothing.</dd><dt><a class="fn" href="fn.held_time.html" title="fn flint_ecs::motion_hold::held_time">held_<wbr>time</a></dt><dd><code>time</code> held to the start of its tick: what time-driven styles see under a
+whole-frame hold. A rate of 0 gives <code>time</code> back.</dd><dt><a class="fn" href="fn.post_time.html" title="fn flint_ecs::motion_hold::post_time">post_<wbr>time</a></dt><dd>The post time as styles see it: game seconds wrapped at 100,000 s, in f32.
+Everything that ticks against the post time goes through this, so a hold
+and a boil fed the same seconds agree to the bit.</dd><dt><a class="fn" href="fn.tick.html" title="fn flint_ecs::motion_hold::tick">tick</a></dt><dd>Which tick <code>time</code> falls in at <code>rate</code> ticks a second: the clock with no
+glide, a step of <code>1 / rate</code>, counted from 0 (and <a href="constant.TICK_EARLY.html" title="constant flint_ecs::motion_hold::TICK_EARLY"><code>TICK_EARLY</code></a> early).
+<code>None</code> for a rate of 0 (or below, or not finite): nothing is held. Time
+before 0 is tick 0.</dd></dl></section></div></main></body></html>

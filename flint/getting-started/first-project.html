@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,68 +179,106 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="your-first-project"><a class="header" href="#your-first-project">Your First Project</a></h1>
-<p>This guide walks through creating a Flint project and building a simple scene using only CLI commands.</p>
+<p>This guide starts a Flint project with one command, renders and plays what it made, and then builds a second scene using only CLI commands.</p>
 <h2 id="initialize-a-project"><a class="header" href="#initialize-a-project">Initialize a Project</a></h2>
 <pre><code class="language-bash">flint init my-tavern
 </code></pre>
-<p>This creates a project directory with the standard structure:</p>
-<pre><code>my-tavern/
-├── schemas/
-│   ├── components/
-│   │   ├── transform.toml
-│   │   ├── bounds.toml
-│   │   └── door.toml
-│   ├── archetypes/
-│   │   ├── room.toml
-│   │   ├── door.toml
-│   │   ├── furniture.toml
-│   │   └── character.toml
-│   └── constraints/
-│       └── basics.toml
-├── levels/
-└── assets/
+<p>This writes a small, complete game project and prints what to do next:</p>
+<pre><code>Created Flint project `my-tavern` (walk template) in my-tavern
+
+  .gitignore                 what the engine writes while you work
+  AGENTS.md                  points other agents at CLAUDE.md
+  CLAUDE.md                  the guide to this project, for you and for agents
+  bundle.toml                packing rules for the web build
+  flint.toml                 the manifest: id, schemas, start scene, input, packages
+  config/input.toml          the game's input actions
+  renders/                   where renders go
+  scenes/main.scene.toml     a lit ring of stones, a [camera], and a player facing it
+  schemas/archetypes/        the game's own schemas: empty, the engine's are not copied
+  schemas/components/        the game's own schemas: empty, the engine's are not copied
+  scripts/hud.rhai           the HUD, drawn by the scene's hud_controller
+  scripts/lib/menu.rhai      the engine's menu helpers, copied
+  ui/pause.style.toml        the pause menu's look
+  ui/pause.ui.toml           the pause menu (Esc or Start), a UI document
+
+Next steps:
+  cd my-tavern
+  flint check
+  flint render scenes/main.scene.toml --output renders/main.png
+  flint play
 </code></pre>
-<p>The <code>schemas/</code> directory contains default component definitions, archetype bundles, and constraint rules. You’ll modify and extend these as your project grows.</p>
+<p>Run them. <code>flint render</code> draws the scene to a PNG with no window:</p>
+<p><img src="../images/init-walk.png" alt="The walk template’s first scene, rendered by the printed command: seven standing stones round a lit plinth at dusk"></p>
+<p>and <code>flint play</code> opens it as a game: WASD to walk, the mouse to look, Space to jump, H to hide the controls panel that <code>scripts/hud.rhai</code> draws, Esc (or a pad’s Start) to pause. The pause menu is a UI document, <code>ui/pause.ui.toml</code>: the arrows, a pad, the mouse or a finger choose among Resume, Restart and Quit, and Quit is how the window closes. The project’s <code>CLAUDE.md</code> says how to add a button.</p>
+<p>Three things about what you were given:</p>
+<ul>
+<li><strong><code>flint.toml</code> is the project.</strong> It names the schema directories, the start scene and the input config, and every <code>flint</code> command finds it by walking up from where it runs. That is why none of the commands on this page takes a <code>--schemas</code> flag, and why <code>flint play</code> needs no scene. See <a href="../guides/building-a-game-project.html#the-project-manifest">The Project Manifest</a>.</li>
+<li><strong>The game’s <code>schemas/</code> is empty.</strong> Components such as <code>transform</code>, <code>bounds</code> and <code>material</code> are the engine’s, and the manifest names the engine’s schema directory instead of copying it. By default that is the Flint checkout your <code>flint</code> was built from, named by path, so the project works at once on this machine. <a href="../guides/building-a-game-project.html">Building a Game Project</a> covers <code>--engine subtree</code>, which carries the engine inside the game’s own repository.</li>
+<li><strong><code>CLAUDE.md</code> is the map.</strong> It lists the loop, where each file lives, how to look up a component (<code>flint schema transform</code>) and where the script functions are documented. It is written for a coding agent and reads as well for a person.</li>
+</ul>
+<p><code>flint init my-game --template blank</code> starts from a lit ground and one box with no player, and <code>--template 2d</code> from flat sprites under an orthographic camera.</p>
 <h2 id="create-a-scene"><a class="header" href="#create-a-scene">Create a Scene</a></h2>
-<pre><code class="language-bash">flint scene create my-tavern/levels/tavern.scene.toml --name "The Rusty Flint Tavern"
+<p>A project holds any number of scenes. From inside the project, make a second one:</p>
+<pre><code class="language-bash">cd my-tavern
+flint scene create scenes/tavern.scene.toml --name "The Rusty Flint Tavern"
 </code></pre>
-<p>This creates an empty scene file:</p>
+<p>This creates a scene file with no entities:</p>
 <pre><code class="language-toml">[scene]
 name = "The Rusty Flint Tavern"
 version = "1.0"
 </code></pre>
+<h2 id="add-the-room-builder-layer"><a class="header" href="#add-the-room-builder-layer">Add the Room-Builder Layer</a></h2>
+<p>The rest of this page builds with <code>room</code> and <code>door</code>, two archetypes from the vocabulary the engine’s example scenes are written in. They are not part of the engine’s own schema set: they are a layer beside it, <code>schemas/examples</code> in the Flint checkout. Open <code>flint.toml</code> and add that folder after the engine’s, before the game’s own:</p>
+<pre><code class="language-toml">[project]
+id = "my_tavern"
+# was: schemas = ["/path/to/Flint/schemas", "schemas"]
+schemas = ["/path/to/Flint/schemas", "/path/to/Flint/schemas/examples", "schemas"]
+</code></pre>
+<p><code>flint schema room</code> now prints the archetype; before the edit it failed with <code>no component or archetype named `room` </code>. A game of your own would more likely define its own archetypes in <code>schemas/archetypes/</code> (<a href="../concepts/schemas.html#creating-custom-schemas">Schemas</a>); the layer is the quick way to follow along here.</p>
 <h2 id="add-rooms"><a class="header" href="#add-rooms">Add Rooms</a></h2>
 <p>Build out the space with room entities:</p>
 <pre><code class="language-bash">flint entity create --archetype room --name "main_hall" \
-    --scene my-tavern/levels/tavern.scene.toml \
-    --schemas my-tavern/schemas \
+    --scene scenes/tavern.scene.toml \
     --props '{"transform":{"position":[0,0,0]},"bounds":{"min":[-7,0,-5],"max":[7,4,5]}}'
 </code></pre>
-<p>The <code>--archetype room</code> flag tells Flint to create an entity with the components defined in <code>schemas/archetypes/room.toml</code> (transform + bounds). The <code>--props</code> flag provides the specific values.</p>
+<p><code>--archetype room</code> names an archetype from the layer you just added (<code>flint schema room</code> prints it), and <code>--props</code> gives the entity’s component values. A <code>bounds</code> component draws as a box.</p>
 <p>Add a kitchen connected to the main hall:</p>
 <pre><code class="language-bash">flint entity create --archetype room --name "kitchen" \
     --parent "main_hall" \
-    --scene my-tavern/levels/tavern.scene.toml \
-    --schemas my-tavern/schemas \
+    --scene scenes/tavern.scene.toml \
     --props '{"transform":{"position":[0,0,-9]},"bounds":{"min":[-4,0,-3],"max":[4,3.5,3]}}'
 </code></pre>
 <p>The <code>--parent</code> flag establishes a hierarchy — the kitchen is a child of the main hall.</p>
 <h2 id="add-a-door"><a class="header" href="#add-a-door">Add a Door</a></h2>
 <pre><code class="language-bash">flint entity create --archetype door --name "front_entrance" \
     --parent "main_hall" \
-    --scene my-tavern/levels/tavern.scene.toml \
-    --schemas my-tavern/schemas \
+    --scene scenes/tavern.scene.toml \
     --props '{"transform":{"position":[0,0,5]},"door":{"style":"hinged","locked":false}}'
 </code></pre>
 <h2 id="query-your-scene"><a class="header" href="#query-your-scene">Query Your Scene</a></h2>
 <p>See what you’ve built:</p>
-<pre><code class="language-bash">flint query "entities" --scene my-tavern/levels/tavern.scene.toml
+<pre><code class="language-bash">flint query "entities" --scene scenes/tavern.scene.toml
 </code></pre>
 <p>Filter for specific archetypes:</p>
-<pre><code class="language-bash">flint query "entities where archetype == 'door'" --scene my-tavern/levels/tavern.scene.toml
+<pre><code class="language-bash">flint query "entities where archetype == 'door'" --scene scenes/tavern.scene.toml
 </code></pre>
+<pre><code class="language-json">[
+  {
+    "id": 1,
+    "name": "front_entrance",
+    "archetype": "door",
+    "parent": "main_hall",
+    "components": [
+      "audio_trigger",
+      "transform",
+      "door"
+    ]
+  }
+]
+</code></pre>
+<p>The door has an <code>audio_trigger</code> you never wrote: it came from the <code>door</code> archetype’s defaults.</p>
 <h2 id="inspect-the-scene-file"><a class="header" href="#inspect-the-scene-file">Inspect the Scene File</a></h2>
-<p>The scene is plain TOML. Open <code>my-tavern/levels/tavern.scene.toml</code> and you’ll see:</p>
+<p>The scene is plain TOML. Open <code>scenes/tavern.scene.toml</code> and you’ll see your entities (the CLI writes each array one number to a line; they are folded here):</p>
 <pre><code class="language-toml">[scene]
 name = "The Rusty Flint Tavern"
 version = "1.0"
@@ -274,21 +312,20 @@ parent = "main_hall"
 position = [0, 0, 5]
 
 [entities.front_entrance.door]
-style = "hinged"
 locked = false
+style = "hinged"
+
+[entities.front_entrance.audio_trigger]
+on_interact = "door_open.ogg"
 </code></pre>
-<p>Everything is readable, editable, and diffable. You can modify this file directly — the CLI isn’t the only way to edit scenes.</p>
+<p>Everything is readable, editable, and diffable. You can modify this file directly — the CLI isn’t the only way to edit scenes, and <code>scenes/main.scene.toml</code>, which <code>flint init</code> wrote by hand, is the better model for a scene you mean to play: it has a <code>[camera]</code>, lights, materials and a player.</p>
 <h2 id="view-it"><a class="header" href="#view-it">View It</a></h2>
-<p>Launch the hot-reload viewer:</p>
-<pre><code class="language-bash">flint edit my-tavern/levels/tavern.scene.toml --watch --schemas my-tavern/schemas
+<p>Render it, as you did the first scene:</p>
+<pre><code class="language-bash">flint render scenes/tavern.scene.toml --output renders/tavern.png
 </code></pre>
-<p>A window opens showing your scene as colored boxes:</p>
-<ul>
-<li><strong>Blue</strong> wireframes for rooms</li>
-<li><strong>Orange</strong> boxes for doors</li>
-<li><strong>Green</strong> boxes for furniture</li>
-<li><strong>Yellow</strong> boxes for characters</li>
-</ul>
+<p>Or launch the hot-reload viewer:</p>
+<pre><code class="language-bash">flint edit scenes/tavern.scene.toml --watch
+</code></pre>
 <p>The viewer hot-reloads — any change to the scene file (from the CLI, a text editor, or an AI agent) updates the view instantly.</p>
 <p><strong>Camera controls:</strong></p>
 <div class="table-wrapper">
@@ -310,6 +347,7 @@ locked = false
 <ul>
 <li><a href="first-scene.html">Your First Scene</a> dives deeper into scene file structure</li>
 <li><a href="first-query.html">Querying Entities</a> covers the query language</li>
+<li><a href="../guides/building-a-game-project.html">Building a Game Project</a> covers the manifest, game schemas and carrying the engine as a subtree</li>
 <li><a href="../guides/building-a-tavern.html">Building a Tavern</a> walks through a complete scene build</li>
 </ul>
 

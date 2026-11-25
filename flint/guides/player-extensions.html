@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -183,6 +183,19 @@
 <p>An extension is a type that implements <code>flint_player::PlayerExtension</code>. Every method has a no-op default, so you implement only what you need. A player with no extensions behaves exactly as <code>flint-player</code> does.</p>
 <h2 id="a-game-binary"><a class="header" href="#a-game-binary">A Game Binary</a></h2>
 <p>The game crate depends on the engine crates by path, usually through a subtree at <code>engine/</code> (see <a href="building-a-game-project.html">Building a Game Project</a>). Any third-party crate that crosses the engine boundary (<code>egui</code>, <code>winit</code>, <code>wgpu</code>, <code>rhai</code>, <code>glam</code>) must use the <strong>same version as <code>engine/Cargo.toml</code></strong>. Otherwise two copies get linked and an <code>egui::Context</code> from one isn’t the other’s type. <code>rhai</code> needs its <code>sync</code> feature, as the engine uses it.</p>
+<p>The game’s workspace root names the engine’s two patches as well, on every platform. cargo applies <code>[patch]</code> only from the root of the workspace it builds, and a game’s build has its own root, not the engine’s:</p>
+<pre><code class="language-toml">[workspace]
+exclude = ["engine"]        # the subtree is a workspace of its own
+                            # (with `members = ["."]` added, cargo can't load the engine's crates)
+
+[dependencies]
+flint-player = { path = "engine/crates/flint-player" }
+
+[patch.crates-io]
+mach-dxcompiler-rs = { path = "engine/vendor/static-dxc" }   # Flint's DXC, linked into Windows builds
+egui-winit = { path = "engine/vendor/egui-winit" }            # the function the web build needs
+</code></pre>
+<p>Without the first line cargo stops before building anything, with <code>failed to select a version for the requirement `mach-dxcompiler-rs = "=0.1.947"` </code>. flint-render asks for exactly Flint’s DXC, which crates.io doesn’t have, so a game never links someone else’s in its place. <code>flint check</code> on the game names any line its root lacks (<code>missing-cargo-patch</code>). <a href="upgrading-the-engine.html#cargo">Upgrading the Engine</a> has the case of a lockfile that already holds crates.io’s copy.</p>
 <pre class="playground"><code class="language-rust">use flint_player::{ExtensionCtx, PlayerApp, PlayerExtension};
 use winit::event_loop::{ControlFlow, EventLoop};
 
@@ -195,8 +208,8 @@ impl PlayerExtension for MyGame {
     fn pre_update(&amp;mut self, ctx: &amp;mut ExtensionCtx) {
         // apply network state to ctx.world before scripts run
     }
-    fn ui(&amp;mut self, ctx: &amp;egui::Context) {
-        egui::Window::new("Inventory").show(ctx, |ui| { ui.label("empty"); });
+    fn ui(&amp;mut self, ui: &amp;mut egui::Ui) {
+        egui::Window::new("Inventory").show(ui, |ui| { ui.label("empty"); });
     }
 }
 
@@ -213,8 +226,9 @@ fn main() -&gt; anyhow::Result&lt;()&gt; {
         None,
         scene.scene.input_config.clone(),
     );
-    player.scene_camera = scene.camera.clone();
-    player.scene_post_process = scene.post_process.clone();
+    // The scene's [camera], [environment], [post_process], [living] and its
+    // tables (what ctx.scene_table reads), as flint-player takes them
+    player.apply_scene_settings(&amp;scene);
     player.set_schema_paths(dirs);
     player.add_extension(Box::new(MyGame));
 
@@ -223,7 +237,45 @@ fn main() -&gt; anyhow::Result&lt;()&gt; {
     event_loop.run_app(&amp;mut player)?;
     Ok(())
 }</code></pre>
-<p><code>PlayerApp</code> is a winit <code>ApplicationHandler</code>, so it runs directly with no wrapper. Set the same public fields <code>flint-player</code>’s <code>main.rs</code> sets for the features your scenes use: window size, environment and skybox, and <code>capture</code> for <code>--screenshot</code>-style runs. Pass the engine’s <code>schemas/</code> yourself, ahead of the game’s.</p>
+<p>On Windows a program’s main thread gets the stack its exe asks for, 1 MB unless the linker is told otherwise, where Linux and macOS give 8 MB. <code>flint</code> and <code>flint-player</code> ask for 8 MB in their build scripts, but a build script reaches only its own package’s binaries, and the engine’s <code>.cargo/config.toml</code> is read only by a cargo run inside the engine’s checkout. So a game binary asks for itself, in its crate’s <code>build.rs</code>:</p>
+<pre class="playground"><code class="language-rust">// build.rs: an 8 MB main-thread stack on Windows, as flint-player links
+use std::env;
+
+fn main() {
+    let target = |key: &amp;str| env::var(key).unwrap_or_default();
+    if target("CARGO_CFG_TARGET_OS") == "windows" {
+        match target("CARGO_CFG_TARGET_ENV").as_str() {
+            "msvc" =&gt; println!("cargo:rustc-link-arg-bins=/STACK:8388608"),
+            "gnu" =&gt; println!("cargo:rustc-link-arg-bins=-Wl,--stack,8388608"),
+            _ =&gt; {}
+        }
+    }
+}</code></pre>
+<p>A debug build’s frames are large: a stock <code>flint-player</code> playing a <code>flint init</code> scene needed 905 KB of a 1 MB stack, and a game’s own code, scripts and scenes add to that.</p>
+<p><code>PlayerApp</code> is a winit <code>ApplicationHandler</code>, so it runs directly with no wrapper. Set the same launch options <code>flint-player</code>’s <code>main.rs</code> sets for the features your scenes use, on <code>player.launch</code> (<code>window_size</code>, <code>msaa_sample_count</code>, <code>style_specs</code>, …), and <code>capture</code> for <code>--screenshot</code>-style runs. What the scene’s file says is <code>player.scene</code> (<code>SceneSettings</code>), which <code>apply_scene_settings</code> fills in. Pass the engine’s <code>schemas/</code> yourself, ahead of the game’s. The game itself, with no window, is <code>player.core</code> (a <code>GameCore</code>, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0117-player-subsystems-and-one-game-step.md">ADR 0117</a>): the world, its clock, scripts, physics, animation and particles are <code>player.core.world</code>, <code>player.core.clock</code>, <code>player.core.script</code> and so on, and each frame runs the core’s one frame order, the one <code>flint render --scripts</code> runs too.</p>
+<h3 id="what-the-player-links"><a class="header" href="#what-the-player-links">What the player links</a></h3>
+<p><code>flint-player</code>’s optional parts are Cargo features, all on by default, so a game that names the crate with no <code>features</code> key gets everything <code>flint play</code> has. A game that needs less, the web build of a small game say, turns the defaults off and names what its scenes use:</p>
+<pre><code class="language-toml">[dependencies]
+flint-player = { path = "engine/crates/flint-player", default-features = false, features = ["audio", "gamepad", "music"] }
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Feature</th><th>What it brings</th><th>Without it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>audio</code></td><td>The sound card (kira’s cpal backend)</td><td>The game runs silent</td></tr>
+<tr><td><code>gamepad</code></td><td>Pads and <code>rumble()</code> (gilrs)</td><td>No pad is seen; keyboard, mouse and touch still work</td></tr>
+<tr><td><code>debug-hud</code></td><td>The F3/F4 debug panels (<code>flint-debug-ui</code>), and with <code>living</code> the <code>debug</code> script module (the A/B and <code>commit_living</code>)</td><td>No debug surface: <code>compare_living</code> and the rest are “module not enabled” errors</td></tr>
+<tr><td><code>music</code></td><td>A <code>music_session</code>’s suite and <code>music_beat()</code> (<code>flint-music</code>)</td><td>The suite doesn’t play and the beat reads -1</td></tr>
+<tr><td><code>rhythm</code></td><td>A charted suite judged (<code>flint-rhythm</code>, the 1 kHz pad capture); turns on <code>music</code></td><td>A charted suite plays as music</td></tr>
+<tr><td><code>procgen</code></td><td>Assets made from <code>*.procgen.toml</code> specs, and <code>register_generators</code> (<code>flint-procgen</code>)</td><td>Every model and texture name is a file’s</td></tr>
+<tr><td><code>living</code></td><td>Living props, <code>[living]</code>, <code>[wooze]</code>, shallow wooze, woozy grass and the <code>wooze</code> and <code>living</code> script modules (and <code>debug</code> with <code>debug-hud</code>); turns on <code>procgen</code></td><td>The grove stands still</td></tr>
+<tr><td><code>profile</code></td><td>Tracy’s frame profiler (off by default)</td><td>The scopes compile to nothing</td></tr>
+</tbody>
+</table>
+</div>
+<p>A scene that uses a part the build left out prints one line when it’s entered, naming what won’t run, for example <code>[living] this player is built without the `living` feature: the scene's living props, [wooze] stand still</code>. With every default off the player links neither <code>flint-music</code> nor <code>flint-procgen</code>.</p>
 <h2 id="the-hooks"><a class="header" href="#the-hooks">The Hooks</a></h2>
 <div class="table-wrapper">
 <table>
@@ -232,20 +284,74 @@ fn main() -&gt; anyhow::Result&lt;()&gt; {
 </thead>
 <tbody>
 <tr><td><code>register_script_api(&amp;mut rhai::Engine)</code></td><td>Once, inside <code>add_extension</code></td><td>Native functions and types for scripts</td></tr>
+<tr><td><code>declare_script_api(&amp;mut ScriptApi)</code></td><td>Once, inside <code>add_extension</code>, after <code>register_script_api</code></td><td>Functions declared through Flint’s API builder: listed with the engine’s, integers taken for numbers</td></tr>
+<tr><td><code>register_generators(&amp;mut GeneratorRegistry)</code></td><td>Once, inside <code>add_extension</code></td><td>The game’s own <a href="#procgen-generators">procgen generators</a> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0119-game-generators-through-player-extensions.md">ADR 0119</a>)</td></tr>
 <tr><td><code>pre_update(&amp;mut ExtensionCtx)</code></td><td>Every frame, before the scripts’ <code>on_update</code></td><td>Writing the world, firing events, uploading meshes</td></tr>
+<tr><td><code>update(Stage, &amp;mut ExtensionCtx)</code></td><td>Every frame, at each <a href="#stages">stage</a>, after the engine’s own subsystems</td><td>Work that belongs after physics, after the scripts’ UI, before the renderer’s sync</td></tr>
+<tr><td><code>scene_loaded(&amp;mut ExtensionCtx)</code> / <code>scene_unloading(&amp;mut ExtensionCtx)</code></td><td>At the end of every scene’s entry; before a transition tears the scene down</td><td>Per-scene state: what names the scene’s entities</td></tr>
+<tr><td><code>script_modules() -&gt; &amp;[&amp;dyn ScriptModule]</code></td><td>Once, inside <code>add_extension</code></td><td>The game’s own <a href="#a-script-module-of-the-games-own">script module</a>, enabled for the whole run</td></tr>
+<tr><td><code>script_command(&amp;ScriptCommand, &amp;mut ExtensionCtx) -&gt; bool</code></td><td>Each script command, after the scene’s subsystems pass on it</td><td>Carrying out what the module’s functions queued</td></tr>
 <tr><td><code>on_window_event(&amp;WindowEvent) -&gt; bool</code></td><td>Every window event that egui didn’t take</td><td>Game input the scene’s input config can’t express</td></tr>
 <tr><td><code>on_key(&amp;KeyInput) -&gt; bool</code></td><td>Every key egui didn’t take, real or from <code>--input-script</code></td><td>Keys a capture should be able to press</td></tr>
-<tr><td><code>ui(&amp;egui::Context)</code></td><td>Every frame, inside the player’s egui pass</td><td>The game’s own panels and windows</td></tr>
+<tr><td><code>ui(&amp;mut egui::Ui)</code></td><td>Every frame, inside the player’s egui pass, with the frame’s root <code>Ui</code></td><td>The game’s own panels, windows and areas (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0121-extension-ui-takes-the-root-ui.md">ADR 0121</a>)</td></tr>
 <tr><td><code>fonts(&amp;mut egui::FontDefinitions)</code></td><td>Whenever the player installs egui’s fonts</td><td>Fonts the project’s <code>fonts/</code> folder can’t give</td></tr>
-<tr><td><code>debug_panels() -&gt; Vec&lt;String&gt;</code></td><td>When the player builds its debug panels: each scene load, and at <code>add_extension</code></td><td>Naming the game’s own <a href="debug-panels.html#adding-a-panel-from-a-game">debug panels</a> (ADR 0107)</td></tr>
+<tr><td><code>debug_panels() -&gt; Vec&lt;String&gt;</code></td><td>When the player builds its debug panels: each scene load, and at <code>add_extension</code></td><td>Naming the game’s own <a href="debug-panels.html#adding-a-panel-from-a-game">debug panels</a> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0107-debug-panels-from-the-game.md">ADR 0107</a>)</td></tr>
 <tr><td><code>debug_panel_ui(name, &amp;mut egui::Ui)</code></td><td>Every frame one of them is open, after <code>ui</code></td><td>Drawing that panel’s contents from the game’s state</td></tr>
 </tbody>
 </table>
 </div>
-<p>Extensions run in the order they were added.</p>
+<p>Extensions run in the order they were added. These are the hooks the engine’s own optional parts (the music, living props, the expression feed) are built on, as internal subsystems (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0117-player-subsystems-and-one-game-step.md">ADR 0117</a>), so a game’s Rust reaches the frame where they do.</p>
 <h3 id="script-functions"><a class="header" href="#script-functions">Script functions</a></h3>
 <p><code>register_script_api</code> gets the player’s Rhai engine. Flint’s own API is already registered, so a function with the same name and parameter types replaces Flint’s. The engine outlives scene transitions, so registrations last the whole run.</p>
 <p>The engine uses rhai’s <code>sync</code> feature, so a registered closure and everything it captures must be <code>Send + Sync</code>. Share state between the extension and its functions with <code>Arc&lt;Mutex&lt;_&gt;&gt;</code> or atomics.</p>
+<h3 id="declaring-functions"><a class="header" href="#declaring-functions">Declaring functions</a></h3>
+<p><code>declare_script_api</code> declares functions through the builder Flint’s own API uses (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0116-declared-script-api.md">ADR 0116</a>). Each gets a module, a one-line doc and a kind for each parameter, which converts the script’s value before your code runs: <code>Num</code> takes an int or a float, <code>Entity</code> a live entity (given <code>-1</code> or a despawned id it warns once and returns the empty value), <code>Str</code>, <code>Map</code>, <code>Array</code>, <code>Color</code> (<code>[r, g, b]</code> or <code>"#rrggbb"</code>), <code>Any</code> and more (<code>flint_script::api::builder::kind</code>). The body reaches the world through <code>call.world()</code> / <code>call.world_mut()</code>, which are a script error, not a panic, when there is no world:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn declare_script_api(&amp;mut self, api: &amp;mut flint_script::api::ScriptApi) {
+    use flint_script::api::builder::kind::{Entity, Num};
+    let mut m = api.module("kart");
+    m.func("boost", "Push the kart forward by this many m/s.")
+        .arg("kart", Entity)
+        .arg("speed", Num)
+        .run(|call, (kart, speed)| {
+            let world = call.world_mut()?;
+            // ... write the kart's velocity
+            Ok(())
+        });
+}
+<span class="boring">}</span></code></pre>
+<p>A declared function is listed with its parameters and doc by <code>app.core.script.api_listing()</code>, the data behind <code>flint script api</code>; a game binary prints its own listing from it. Functions from <code>register_script_api</code> keep working and are listed with their types only.</p>
+<h3 id="procgen-generators"><a class="header" href="#procgen-generators">Procgen generators</a></h3>
+<p>A game can bring generators the engine doesn’t ship: a <code>rock_v1</code> for a cave game, a <code>rune_v1</code> for its signage. Write one as <code>crates/flint-procgen/CONTRIBUTING.md</code> describes (a type implementing <code>flint_procgen::Generator</code>), then hand it to the player from <code>register_generators</code>:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use flint_procgen::GeneratorRegistry;
+
+impl PlayerExtension for CaveGame {
+    fn register_generators(&amp;mut self, registry: &amp;mut GeneratorRegistry) {
+        registry.register(Box::new(rock::RockGenerator));
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>The registry already holds the built-ins, and it’s the one the player resolves every scene’s <code>*.procgen.toml</code> specs through. A spec in the game’s <code>specs/</code> with <code>generator = "rock_v1"</code> then resolves like a tree: generated as the scene loads (or queued, under <code>--procgen-defer</code>), cached in memory and on the disk, and uploaded before the model loader looks for a file of that name. A generator registered under a built-in’s name replaces the built-in.</p>
+<p>Add the extension before the event loop starts. The first scene’s specs are resolved as it loads, and a spec resolved before its generator was registered has already fallen back to a file or a placeholder. Only the game’s binary knows these generators. The stock <code>flint-player</code> shows a placeholder for such a spec, and <code>flint gen</code>, <code>flint edit</code> and <code>flint render</code> build their registries from the built-ins alone.</p>
+<p>A complete game binary with one is in the engine: <code>cargo run -p flint-player --example cave_game</code> (<code>crates/flint-player/examples/cave_game/</code>).</p>
+<h3 id="styles"><a class="header" href="#styles">Styles</a></h3>
+<p>A game can bring a <a href="../concepts/stylize-passes.html">stylize pass</a> of its own, written in Rust as the engine’s styles are (#419): a <code>static</code> <code>StyleDescriptor</code> built with its <code>const</code> constructor and setters, and a <code>create</code> that builds the <code>StylePass</code> drawing it (<code>stylize::kit</code> and <code>StyleFrame</code> are the same public parts the built-ins use; <a href="../concepts/stylize-passes.html#writing-a-style">Writing a style</a> walks through one). Hand the descriptor to the player from <code>styles</code>:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use flint_render::stylize::StyleDescriptor;
+
+impl PlayerExtension for SunPrints {
+    fn styles(&amp;self) -&gt; Vec&lt;&amp;'static StyleDescriptor&gt; {
+        vec![&amp;cyanotype::STYLE]
+    }
+}
+<span class="boring">}</span></code></pre>
+<p><code>add_extension</code> registers each one in the player’s style registry (<code>app.core.styles</code>, a <code>StyleRegistry</code>), and from then on the style is like a built-in: F4’s Styles list shows it (tagged <code>game</code>), a scene’s <code>[post_process.styles.&lt;name&gt;]</code> and a <code>--style &lt;name&gt;:key=value</code> word switch it on and set it, a style chain orders it, and the player draws it. Add the extension before the event loop starts. The scene’s <code>[post_process]</code> tables are kept as written and read against the registry when the renderer is made, so a scene loaded before <code>add_extension</code> still finds the style; a table naming a style that is never registered is dropped with a warning.</p>
+<p>A name that is taken is refused with an error in the log, and the extension’s other styles still register: a built-in’s, a user <code>.shader.toml</code> style already loaded, or another game style’s (as is a per-entity <code>component</code> another style takes). A user style can’t take a game style’s name afterwards, and a hot reload never replaces one. Each <code>PlayerApp</code> has a registry of its own, so a second one knows only the styles given to it. A game that doesn’t embed <code>PlayerApp</code> makes a <code>StyleRegistry</code>, calls <code>styles.register(&amp;STYLE)</code> (it returns the refusal as an <code>Err</code>), reads its scenes against it and hands it to its renderer: <code>SceneBinding::over(scope, &amp;styles)</code> for <code>bind_scene</code>, or <code>renderer.set_styles(styles.clone())</code>.</p>
+<p>Only the game’s binary knows these styles: the stock <code>flint-player</code>, <code>flint render</code> and the viewer are other programs, and say the style is unknown. A complete game binary with a two-pass style is in the engine: <code>cargo run -p flint-player --example cyanotype</code> (<code>crates/flint-player/examples/cyanotype/</code>) prints two palms against the sky the way Anna Atkins printed algae, and takes <code>--style</code>, <code>--scene</code>, <code>--input-script</code> and <code>--screenshot</code>.</p>
 <h3 id="the-frame"><a class="header" href="#the-frame">The frame</a></h3>
 <p>Each frame the player ticks the clock, applies any input script, advances a scene transition, then calls every extension’s <code>pre_update</code>. Game events are collected next, and then scripts’ <code>on_update</code> runs. Whatever an extension writes to the world is visible to scripts <strong>in the same frame</strong>.</p>
 <p><code>ExtensionCtx</code> gives <code>pre_update</code>:</p>
@@ -253,11 +359,99 @@ fn main() -&gt; anyhow::Result&lt;()&gt; {
 <li><code>world</code>: the ECS world, mutable.</li>
 <li><code>clock</code>: already ticked for this frame.</li>
 <li><code>input</code>: this frame’s input state, before scripts read it.</li>
-<li><code>camera</code>: <strong>last</strong> frame’s camera. Scripts and physics may move it later this frame.</li>
+<li><code>camera</code>: <strong>last</strong> frame’s camera in <code>pre_update</code>. Scripts and physics may move it later this frame.</li>
 <li><code>gpu</code>: <code>Option&lt;ExtensionGpu&gt;</code>, with the renderer, device and queue. It’s <code>None</code> until the window and renderer exist, and in headless runs, so check it every frame rather than once.</li>
 <li><code>persist</code>: the persistent store scripts use, mutable (see <a href="#saved-data">Saved data</a>).</li>
 <li><code>audio</code>: play sounds, load sounds made in memory, and set the mixer buses (see <a href="#sound">Sound</a>).</li>
 </ul>
+<p><code>update</code>, the scene hooks and <code>script_command</code> get the same <code>ExtensionCtx</code>. At a later stage the camera has moved on: from <code>Stage::PostPhysics</code> it is the one the frame draws.</p>
+<h3 id="stages"><a class="header" href="#stages">Stages</a></h3>
+<p><code>update(stage, ctx)</code> is called at each stage of the frame, in this order, right after the engine’s subsystems hear the same stage:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Falls</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Clock</code></td><td>The frame’s very start, before the clock ticks (<code>ctx.clock</code> is last frame’s)</td></tr>
+<tr><td><code>Input</code></td><td>The clock has ticked and scripted input is in; before a transition advances and before <code>pre_update</code></td></tr>
+<tr><td><code>PreScripts</code></td><td>After <code>pre_update</code>, before the scripts’ <code>on_update</code>: set what a module’s functions read here</td></tr>
+<tr><td><code>Scripts</code></td><td>After <code>on_update</code>, before the fixed physics steps</td></tr>
+<tr><td><code>Physics</code></td><td>After the physics steps and the first-person camera</td></tr>
+<tr><td><code>PostPhysics</code></td><td>After script commands and camera overrides: the camera is final for the frame</td></tr>
+<tr><td><code>ScriptUi</code></td><td>After <code>on_draw_ui</code> and the draw commands</td></tr>
+<tr><td><code>Animation</code></td><td>After audio triggers, animation and particles</td></tr>
+<tr><td><code>Procgen</code></td><td>After the procgen queue and living props</td></tr>
+<tr><td><code>Sync</code></td><td>After the renderer’s sync, the frame’s post overrides and quality; before the frame’s input is cleared</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>Stage</code> is <code>#[non_exhaustive]</code>: match the stages you want and let the rest fall through.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use flint_player::{ExtensionCtx, PlayerExtension, Stage};
+
+impl PlayerExtension for MyGame {
+    fn update(&amp;mut self, stage: Stage, ctx: &amp;mut ExtensionCtx) {
+        if stage == Stage::Physics {
+            // the bodies have moved this frame
+        }
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>The hooks run only in the player. <code>flint render --scripts</code> is the engine’s binary and links no game’s Rust, so a capture of a scene that needs the extension comes from the game’s own binary, with <code>--frame-step</code> and <code>--screenshot-every</code>.</p>
+<h3 id="a-script-module-of-the-games-own"><a class="header" href="#a-script-module-of-the-games-own">A script module of the game’s own</a></h3>
+<p>A game can give its scripts a module of functions, declared like the engine’s own (<code>living</code>, <code>wooze</code>, <code>conducted</code>) with the same builder (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0116-declared-script-api.md">ADR 0116</a>): listed under its name, taking integers where they want numbers. Hand it over from <code>script_modules</code>; it is declared once and enabled for the whole run, through every scene:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use flint_script::api::builder::kind::Int;
+use flint_script::api::Module;
+use flint_script::context::ScriptCommand;
+use flint_script::{ModuleCommand, ScriptModule};
+
+#[derive(Default)]
+struct LapState { laps: i64 }
+#[derive(Debug)]
+struct MarkLap(i64);
+
+struct LapModule;
+static LAPS: LapModule = LapModule;
+const MODULES: &amp;[&amp;dyn ScriptModule] = &amp;[&amp;LAPS];
+
+impl ScriptModule for LapModule {
+    fn name(&amp;self) -&gt; &amp;'static str { "laps" }
+    fn enabled_when(&amp;self) -&gt; &amp;'static str { "the game is running" }
+    fn declare(&amp;self, m: &amp;mut Module&lt;'_&gt;) {
+        m.func("laps", "The laps counted when this frame's scripts began.")
+            .returns(Int, "laps so far")
+            .run(|call, ()| call.ctx().module_state.get_mut::&lt;LapState&gt;().laps);
+        m.func("mark_lap", "Count n more laps.")
+            .arg("n", Int)
+            .run(|call, (n,)| {
+                let function = call.name();
+                call.ctx().commands.push(ScriptCommand::Module(ModuleCommand::new(function, MarkLap(n))));
+            });
+    }
+}
+
+impl PlayerExtension for Laps {
+    fn script_modules(&amp;self) -&gt; &amp;[&amp;'static dyn ScriptModule] { MODULES }
+
+    fn update(&amp;mut self, stage: Stage, ctx: &amp;mut ExtensionCtx) {
+        if stage == Stage::PreScripts {
+            ctx.set_module_state(LapState { laps: self.laps });
+        }
+    }
+
+    fn script_command(&amp;mut self, command: &amp;ScriptCommand, _ctx: &amp;mut ExtensionCtx) -&gt; bool {
+        let ScriptCommand::Module(command) = command else { return false };
+        let Some(MarkLap(n)) = command.payload::&lt;MarkLap&gt;() else { return false };
+        self.laps += n;
+        true
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>A function reads what the extension set with <code>ctx.set_module_state(value)</code> (one value per type, its <code>Default</code> until set), and a function that changes the game queues a command with a payload of the game’s own type, which the extension takes in <code>script_command</code>. The frame drains commands after the physics steps and again after <code>on_draw_ui</code>. Hold the module in a <code>static</code> and the list in a <code>const</code>, so the slice is <code>'static</code>. This is the extension in <code>crates/flint-player/src/player_app/extension_hooks_tests.rs</code>.</p>
 <h3 id="talking-to-scripts"><a class="header" href="#talking-to-scripts">Talking to scripts</a></h3>
 <p><code>ctx.fire_event(name, data)</code> fires a custom game event. Scripts receive it in <code>on_event(name, data)</code> this same frame, before their <code>on_update</code> (see <a href="../concepts/scripting.html">Scripting</a>). Audio triggers see it too.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -268,11 +462,89 @@ ctx.fire_event("inventory_changed", data);
 <span class="boring">}</span></code></pre>
 <p>A table arrives in scripts as a map, and anything else arrives as <code>#{ value: data }</code>. The payload is TOML, which has no null. If you forward JSON from a server, drop <code>null</code> fields or leave the keys out.</p>
 <p>In the other direction, scripts call the native functions the extension registered.</p>
-<h3 id="saved-data"><a class="header" href="#saved-data">Saved data</a></h3>
-<p><code>ctx.persist</code> is the same <code>PersistentStore</code> that scripts reach with <code>persist_get</code> and <code>persist_set</code>, the one the player keeps in <code>save/persist.toml</code> (see <a href="../concepts/scripting.html#persistence">Scripting: Persistence</a>). It’s loaded before any script’s <code>on_init</code>, so the first <code>pre_update</code> already sees last session’s values.</p>
+<h3 id="reading-components"><a class="header" href="#reading-components">Reading components</a></h3>
+<p>Components are TOML tables, so reading one by hand is a chain of <code>get</code>, a type test and a default, and each link fails in silence: <code>as_float</code> reads the integer <code>8</code> as nothing, and a misspelled option falls through to whatever the <code>match</code> ends with. Read through a <strong>view</strong> instead (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0115-scene-diagnostics-and-complete-schemas.md">ADR 0115</a>), as the engine’s physics, audio, animation, renderer and script system do:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let volume = ctx.persist.get("music_volume").and_then(|v| v.as_float()).unwrap_or(0.8);
+</span>use flint_core::components as comp;
+
+let c = ctx.world.view(id, comp::COLLIDER);
+let friction = c.f32("friction", 0.5);                           // 0.5, 1 and 1.0 are all numbers
+let shape = c.choice("shape", &amp;["box", "sphere", "capsule"], "box");
+let offset = c.vec3("offset", [0.0; 3]);
+let label = c.opt_str("label");                                  // None when not written
+
+// A game's own component works the same way; the name is any string
+let hp = ctx.world.view(id, "health").i64("max", 100);
+<span class="boring">}</span></code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Reader</th><th>Takes</th><th>With no default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>view.f32(field, default)</code>, <code>f64</code></td><td>an integer or a float</td><td><code>opt_f32</code>, <code>opt_f64</code></td></tr>
+<tr><td><code>view.i64(field, default)</code></td><td>an integer, or a float with no fraction (<code>3.0</code>)</td><td><code>opt_i64</code></td></tr>
+<tr><td><code>view.bool(field, default)</code></td><td><code>true</code> or <code>false</code></td><td><code>opt_bool</code></td></tr>
+<tr><td><code>view.str(field, default)</code></td><td>a string</td><td><code>opt_str</code></td></tr>
+<tr><td><code>view.choice(field, &amp;allowed, default)</code></td><td>one of <code>allowed</code>; returns the entry from that list</td><td><code>opt_choice</code></td></tr>
+<tr><td><code>view.vec3(field, default)</code></td><td><code>[x, y, z]</code>, or a table with any of <code>x</code>, <code>y</code>, <code>z</code></td><td><code>opt_vec3</code></td></tr>
+<tr><td><code>view.vec4(field, default)</code></td><td><code>[a, b, c, d]</code></td><td><code>opt_vec4</code></td></tr>
+<tr><td><code>view.color(field, default)</code></td><td><code>[r, g, b]</code> (alpha 1) or <code>[r, g, b, a]</code></td><td><code>opt_color</code></td></tr>
+<tr><td><code>view.tables(field)</code></td><td>an array of tables; each entry is a view of its own, reported as <code>field[i].key</code></td><td>(none: missing is no entries)</td></tr>
+</tbody>
+</table>
+</div>
+<p>A field that isn’t written reads as the default, and so does every field of a component the entity doesn’t have (<code>exists()</code> says which); neither is reported. A value of the wrong type, or a string that is none of a <code>choice</code>’s values, reads as the default too, and is <strong>reported once</strong> for that entity, component and field: a warning in the log with the entity’s name, what was expected and, for a choice, the allowed values and the nearest one.</p>
+<pre><code>WARN error[bad-enum-value] entity 'crate' collider.shape: "spere" is not a value of `shape` (did you mean `sphere`? allowed values: box, sphere, capsule; the default "box" is used)
+</code></pre>
+<p>A read that finds nothing wrong takes no lock and allocates nothing, so reading every frame is fine. <code>ctx.world.read_reports().snapshot()</code> returns what has been reported so far as <code>Diagnostic</code>s (a debug panel can list them, and a test can assert on them); <code>view.report(field, || Diagnostic::warning(..))</code> adds a finding of your own to the same once-only list; and <code>raw(field)</code> hands back the <code>toml::Value</code> for a shape no reader covers. For a table that isn’t a component, <code>flint_core::toml_util</code> (<code>toml_f32</code>, <code>toml_f64</code>, <code>toml_vec3</code>, <code>toml_color</code>) coerces integers without reporting.</p>
+<h3 id="reading-the-scenes-tables"><a class="header" href="#reading-the-scenes-tables">Reading the scene’s tables</a></h3>
+<p>A game gives a scene settings of its own as a top-level table, and reads it here. Declare the table in the game’s schema layer, so <code>flint validate</code> checks every scene that writes it (<a href="../concepts/schemas.html#a-table-of-your-own">Schemas: A table of your own</a>):</p>
+<pre><code class="language-toml"># schemas/scene/weather.toml
+[table.weather.fields]
+rain = { type = "f32", min = 0.0, max = 1.0, default = 0.0 }
+wind = "vec3"
+</code></pre>
+<pre><code class="language-toml"># scenes/storm.scene.toml
+[weather]
+rain = 0.7
+wind = [3.0, 0.0, -1.0]
+</code></pre>
+<p><code>ctx.scene_table(name)</code> is the current scene’s table as its file wrote it, and <code>ctx.scene_table_as::&lt;T&gt;(name)</code> reads it into a type of the game’s:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct Weather {
+    rain: f32,
+    wind: [f32; 3],
+}
+
+impl PlayerExtension for MyGame {
+    fn pre_update(&amp;mut self, ctx: &amp;mut ExtensionCtx) {
+        // None: this scene has no [weather]
+        let weather: Weather = match ctx.scene_table_as("weather") {
+            Some(Ok(weather)) =&gt; weather,
+            Some(Err(e)) =&gt; { eprintln!("[weather]: {e}"); Weather::default() }
+            None =&gt; Weather::default(),
+        };
+        self.rain.set_rate(weather.rain);
+    }
+}
+<span class="boring">}</span></code></pre>
+<p>The values are the file’s own: a <code>default</code> the schema states is not filled in, so give the type its defaults (<code>#[serde(default)]</code>), or read a key with a fallback. <code>ctx.scene_tables</code> holds every top-level table of the scene, the engine’s <code>[camera]</code> and <code>[post_process]</code> included. A scene transition replaces them, so read each frame, or keep the last scene’s and compare, not once at start. A host that builds <code>PlayerApp</code> itself gets them from <code>apply_scene_settings</code>, or sets <code>player.scene_tables = scene_file.scene_tables()</code>.</p>
+<p>The table reaches the extension whether or not a schema declares it. Without one it is an <code>unknown-table</code> warning on every load, and a typo in it is not caught.</p>
+<h3 id="saved-data"><a class="header" href="#saved-data">Saved data</a></h3>
+<p><code>ctx.persist</code> is the same <code>PersistentStore</code> that scripts reach with <code>persist_get</code> and <code>persist_set</code>, the one the player keeps in the game’s save file (see <a href="../concepts/scripting.html#persistence">Scripting: Persistence</a> and <a href="../concepts/scripting.html#where-saves-live">Where saves live</a>). It’s loaded before any script’s <code>on_init</code>, so the first <code>pre_update</code> already sees last session’s values.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>// toml_f64 takes `music_volume = 1` as well as `1.0`; `as_float` would not
+let volume = ctx
+    .persist
+    .get("music_volume")
+    .and_then(flint_core::toml_util::toml_f64)
+    .unwrap_or(0.8);
 ctx.persist.set("last_level", "harbour".into());
 <span class="boring">}</span></code></pre>
 <p>A write in <code>pre_update</code> is visible to scripts in that frame’s <code>on_update</code>, and a script’s write is visible to extensions the next frame. Extension writes join the player’s own save: one second after a burst of changes, on every scene transition, and on exit. <code>ctx.persist.request_flush()</code> saves at the end of this frame instead, as a script’s <code>persist_save()</code> does.</p>
@@ -292,17 +564,22 @@ ctx.audio.load_bytes("door", include_bytes!("door.ogg").to_vec())?;
 ctx.audio.play("blip", &amp;SoundOptions::new().volume(0.5).pitch(1.2))?;
 ctx.audio.play("door", &amp;SoundOptions::new().at(pos).distances(2.0, 60.0))?;
 ctx.audio.play("bell", &amp;SoundOptions::new().at(pos).distances(20.0, 600.0).rolloff(0.7))?;
-ctx.audio.set_bus_volume(Bus::Music, 0.4);
+ctx.audio.set_bus_volume(Bus::MUSIC, 0.4);
+// A bus the game declares in flint.toml ([audio.buses.voice]):
+if let Some(voice) = ctx.audio.bus("voice") {
+    ctx.audio.play("line_04", &amp;SoundOptions::new().bus(voice))?;
+    ctx.audio.set_bus_volume(voice, 0.8);
+}
 <span class="boring">}</span></code></pre>
 <ul>
-<li><strong><code>play</code></strong> plays a sound once. Without <code>at</code>, it plays flat, from nowhere. With <code>at</code>, it pans and fades with distance from the listener: full volume within <code>distances</code>’ first value and silent past its second (by default 1 and 25, the same as a script’s <code>play_sound_at</code>). <code>rolloff</code> sets the curve between them: the default 2 holds a sound up and drops it near the far distance, and a value below 1 fades it like a sound in the open (see <a href="../concepts/audio.html#scripting-integration">Audio</a>). <code>bus</code> routes it through <code>Bus::Sfx</code> (the default) or <code>Bus::Music</code>. An unknown name is an error.</li>
+<li><strong><code>play</code></strong> plays a sound once. Without <code>at</code>, it plays flat, from nowhere. With <code>at</code>, it pans and fades with distance from the listener: full volume within <code>distances</code>’ first value and silent past its second (by default 1 and 25, the same as a script’s <code>play_sound_at</code>). <code>rolloff</code> sets the curve between them: the default 2 holds a sound up and drops it near the far distance, and a value below 1 fades it like a sound in the open (see <a href="../concepts/audio.html#scripting-integration">Audio</a>). <code>bus</code> routes it through <code>Bus::SFX</code> (the default), <code>Bus::MUSIC</code> or a bus the game declares, found by name with <code>ctx.audio.bus("voice")</code> (<a href="../concepts/audio.html#mixer-buses">Audio: Mixer Buses</a>). An unknown sound name is an error.</li>
 <li><strong><code>load_samples</code></strong> and <strong><code>load_bytes</code></strong> replace any sound already cached under the name. A sound that’s already playing carries on with the old data. A looping <code>audio_source</code> whose sound isn’t cached yet stays silent, so load the sound before spawning the entity that plays it.</li>
-<li><strong><code>set_bus_volume</code></strong> scales everything on the bus, including scripts’ sounds and <code>audio_source</code>s, on top of each sound’s own volume. It holds across scene transitions. A game’s volume settings belong here rather than in each sound’s volume.</li>
+<li><strong><code>set_bus_volume</code></strong> scales everything on the bus, including scripts’ sounds and <code>audio_source</code>s, on top of each sound’s own volume. It holds across scene transitions. A game’s volume settings belong here rather than in each sound’s volume. <code>set_buses</code> declares buses in code, as <code>flint.toml</code>’s <code>[audio.buses]</code> does, for a mix built at run time.</li>
 </ul>
 <p>Loading needs no audio device. Without one, <code>play</code> does nothing and returns <code>Ok</code>, so a game doesn’t need to check <code>is_available()</code> first. Like the rest of <code>ExtensionCtx</code>, <code>audio</code> is only reachable from <code>pre_update</code>. A sound triggered in <code>ui</code> (a button’s click) is queued and played in the next <code>pre_update</code>.</p>
 <h3 id="meshes-at-runtime"><a class="header" href="#meshes-at-runtime">Meshes at runtime</a></h3>
 <p><code>ExtensionGpu::upload_mesh(name, vertices, indices, material)</code> creates or replaces a named mesh. <code>remove_mesh(name)</code> removes it. <code>ctx.attach_mesh(entity, name)</code> makes an entity draw it. A mesh can be rebuilt as often as its data changes, and the old GPU buffers are freed once the frame lets go of them. Vertex colours, culling and the <code>runtime = true</code> scene flag are covered in <a href="../concepts/rendering.html#runtime-meshes">Rendering: Runtime meshes</a>.</p>
-<p><code>upload_mesh_with(name, vertices, indices, material, MeshOptions { ray_target: true })</code> uploads a mesh that rays meet too (ADR 0105): wherever an entity draws it, <code>ctx.rays</code> and scripts’ <code>raycast_meshes</code> and <code>screen_to_mesh</code> find its triangles. <code>ctx.rays</code> is the scene as the last frame drew it:</p>
+<p><code>upload_mesh_with(name, vertices, indices, material, MeshOptions { ray_target: true })</code> uploads a mesh that rays meet too (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0105-rays-against-drawn-meshes.md">ADR 0105</a>): wherever an entity draws it, <code>ctx.rays</code> and scripts’ <code>raycast_meshes</code> and <code>screen_to_mesh</code> find its triangles. <code>ctx.rays</code> is the scene as the last frame drew it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>gpu.upload_mesh_with("houses", &amp;vertices, &amp;indices, material, MeshOptions { ray_target: true });
@@ -312,18 +589,30 @@ if let Some(hit) = ctx.rays.segment(head, camera_wants) {
 }
 <span class="boring">}</span></code></pre>
 <p>An upload without the option, or <code>remove_mesh</code>, stops it being a target. The triangles are kept on the CPU under a bounding volume hierarchy, built at each upload, so make targets of what rays need to meet. Native functions reach the same scene through <code>Projector::ray_scene()</code>, and <code>Projector::screen_to_mesh(x, y)</code> picks under a screen point.</p>
-<p><code>set_ground_fog(&amp;GroundFog { origin, size, width, depth, texels })</code> lays a fog on floors of the game’s own (ADR 0106): each texel a <code>[floor, amount]</code>, so a mist can fill valleys at many heights. Its look is the post-process config’s <code>ground_fog_*</code>, so set the map when the ground changes and the density and colour by the hour. See <a href="../concepts/post-processing.html#ground-fog">Post-processing: Ground fog</a>.</p>
-<p><code>renderer.set_gpu_timing(device, queue, true)</code> times the frame’s phases on the GPU (ADR 0108), and <code>renderer.collect_stats()</code> then carries each phase’s milliseconds in <code>gpu_passes</code> and the frame’s in <code>gpu_frame_ms</code>, for a game’s own frame graph. See <a href="profiling.html">Profiling</a>.</p>
+<p><code>set_ground_fog(&amp;GroundFog { origin, size, width, depth, texels })</code> lays a fog on floors of the game’s own (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0106-ground-fog-on-own-floors.md">ADR 0106</a>): each texel a <code>[floor, amount]</code>, so a mist can fill valleys at many heights. Its look is the post-process config’s <code>ground_fog_*</code>, so set the map when the ground changes and the density and colour by the hour. See <a href="../concepts/post-processing.html#ground-fog">Post-processing: Ground fog</a>.</p>
+<p><code>renderer.set_gpu_timing(device, queue, true)</code> times the frame’s phases on the GPU (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0108-gpu-timing-from-timestamp-queries.md">ADR 0108</a>), and <code>renderer.collect_stats()</code> then carries each phase’s milliseconds in <code>gpu_passes</code> and the frame’s in <code>gpu_frame_ms</code>, for a game’s own frame graph. See <a href="profiling.html">Profiling</a>.</p>
 <h2 id="game-ui-with-egui"><a class="header" href="#game-ui-with-egui">Game UI with egui</a></h2>
 <p><code>ui()</code> draws into the same egui pass as the script HUD and the debug panels. Back to front, the order is:</p>
 <ol>
 <li>script UI (<code>on_draw_ui</code>)</li>
-<li>each extension’s <code>ui()</code></li>
+<li>each extension’s <code>ui()</code>, in the order they were added</li>
 <li>script UI drawn between <code>push_over_ui()</code> and <code>pop_over_ui()</code> (<a href="../concepts/scripting.html#over-the-ui">Scripting: Over the UI</a>)</li>
 <li>the <a href="debug-panels.html">debug panels</a></li>
 </ol>
 <p>Egui popups and tooltips draw over the first three.</p>
-<p>Use <code>egui::Window</code>, <code>egui::Area</code>, or side and top panels. Don’t use a <code>CentralPanel</code>: it covers the whole window and takes every click away from the game.</p>
+<p><code>ui()</code> gets the frame’s root <code>egui::Ui</code>, the one egui’s <code>Context::run_ui</code> hands out: the shape of eframe’s <code>App::ui</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0121-extension-ui-takes-the-root-ui.md">ADR 0121</a>). It covers the whole window, with no margin or background. Show panels on it (<code>Panel::show</code> takes a <code>Ui</code>), and windows and areas from it: <code>Window::show</code> and <code>Area::show</code> take a <code>&amp;Context</code>, and a <code>Ui</code> derefs to its <code>Context</code>, so they take <code>ui</code> as it is. <code>ui.ctx()</code> is the <code>Context</code>, to clone and keep.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn ui(&amp;mut self, ui: &amp;mut egui::Ui) {
+    egui::Panel::left("inventory").default_size(220.0).show(ui, |ui| {
+        ui.heading("Inventory");
+    });
+    egui::Window::new("Quests").show(ui, |ui| ui.label("none yet"));
+}
+<span class="boring">}</span></code></pre>
+<p>A panel on the root takes its room from the whole window and sits on the background layer; a window floats on the Middle layer, over the panels and under the debug panels. <code>crates/flint-player/examples/cave_game</code> draws both: a survey of its stones in a side panel and a field note in a window.</p>
+<p>Before ADR 0121, <code>ui()</code> took <code>&amp;egui::Context</code>, and <code>root_ui(&amp;mut egui::Ui)</code> (#946) was where panels went. <code>root_ui()</code> is deprecated and still called: rename it to <code>ui</code>. An old <code>fn ui(&amp;mut self, ctx: &amp;egui::Context)</code> no longer compiles; change the type to <code>ctx: &amp;mut egui::Ui</code> and the body compiles as it was (<a href="upgrading-the-engine.html#the-game-ui-hook">Upgrading the Engine</a>).</p>
+<p>Don’t use a <code>CentralPanel</code>: it covers the whole window and takes every click away from the game. Coming from egui 0.30: <a href="upgrading-the-engine.html#egui-030-to-036">Upgrading the Engine</a>.</p>
 <h3 id="who-gets-an-input-event"><a class="header" href="#who-gets-an-input-event">Who gets an input event</a></h3>
 <p>Once any extension is installed, or any debug panel is open, every window event goes to egui first. An event egui wants is consumed, and extensions, the player and scripts never see it.</p>
 <ul>
@@ -333,7 +622,7 @@ if let Some(hit) = ctx.rays.segment(head, camera_wants) {
 <li><strong>Escape</strong> in a focused text field unfocuses the field instead of quitting.</li>
 </ul>
 <p>Next, <code>on_window_event</code> offers each remaining event to the extensions in order. Returning <code>true</code> consumes it, and later extensions and the player don’t see it. Only input events can be consumed. Lifecycle events such as <code>Resized</code>, <code>CloseRequested</code> and <code>RedrawRequested</code> always reach every extension and the player, whatever an extension returns.</p>
-<p>A key then goes to the same extension’s <code>on_key</code>, unless its <code>on_window_event</code> took it. <code>KeyInput</code> holds the key’s <code>KeyCode</code>, whether it went down or up, whether the OS is repeating it, the character it stands for (winit’s <code>logical_key</code>, on the release too), the modifiers held, and whether <code>--input-script</code> pressed it. <code>pressed()</code> is a first press. A scripted key comes <strong>only</strong> to <code>on_key</code> (ADR 0103): winit’s <code>KeyEvent</code> can’t be built outside winit, so there is no <code>KeyboardInput</code> to show <code>on_window_event</code>. Read keys in <code>on_key</code>, then, and a capture can press them; handle each key in one hook or the other, not both. Keys winit can’t name, and the synthetic presses it sends for keys held as the window gains focus, come only to <code>on_window_event</code>.</p>
+<p>A key then goes to the same extension’s <code>on_key</code>, unless its <code>on_window_event</code> took it. <code>KeyInput</code> holds the key’s <code>KeyCode</code>, whether it went down or up, whether the OS is repeating it, the character it stands for (winit’s <code>logical_key</code>, on the release too), the modifiers held, and whether <code>--input-script</code> pressed it. <code>pressed()</code> is a first press. A scripted key comes <strong>only</strong> to <code>on_key</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0103-extensions-see-scripted-keys.md">ADR 0103</a>): winit’s <code>KeyEvent</code> can’t be built outside winit, so there is no <code>KeyboardInput</code> to show <code>on_window_event</code>. Read keys in <code>on_key</code>, then, and a capture can press them; handle each key in one hook or the other, not both. Keys winit can’t name, and the synthetic presses it sends for keys held as the window gains focus, come only to <code>on_window_event</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>fn on_key(&amp;mut self, key: &amp;KeyInput) -&gt; bool {
@@ -349,7 +638,7 @@ if let Some(hit) = ctx.rays.segment(head, camera_wants) {
 <p>egui’s verdicts come from the previous frame. A key pressed in the same frame as the click that focuses a field still reaches the game.</p>
 <h3 id="fonts"><a class="header" href="#fonts">Fonts</a></h3>
 <p>The player owns egui’s fonts. It installs them from the project’s <code>fonts/</code> folder at start and again on a scene change into another project root, and each install replaces every font egui has. So don’t call <code>Context::set_fonts</code> from <code>ui()</code>: the next install drops what it set.</p>
-<p>Usually the folder is enough. Name your egui UI’s faces in <code>fonts/fonts.toml</code> (ADR 0081):</p>
+<p>Usually the folder is enough. Name your egui UI’s faces in <code>fonts/fonts.toml</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0081-project-fonts-name-egui-defaults.md">ADR 0081</a>):</p>
 <pre><code class="language-toml">[[font]]
 name = "body"
 file = "SourceSans3-Regular.ttf"
@@ -367,7 +656,7 @@ proportional = "body"     # egui's default text, so every label and button
 <h2 id="picking-the-ground"><a class="header" href="#picking-the-ground">Picking the Ground</a></h2>
 <p><code>Camera::screen_to_ground(x, y, width, height, plane_y)</code> returns the <code>[x, z]</code> point on a horizontal plane under a screen point, or <code>None</code> for the sky. Scripts have the same thing as <code>screen_to_ground(mouse_x(), mouse_y(), plane_y)</code>. See <a href="../concepts/rendering.html#picking-the-ground">Rendering: Picking the ground</a>.</p>
 <h2 id="projecting-from-native-functions"><a class="header" href="#projecting-from-native-functions">Projecting from Native Functions</a></h2>
-<p>A native function that places things on the screen needs the camera scripts project with, and <code>ExtensionCtx::camera</code> is a frame old by the time <code>on_draw_ui</code> runs. <code>PlayerApp::projector()</code> returns a <code>Projector</code>, a cloneable handle on the scripts’ camera (ADR 0087). Take it before <code>add_extension</code>, hand it to the extension, and clone it into the closures it registers:</p>
+<p>A native function that places things on the screen needs the camera scripts project with, and <code>ExtensionCtx::camera</code> is a frame old by the time <code>on_draw_ui</code> runs. <code>PlayerApp::projector()</code> returns a <code>Projector</code>, a cloneable handle on the scripts’ camera (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0087-native-code-projects-with-frame-camera.md">ADR 0087</a>). Take it before <code>add_extension</code>, hand it to the extension, and clone it into the closures it registers:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>let projector = player.projector();
@@ -383,7 +672,7 @@ engine.register_fn("my_labels", move || -&gt; rhai::Array {
 <span class="boring">}</span></code></pre>
 <p><code>View::world_to_screen</code> returns a <code>ScreenPoint { x, y, depth }</code> in logical points, or <code>None</code> where Rhai’s <code>world_to_screen</code> says <code>visible: false</code>. The two agree exactly: called from a script, the view is the camera this frame renders with. <code>View::screen_to_ground</code> matches the Rhai function too. Outside a script call (in <code>pre_update</code>, say), the view is the previous frame’s camera. <code>view()</code> takes the script context’s lock, so don’t call it from a callback the script system runs while holding that lock, such as a text measurer.</p>
 <h3 id="picking-a-ground-that-isnt-flat"><a class="header" href="#picking-a-ground-that-isnt-flat">Picking a ground that isn’t flat</a></h3>
-<p><code>screen_to_ground</code> cuts a plane, which is wrong on a hill. A game that builds its own ground registers it with the projector as a <code>GroundField</code> (ADR 0095): a <code>Heightmap</code> placed in the world, with its first sample at <code>origin</code> and its last at <code>origin + size</code>, and world y <code>sample × height_scale + base_y</code>. Both types are re-exported by <code>flint-player</code>.</p>
+<p><code>screen_to_ground</code> cuts a plane, which is wrong on a hill. A game that builds its own ground registers it with the projector as a <code>GroundField</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0095-ray-against-placed-height-field.md">ADR 0095</a>): a <code>Heightmap</code> placed in the world, with its first sample at <code>origin</code> and its last at <code>origin + size</code>, and world y <code>sample × height_scale + base_y</code>. Both types are re-exported by <code>flint-player</code>.</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>let heights: Vec&lt;f32&gt; = /* cols × rows samples, row-major, in metres */;
@@ -398,12 +687,56 @@ projector.set_ground(Some(Arc::new(ground)));
 <span class="boring">}</span></code></pre>
 <p>Then <code>Projector::screen_to_heightfield(x, y)</code> returns the world point where the ray through a screen point first comes down onto the ground, and <code>Projector::ground_height(x, z)</code> reads it; scripts have the same as <code>screen_to_heightfield(x, y)</code> and <code>ground_height(x, z)</code>. <code>View::screen_ray</code> and <code>View::screen_to_heightfield(x, y, &amp;ground)</code> do it on a snapshot, and <code>GroundField::ray(origin, dir)</code> takes any ray, a camera rig’s line to its target say.</p>
 <p>The ray is clipped to the field’s box (its x/z extent and the range of its heights), then stepped one texel at a time over the ground and the crossing step bisected, so it can start anywhere and a hit lies on the ground. A ray that comes in through the field’s side below the ground meets it at the edge. One that starts under the ground is reported where it next comes down onto it from above. A ridge thinner than a texel can be stepped over. <code>set_ground</code> again replaces the field (one built off the main thread, say), and <code>set_ground(None)</code> clears it. It survives scene changes: it’s the game’s, not the scene’s. The editor’s <code>ray_heightmap_intersect</code> uses the same march.</p>
+<h2 id="commands-of-the-games-own"><a class="header" href="#commands-of-the-games-own">Commands of the Game’s Own</a></h2>
+<p>A game’s tools (a nav-mesh bake, a level exporter, a balance report) can be <code>flint</code> commands, beside <code>render</code>, <code>check</code> and the rest, instead of a separate binary with flags of its own. flint-cli is a library as well as the <code>flint</code> binary: a game binary that calls <code>flint_cli::run_with</code> with its <strong>CLI extensions</strong> is the whole <code>flint</code> CLI plus the commands they add (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0133-a-game-binary-adds-cli-commands.md">ADR 0133</a>). The stock <code>flint</code> is <code>run_with(Vec::new())</code>.</p>
+<p>The usual shape is a derived <code>clap::Subcommand</code> enum, one variant a command:</p>
+<pre class="playground"><code class="language-rust">// src/bin/flint.rs in the game crate, with flint-cli as a dependency
+use flint_cli::extension::{self, Answer};
+
+#[derive(clap::Subcommand)]
+enum GameCommands {
+    /// Bake the level's navigation grid
+    BakeNav(BakeNavArgs),
+    /// Walk the level in a window, showing the grid
+    NavView(BakeNavArgs),
+}
+
+#[derive(clap::Args)]
+struct BakeNavArgs {
+    /// The level to bake
+    scene: String,
+}
+
+fn bake_nav(args: BakeNavArgs) -&gt; anyhow::Result&lt;()&gt; {
+    let tiles = 42; // the game's own work
+    extension::emit(&amp;Answer::new(
+        format!("baked {tiles} tiles of {}", args.scene),
+        serde_json::json!({ "scene": args.scene, "tiles": tiles }),
+    ))
+}
+
+fn main() -&gt; std::process::ExitCode {
+    flint_cli::run_with(vec![extension::subcommands(|cmd: GameCommands| match cmd {
+        GameCommands::BakeNav(args) =&gt; bake_nav(args),
+        GameCommands::NavView(args) =&gt; todo!("open a window on {}", args.scene),
+    })
+    .opens_window_when(|cmd| matches!(cmd, GameCommands::NavView(_)))])
+}</code></pre>
+<p>The game’s commands parse with the engine’s in one parser, so they behave as the engine’s do:</p>
+<ul>
+<li><code>flint --help</code> lists them, and <code>&lt;command&gt; --help</code> prints their own help.</li>
+<li>The global <code>--json</code> reaches them. Under it, <code>extension::emit</code> prints the answer’s JSON side as the one document on stdout. <code>extension::document(&amp;value)</code> prints a document you build yourself, and <code>extension::say(line)</code> writes a human line (on stderr once stdout is the document). A command that <code>opens_window_when</code> says opens a window is refused under <code>--json</code>, as <code>flint play</code> is.</li>
+<li>The global <code>--project</code> is applied before the command runs: <code>flint_core::project::Project::current()</code> returns it.</li>
+<li>A failure is an <code>Err</code>, never <code>std::process::exit</code>. A report that is a failure (<code>Answer::failed_if(true)</code>) prints, then exits 1. Any other error prints on stderr, and under <code>--json</code> as an <code>{"error": ...}</code> document. A mistake on the command line is clap’s exit 2, with the usage in the error document.</li>
+</ul>
+<p>A name the engine already has (<code>render</code>, <code>help</code>, a hidden command such as <code>serve</code>) is refused before anything runs, and so is a name two extensions share: a game’s command never replaces the engine’s. For anything a derived enum doesn’t fit, implement <code>flint_cli::CliExtension</code> (<code>commands</code>, <code>run</code>, <code>opens_window</code>) yourself.</p>
+<p>The game’s binary links its own 8 MB main-thread stack on Windows, with the <code>build.rs</code> in <a href="#a-game-binary">A Game Binary</a>. Each of a command’s flags costs the debug parser about 8 KB of stack, so keep an <code>Args</code> struct to a dozen or so flags. Since <code>flint capture</code> and <code>flint goldens</code> run the binary they’re in, in a game’s binary they run the game’s.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../guides/playing-on-mobile.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../guides/publishing-to-the-web.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -417,7 +750,7 @@ projector.set_ground(Some(Arc::new(ground)));
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../guides/playing-on-mobile.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../guides/publishing-to-the-web.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

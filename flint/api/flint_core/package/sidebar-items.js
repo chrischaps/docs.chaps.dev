@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MANIFEST_FILE","PACKAGES_DIR"],"enum":["Kind","Tier","Wanted"],"fn":["engine_packages_dir","is_name","parse","read"],"struct":["InUse","ListError","Listed","Package","PackageList","Packages","Provides"]};

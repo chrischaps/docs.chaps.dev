@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Operator","QueryError","QueryResult"],"fn":["execute_query","format_json","format_toml","parse_query"],"struct":["Condition","Query"]};
+window.SIDEBAR_ITEMS = {"enum":["Ask","Operator","QueryError","QueryResult","QueryValue"],"fn":["answer","compare","details_matching","entity_details","entity_matches","execute_query","field_value","format_json","format_toml","parse_condition","parse_query"],"struct":["Condition","EntityDetails","Query","Snapshot"]};

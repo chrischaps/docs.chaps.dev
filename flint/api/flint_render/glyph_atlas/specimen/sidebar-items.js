@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SPECIMEN_COLS","SPECIMEN_EDGE_INK","SPECIMEN_INK","SPECIMEN_PAPER","SPECIMEN_ROWS"],"enum":["SpecimenCell"],"fn":["draw_specimen","is_rising","ramp_coverage","specimen_cells","specimen_scene","specimen_text"]};

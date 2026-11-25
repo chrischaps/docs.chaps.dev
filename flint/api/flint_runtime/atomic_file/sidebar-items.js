@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["temp_path","write","write_with"]};

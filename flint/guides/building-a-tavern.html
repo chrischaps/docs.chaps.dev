@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -185,7 +185,8 @@
 <pre><code class="language-bash">flint init tavern-game
 cd tavern-game
 </code></pre>
-<p>This creates a project directory with <code>schemas/</code> containing default component and archetype definitions.</p>
+<p>This creates a game project: a <code>flint.toml</code> manifest that names the engine’s schemas (so no command below needs a <code>--schemas</code> flag), a first scene of its own at <code>scenes/main.scene.toml</code>, and an empty <code>schemas/</code> for components of your own. See <a href="../getting-started/first-project.html">Your First Project</a>.</p>
+<p>The tavern is built from <code>room</code>, <code>door</code> and <code>furniture</code>, archetypes of the examples’ room-builder layer and not of the engine’s own set. Add the layer to <code>flint.toml</code> before going on, as <a href="../getting-started/first-project.html#add-the-room-builder-layer">Your First Project</a> shows: the Flint checkout’s <code>schemas/examples</code>, after its <code>schemas</code>.</p>
 <h2 id="2-create-the-scene"><a class="header" href="#2-create-the-scene">2. Create the Scene</a></h2>
 <pre><code class="language-bash">flint scene create levels/tavern.scene.toml --name "The Rusty Flagon"
 </code></pre>
@@ -198,7 +199,7 @@ flint entity create --archetype room --name "main_hall" --scene $SCENE
 flint entity create --archetype room --name "kitchen" --scene $SCENE
 flint entity create --archetype room --name "storage" --scene $SCENE
 </code></pre>
-<p>Now edit the TOML directly to set positions and dimensions. Each room needs a transform and bounds:</p>
+<p>Now edit the TOML directly to set positions and dimensions. Each room needs a transform and bounds: a room is the box of its <code>bounds</code> (corners <code>min</code> and <code>max</code> from its transform), drawn as a blue outline, and the examples’ <code>rooms_have_bounds</code> constraint fails <code>flint check</code> on a room with none. A level’s root that only holds walls and lamps is a plain transform with no archetype, not a room.</p>
 <pre><code class="language-toml">[entities.main_hall]
 archetype = "room"
 
@@ -206,7 +207,8 @@ archetype = "room"
 position = [0.0, 0.0, 0.0]
 
 [entities.main_hall.bounds]
-size = [15.0, 4.0, 12.0]
+min = [-7.5, 0.0, -6.0]
+max = [7.5, 4.0, 6.0]
 </code></pre>
 <h2 id="4-add-physics-colliders"><a class="header" href="#4-add-physics-colliders">4. Add Physics Colliders</a></h2>
 <p>For the scene to be walkable, surfaces need physics colliders. Add walls, floor, and ceiling:</p>
@@ -295,7 +297,7 @@ volume = 0.3
 loop = true
 spatial = false
 </code></pre>
-<p>Place audio files (OGG, WAV, MP3, or FLAC) in the <code>audio/</code> directory next to the scene.</p>
+<p>Place audio files (<code>.ogg</code>, <code>.wav</code>, <code>.mp3</code> or <code>.flac</code>, in lower case) in the <code>audio/</code> directory next to the scene, or in the project’s own <code>audio/</code> (<a href="../concepts/assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>).</p>
 <h2 id="8-add-animations"><a class="header" href="#8-add-animations">8. Add Animations</a></h2>
 <p>Create animation clips in <code>animations/</code>:</p>
 <pre><code class="language-toml"># animations/platform_bob.anim.toml
@@ -388,18 +390,22 @@ flint edit levels/tavern.scene.toml --watch
 flint play levels/tavern.scene.toml
 </code></pre>
 <h2 id="12-the-finished-result"><a class="header" href="#12-the-finished-result">12. The Finished Result</a></h2>
-<p>The <code>demo/phase4_runtime.scene.toml</code> in the Flint repository is a complete implementation of this tavern, with:</p>
+<p>The <a href="https://github.com/chrischaps/flint-examples/blob/main/phase4_runtime.scene.toml"><code>flint-examples/phase4_runtime.scene.toml</code></a> in the Flint repository is a complete implementation of this tavern, with:</p>
+<p><img src="../images/rusty-flint-tavern.png" alt="The Rusty Flint Tavern, as a bare flint render frames it from its [camera]"></p>
 <ul>
-<li>Three rooms (main hall, kitchen, storage) with physics colliders on all surfaces</li>
-<li>A bar counter, tables, fireplace, and barrels</li>
+<li>A half-timbered hall: fieldstone below the chair rail, lime plaster above, a beamed ceiling, a great hearth with a particle fire, and a bar with shelves of bottles</li>
+<li>Every model and texture made from code: <a href="https://github.com/chrischaps/flint-examples/blob/main/tools/tavern_build.py"><code>flint-examples/tools/tavern_build.py</code></a> writes the glTF models, <code>flint-examples/specs/tavern_*.procgen.toml</code> the textures (<code>python flint-examples/tools/tavern_build.py --textures</code> rebuilds them all)</li>
+<li>The room is one prefab, <a href="https://github.com/chrischaps/flint-examples/blob/main/prefabs/rusty_flint.prefab.toml"><code>flint-examples/prefabs/rusty_flint.prefab.toml</code></a>, which <a href="https://github.com/chrischaps/flint-examples/blob/main/showcase_tavern.scene.toml"><code>flint-examples/showcase_tavern.scene.toml</code></a> places too</li>
+<li>Moonlight through leaded west windows: the scene’s one shadow-casting light, with god rays (<code>volumetric_*</code>) and dust in them; every flame is a point light with its own flicker script</li>
 <li>Four NPCs: bartender, two patrons, and a mysterious stranger with scripted behaviors</li>
 <li>Spatial audio: fire crackle, ambient tavern noise, door sounds, glass clinks</li>
-<li>Property animations: bobbing platform, door swings</li>
+<li>Property animations: a chandelier swaying on its chain, door swings</li>
 <li>Interactable doors and NPCs with HUD prompts</li>
 <li>Footstep sounds synced to player movement</li>
+<li>A <code>[camera]</code> inside the room, so <code>flint render flint-examples/phase4_runtime.scene.toml</code> with no camera flags shows the interior</li>
 </ul>
 <pre><code class="language-bash"># Try the finished demo
-cargo run --bin flint -- play demo/phase4_runtime.scene.toml
+cargo run --bin flint -- play flint-examples/phase4_runtime.scene.toml
 </code></pre>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>

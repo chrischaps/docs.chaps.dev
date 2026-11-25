@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["align_text_x","approximate_text_width","resolve_layout"],"struct":["ResolvedRect"]};
+window.SIDEBAR_ITEMS = {"fn":["align_text_x","clip_contains","control_padding","element_style","lay_out","measure","resolve_layout"],"struct":["Laid","LayoutInputs","ResolvedRect","ScrollBox"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_SPACING","GAP_ATTR"],"struct":["SplineFile","SplineFileError"]};

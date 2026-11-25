@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,41 +179,48 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="architecture-overview"><a class="header" href="#architecture-overview">Architecture Overview</a></h1>
-<p>Flint is structured as a twenty-seven-member Cargo workspace (twenty-six crates under <code>crates/</code> plus the <code>tools/arch-analyzer</code> binary) with clear dependency layering. Each crate has a focused responsibility, and dependencies flow in one direction — from the binaries down to core types.</p>
+<p>Flint is structured as a 34-member Cargo workspace (33 crates under <code>crates/</code> plus the <code>tools/arch-analyzer</code> binary) with clear dependency layering. Each crate has a focused responsibility, and dependencies flow in one direction — from the binaries down to core types.</p>
 <h2 id="workspace-structure"><a class="header" href="#workspace-structure">Workspace Structure</a></h2>
 <pre><code>flint/
 ├── crates/
 │   ├── flint-cli/          # CLI binary (clap). Entry point for all commands.
 │   ├── flint-asset-gen/    # AI asset generation: providers, style guides, batch resolution
 │   ├── flint-procgen/      # Procedural generation: Generator trait, registry, tree/texture/creature generators
+│   ├── flint-living/       # Living props at run time: pose rings on the frame budget, clocks, knobs, blending
 │   ├── flint-procgen-ai/   # AI-assisted procgen: ProcGenAgent trait, spec creation/refinement
+│   ├── flint-ai-core/      # What every paid AI call goes through: transport, retry, prices, ledger, cost meter
 │   ├── flint-player/       # Standalone player binary with game loop, physics, audio, animation, scripting
 │   ├── flint-android/      # Android entry point (NativeActivity, APK asset extraction)
 │   ├── flint-script/       # Rhai scripting: ScriptEngine, ScriptSync, hot-reload
 │   ├── flint-viewer/       # egui-based GUI inspector with hot-reload
 │   ├── flint-debug-ui/     # DebugPanel trait + the F3/F4 panel roster (Rendering &amp; Effects, ocean, sky, ...)
-│   ├── flint-music/        # Rhythm sessions: suite manifests, charts, tempo maps, ladder, seam, replay
+│   ├── flint-music/        # Music: suite manifests, manifest-named buses, tempo maps, conductor, offline render
+│   ├── flint-rhythm/       # The rhythm layer over it: charts, judgment, coherence, ladder, seam, replay, haptics
 │   ├── flint-input-capture/# 1 kHz gamepad capture thread stamped against the audio clock
 │   ├── flint-particles/    # GPU-instanced particle system with pooling and emission shapes
 │   ├── flint-animation/    # Two-tier animation: property tweens + skeletal/glTF
 │   ├── flint-audio/        # Kira spatial audio: 3D sounds, ambient loops, triggers
+│   ├── flint-audio-worklet/# Kira mixer for the browser's AudioWorklet (its own small wasm)
 │   ├── flint-terrain/      # Heightmap terrain with splat-map blending
-│   ├── flint-runtime/      # Game loop infrastructure (GameClock, InputState, EventBus, GameStateMachine)
+│   ├── flint-runtime/      # Game loop infrastructure (GameClock, InputState, EventBus, GameStateMachine, pads)
 │   ├── flint-physics/      # Rapier 3D integration (PhysicsWorld, CharacterController)
 │   ├── flint-render/       # wgpu PBR renderer with Cook-Torrance shading + skinned mesh pipeline
 │   ├── flint-import/       # File importers (glTF/GLB with skeleton/skin extraction)
+│   ├── flint-pixels/       # Texel loops on load (RGBA widening, mip chains), optimized in debug builds
 │   ├── flint-asset/        # Content-addressed asset storage and catalog
 │   ├── flint-constraint/   # Constraint definitions and validation engine
 │   ├── flint-query/        # PEG query language (pest parser)
 │   ├── flint-scene/        # TOML scene serialization/deserialization
 │   ├── flint-ecs/          # hecs wrapper with stable IDs, names, hierarchy
 │   ├── flint-schema/       # Component/archetype schema loading and validation
+│   ├── flint-wooze/        # The wooze field
+│   ├── flint-geometry/     # Ocean waves, splines, ray meshes
 │   └── flint-core/         # Fundamental types: EntityId, Transform, Vec3, etc.
 ├── tools/
 │   ├── arch-analyzer/      # syn-based workspace analyzer that emits crate/dependency/metrics JSON
 │   └── arch-viewer/        # Static web page that renders that JSON as an interactive graph
 ├── schemas/                # Default component, archetype, and constraint definitions
-├── demo/                   # Showcase scenes and build scripts
+├── tests/fixtures/         # Frozen scenes the goldens and CLI tests load
 └── docs/                   # This documentation (mdBook)
 </code></pre>
 <h2 id="design-decisions"><a class="header" href="#design-decisions">Design Decisions</a></h2>
@@ -226,7 +233,7 @@
 <li>Trade-off: less compile-time safety, more flexibility</li>
 </ul>
 <h3 id="stable-entity-ids"><a class="header" href="#stable-entity-ids">Stable Entity IDs</a></h3>
-<p>Entity IDs are monotonically increasing 64-bit integers that never recycle. A <code>BiMap</code> maintains the mapping between <code>EntityId</code> and hecs <code>Entity</code> handles. On scene load, the ID counter adjusts to be above the maximum existing ID.</p>
+<p>Entity IDs are 64-bit integers that each world hands out from its own counter and never recycles. A scene spawns its entities in name order, so the same scene gets the same ids in every run, and a host that replaces its world (a transition, a reload) starts the next world past the last one’s ids. Each world keys its own maps by <code>EntityId</code>: there is no second handle to translate to.</p>
 <h3 id="scene-as-source-of-truth"><a class="header" href="#scene-as-source-of-truth">Scene as Source of Truth</a></h3>
 <p>The TOML file on disk is canonical. In-memory state is derived from it. The <code>flint edit</code> viewer (with <code>--watch</code>) re-parses the entire file on change rather than attempting incremental updates. This is simpler and avoids synchronization bugs.</p>
 <h3 id="fixed-timestep-physics"><a class="header" href="#fixed-timestep-physics">Fixed-Timestep Physics</a></h3>
@@ -241,13 +248,13 @@
 </thead>
 <tbody>
 <tr><td>Language</td><td>Rust</td><td>Performance, safety, game ecosystem</td></tr>
-<tr><td>ECS</td><td>hecs</td><td>Lightweight, standalone, well-tested</td></tr>
-<tr><td>Rendering</td><td>wgpu 23</td><td>Cross-platform, modern GPU API</td></tr>
+<tr><td>ECS</td><td>flint-ecs (its own maps)</td><td>Components are TOML values, so a typed ECS stored nothing (#691)</td></tr>
+<tr><td>Rendering</td><td>wgpu 30</td><td>Cross-platform, modern GPU API</td></tr>
 <tr><td>Windowing</td><td>winit 0.30</td><td><code>ApplicationHandler</code> trait pattern</td></tr>
 <tr><td>Physics</td><td>Rapier 3D 0.22</td><td>Mature Rust physics, character controller</td></tr>
 <tr><td>Audio</td><td>Kira 0.11</td><td>Rust-native, game-focused, spatial audio</td></tr>
-<tr><td>GUI</td><td>egui 0.30</td><td>Immediate-mode, easy integration with wgpu; also drives the debug panels and player HUD</td></tr>
-<tr><td>Gamepads</td><td>gilrs + gilrs-core</td><td>Frame-rate polling in the player; direct 1 kHz polling and rumble in <code>flint-input-capture</code></td></tr>
+<tr><td>GUI</td><td>egui 0.36</td><td>Immediate-mode, easy integration with wgpu; also drives the debug panels and player HUD</td></tr>
+<tr><td>Gamepads</td><td>gilrs + gilrs-core</td><td>Frame-rate polling and a script’s <code>rumble()</code> through <code>flint-runtime</code>’s <code>pad</code>; direct 1 kHz polling and clock-stamped rumble in <code>flint-input-capture</code></td></tr>
 <tr><td>Audio decoding</td><td>symphonia, hound</td><td>Stem decoding and WAV output for offline suite renders in <code>flint-music</code></td></tr>
 <tr><td>Noise / RNG</td><td>noise, rand, rand_chacha</td><td>Deterministic procgen and terrain generation</td></tr>
 <tr><td>Node editor</td><td>egui-snarl</td><td>The texture pipeline editor inside <code>flint edit</code></td></tr>
@@ -273,12 +280,12 @@
       ├──► flint-viewer    (GUI)         ├──► flint-runtime   (game loop, input)
       ├──► flint-query     (queries)     ├──► flint-physics   (Rapier 3D)
       ├──► flint-scene     (load/save)   ├──► flint-audio     (Kira spatial audio)
-      ├──► flint-render    (renderer)    ├──► flint-music     (rhythm sessions)
+      ├──► flint-render    (renderer)    ├──► flint-rhythm    (rhythm sessions, over flint-music)
       ├──► flint-constraint(validation)  ├──► flint-input-capture (1 kHz gamepad)
       ├──► flint-asset     (catalog)     ├──► flint-animation (tweens + skeletal)
       ├──► flint-asset-gen (AI gen)      ├──► flint-particles (GPU particles)
       ├──► flint-procgen   (proc gen)    ├──► flint-script    (Rhai scripting)
-      ├──► flint-music     (suite tools) ├──► flint-terrain   (heightmap terrain)
+      ├──► flint-rhythm    (chart tools) ├──► flint-terrain   (heightmap terrain)
       ├──► flint-input-capture           ├──► flint-debug-ui  (F3/F4 panels, optional)
       ├──► flint-player    (play)        └──► flint-render    (PBR + skinned mesh)
       └──► flint-import    (glTF import)         │
@@ -290,7 +297,7 @@
                                              flint-schema
                                              flint-core
 </code></pre>
-<p><code>flint-cli</code> depends on <code>flint-player</code> directly: <code>flint play</code> is the player embedded in the CLI, and the rhythm commands (<code>play-chart</code>, <code>replay-chart</code>, <code>render-suite</code>, …) drive <code>flint-music</code> and <code>flint-input-capture</code> without a scene at all. <code>flint-procgen-ai</code> is tool-time only and is not a default workspace member.</p>
+<p><code>flint-cli</code> depends on <code>flint-player</code> directly: <code>flint play</code> is the player embedded in the CLI, and the rhythm commands (<code>flint music chart play</code>, <code>chart replay</code>, <code>render</code>, …) drive <code>flint-music</code>, <code>flint-rhythm</code> and <code>flint-input-capture</code> without a scene at all. <code>flint-procgen-ai</code> is tool-time only: <code>flint-cli</code> links it, the player does not. Every crate but <code>flint-android</code> is a default workspace member, so plain <code>cargo test</code> runs all their tests.</p>
 <h2 id="crate-details"><a class="header" href="#crate-details">Crate Details</a></h2>
 <h3 id="flint-core"><a class="header" href="#flint-core">flint-core</a></h3>
 <p>Fundamental types shared by all crates. Minimal external dependencies (<code>thiserror</code>, <code>serde</code>, <code>sha2</code>).</p>
@@ -300,15 +307,27 @@
 <li><code>Transform</code>, <code>Vec3</code>, <code>Color</code> — geometric primitives</li>
 <li><code>FlintError</code> — base error type</li>
 </ul>
+<p>What only some features read lives a layer up, so an edit there doesn’t rebuild every crate (#754): the wooze field is <code>flint-wooze</code>, and the ocean’s wave spectrum, spline sampling and ray meshes are <code>flint-geometry</code>.</p>
+<h3 id="flint-wooze"><a class="header" href="#flint-wooze">flint-wooze</a></h3>
+<p>The wooze field (#213): how woozy any place in a scene is, one function of position and time that living props, shallow wooze, woozy grass and the shading boil all read. Also the <code>shallow_wooze</code> component’s name. Depends only on <code>flint-core</code>; the renderer, procgen, the debug panels, the viewer, the player and the CLI read it.</p>
+<h3 id="flint-geometry"><a class="header" href="#flint-geometry">flint-geometry</a></h3>
+<ul>
+<li><code>ocean</code> — the Gerstner wave spectrum, the one source of the ocean surface for the renderer and for scripts’ buoyancy</li>
+<li><code>spline</code> — Catmull-Rom path sampling with twist</li>
+<li><code>ray_mesh</code> — rays against the triangles a game draws (ADR 0105)</li>
+<li><code>components</code> — the <code>ocean</code>, <code>ocean_contact</code>, <code>water_body</code> and <code>spline</code> component names</li>
+</ul>
+<p>Depends only on <code>flint-core</code>.</p>
 <h3 id="flint-schema"><a class="header" href="#flint-schema">flint-schema</a></h3>
 <p>Loads component and archetype definitions from TOML files. Provides a registry for introspection. Supports field types (<code>bool</code>, <code>i32</code>, <code>i64</code>, <code>f32</code>, <code>f64</code>, <code>string</code>, <code>vec2</code>, <code>vec3</code>, <code>vec4</code>, <code>color</code>, <code>transform</code>, <code>enum</code>, <code>entity_ref</code>) with validation constraints. Since the scene loader started applying field defaults and validating on load, the registry is consulted at runtime as well as by <code>flint validate</code>.</p>
 <h3 id="flint-ecs"><a class="header" href="#flint-ecs">flint-ecs</a></h3>
-<p>Wraps hecs with:</p>
+<p>The world, in maps of its own (#691; it once wrapped a hecs world that stored nothing):</p>
 <ul>
-<li><code>BiMap&lt;EntityId, hecs::Entity&gt;</code> for stable ID mapping</li>
-<li>Named entity lookup</li>
-<li>Parent-child relationship tracking</li>
-<li>Atomic ID counter for deterministic allocation</li>
+<li>One record per <code>EntityId</code>: the entity’s name and its dynamic components</li>
+<li>Named entity lookup both ways, each a map access</li>
+<li>Parent-child links both ways, children in name order; despawning an entity takes its subtree</li>
+<li>A component index (component name to the entities that have it) that every write keeps: <code>get_components_mut</code> hands out a <code>ComponentsMut</code> guard, not the map</li>
+<li>A per-world ID counter, and ordered walks (<code>entities_with_component</code> by id, <code>all_entities</code> by name), so a scene loads the same way every run</li>
 </ul>
 <h3 id="flint-scene"><a class="header" href="#flint-scene">flint-scene</a></h3>
 <p>TOML serialization and deserialization for scenes. Handles the mapping between on-disk format and in-memory ECS world.</p>
@@ -321,8 +340,10 @@
 <p>Content-addressed asset storage with SHA-256 hashing. Manages an asset catalog with name/hash/type/tag indexing. Supports resolution strategies (strict, placeholder).</p>
 <h3 id="flint-import"><a class="header" href="#flint-import">flint-import</a></h3>
 <p>File importers for bringing external assets into the content-addressed store. Supports glTF/GLB with mesh, material, and texture extraction.</p>
+<h3 id="flint-pixels"><a class="header" href="#flint-pixels">flint-pixels</a></h3>
+<p>The loops that touch every texel of a texture on its way to the GPU: widening a decoded image to RGBA8 and box-filtering its mip chain (colour averaged in linear light). They live outside <code>flint-render</code> so the workspace’s dev profile can build them at <code>opt-level = 3</code> with the image decoders, glTF and SHA-256, while the renderer stays unoptimized and quick to rebuild. A debug <code>flint render</code> of a scene with a 32 MB model went from 19 s to 2.6 s, its pixels unchanged (#326). No dependencies.</p>
 <h3 id="flint-render"><a class="header" href="#flint-render">flint-render</a></h3>
-<p>wgpu 23 PBR renderer with:</p>
+<p>wgpu 30 PBR renderer with:</p>
 <ul>
 <li><strong>Cook-Torrance shading</strong> — physically-based BRDF with roughness/metallic workflow</li>
 <li><strong>Cascaded shadow mapping</strong> — directional light shadows across multiple distance ranges</li>
@@ -343,10 +364,10 @@
 <h3 id="flint-debug-ui"><a class="header" href="#flint-debug-ui">flint-debug-ui</a></h3>
 <p>The summonable debug overlay shared by the viewer and the player:</p>
 <ul>
-<li><code>DebugPanel</code> trait (<code>name</code>, <code>ui</code>, <code>is_open</code>, <code>toggle</code>, <code>layout</code>, dirty tracking) and <code>PanelLayout::{SideRight, Bottom}</code></li>
-<li><code>assign_columns()</code> balances open panels across three side columns by a per-panel weight</li>
-<li>Panel roster: Rendering &amp; Effects (<code>RENDER_DEBUG_PANEL</code>, F4), Ocean, Day / Time, Camera, Grass, Reality, Weather, Visitor, Dead Calm</li>
-<li>Depends on <code>flint-render</code> (it mirrors and writes through to renderer state), <code>flint-terrain</code>, and <code>flint-scene</code></li>
+<li><code>DebugPanel</code> trait (<code>name</code>, <code>ui</code>, <code>sync(&amp;mut PanelCtx)</code>, <code>weight</code>, <code>is_open</code>, <code>toggle</code>, <code>layout</code>, dirty tracking) and <code>PanelLayout::{SideRight, Bottom}</code>; the player syncs every panel in one loop</li>
+<li><code>assign_columns()</code> balances open panels across three side columns by each panel’s <code>weight()</code></li>
+<li>Panel roster: Rendering &amp; Effects (<code>RENDER_DEBUG_PANEL</code>, F4), Ocean, Camera, Grass, Particles, Styles, Living Props, and <code>ComponentPanel</code>, drawn from any component schema whose fields say <code>panel = ...</code> (#744)</li>
+<li>Depends on <code>flint-render</code> (it mirrors and writes through to renderer state), <code>flint-ecs</code>, <code>flint-particles</code>, <code>flint-schema</code>, <code>flint-terrain</code>, and <code>flint-scene</code></li>
 <li>Optional in the player behind the default-on <code>debug-hud</code> cargo feature; feature-off builds carry no debug surface</li>
 </ul>
 <h3 id="flint-runtime"><a class="header" href="#flint-runtime">flint-runtime</a></h3>
@@ -354,10 +375,12 @@
 <ul>
 <li><code>GameClock</code> — fixed-timestep accumulator (1/60s default)</li>
 <li><code>InputState</code> and <code>InputConfig</code> — keyboard/mouse/gamepad tracking with TOML-configured action bindings</li>
-<li><code>EventBus</code> — decoupled event dispatch between systems</li>
-<li><code>RuntimeSystem</code> trait — standard interface for update/render systems</li>
-<li><code>GameStateMachine</code> — pushdown automaton for game states (play, pause, menu) with per-system <code>SystemPolicy</code></li>
+<li><code>EventBus</code> — the frame’s game events; the player owns it, physics pushes its contacts into it, and extensions, style changes and scripts push their own</li>
+<li><code>RuntimeSystem</code> trait — <code>initialize</code> and <code>update</code>, shared by scripts, audio, animation and particles; the player calls each by type (there is no registry)</li>
+<li><code>GameStateMachine</code> — a stack of game states (play, pause, menu), each a <code>StateConfig</code> of <code>SystemPolicy</code> (<code>Run</code> or <code>Pause</code>) by system name; <code>register_state</code> refuses a name the host has no system for</li>
 <li><code>PersistentStore</code> — key-value data that survives scene transitions</li>
+<li><code>pad</code> — the gamepad backend every pad reader goes through: gilrs with the <code>gamepad</code> feature (off by default here; the player’s turns it on), else a stand-in that never finds a backend</li>
+<li><code>PadRumble</code> — a script’s <code>rumble(pad, strength, seconds)</code>: both motors through gilrs’s force-feedback server, in 50 ms ticks</li>
 </ul>
 <h3 id="flint-physics"><a class="header" href="#flint-physics">flint-physics</a></h3>
 <p>Rapier 3D integration:</p>
@@ -376,25 +399,36 @@
 <li>Spatial 3D audio with distance attenuation, non-spatial ambient loops</li>
 <li>Graceful degradation when no audio device is available (headless/CI)</li>
 </ul>
+<h3 id="flint-audio-worklet"><a class="header" href="#flint-audio-worklet">flint-audio-worklet</a></h3>
+<p>The web player’s mixer, run in the browser’s audio thread (#136). Mixing on the main thread made every long frame a late buffer on a phone, so this crate is a second, small wasm that runs Kira inside an <code>AudioWorkletProcessor</code>. It knows nothing of Flint: the page posts it sounds as samples and one batch of <code>protocol::Command</code>s a frame, and the processor asks it for 128 frames at a time. <code>Mixer</code> is plain Rust, tested natively; the C ABI the processor’s JavaScript calls is wasm-only. <code>trunk</code> builds it with <code>cargo build -p flint-audio-worklet --target wasm32-unknown-unknown --profile worklet</code> before each web build.</p>
 <h3 id="flint-music"><a class="header" href="#flint-music">flint-music</a></h3>
-<p>Data contract and runtime for rhythm-driven games (“linear composition, adaptive playback”). Originated in Starchild, engine-generic:</p>
+<p>Music for any game, with no game rules in it:</p>
 <ul>
-<li><code>SuiteManifest</code> (tempo map, sections, re-entry points, a fixed six-bus stem inventory) and <code>Chart</code> (continuous input curves, discrete pulses, scene cues), with <code>validate_manifest</code> / <code>validate_chart</code> cross-checking both against the stems on disk</li>
+<li><code>SuiteManifest</code> (tempo map, sections, as many stem buses as the suite has, named by the manifest and mixed in the order it declares them), with <code>validate_manifest</code> / <code>validate_manifest_assets</code> checking it and its stems on disk</li>
 <li><code>Conductor</code>, <code>TempoMap</code>, <code>MusicalPosition</code> — beat/bar arithmetic and the <code>ClockBridge</code> that maps the audio clock onto game time</li>
+<li><code>SuiteSession</code>, <code>BusMixer</code>, <code>Scheduler</code> / <code>EventScript</code> — stems sample-locked on one clock tick, per-bus gain, low-pass and detune, bus events on the musical grid</li>
+<li><code>latency</code> — the newest output-latency measurement and tap calibration on record</li>
+<li><code>render_offline</code> / <code>write_wav</code> — headless suite rendering behind <code>flint music render</code></li>
+<li>Depends only on <code>flint-core</code> plus kira, symphonia, hound, toml_edit</li>
+</ul>
+<h3 id="flint-rhythm"><a class="header" href="#flint-rhythm">flint-rhythm</a></h3>
+<p>The rhythm-game layer over <code>flint-music</code> (“linear composition, adaptive playback”). Originated in Starchild, engine-generic:</p>
+<ul>
+<li><code>Chart</code> (continuous input curves, discrete pulses, scene cues) and the rhythm contract a judged suite keeps (the six buses, <code>[reintegration]</code>, a judgment window per section): <code>validate_manifest</code> runs flint-music’s checks and adds its own, <code>validate_chart</code> cross-checks a chart against its suite</li>
 <li><code>ChartSession</code> / <code>ChartCore</code> — the per-frame judgment loop producing <code>ConductedFrame</code> values that scripts read through the <code>conducted_*</code> API</li>
 <li><code>Coherence</code>, <code>Judge</code>, <code>Ladder</code> / <code>LadderDriver</code>, <code>Reintegrator</code> — the disintegration ladder, hysteresis, and the seam that brings the ensemble back in</li>
-<li><code>GradientDriver</code>, <code>HapticsDriver</code>, <code>BusMixer</code> — error-driven audio gradient, rumble entrainment, six-bus stem mixing</li>
+<li><code>GradientDriver</code>, <code>HapticsDriver</code> — error-driven audio gradient, rumble entrainment</li>
 <li><code>SessionWriter</code> / <code>read_session</code> / <code>synthesize</code> — <code>.session.jsonl</code> recording, replay, and synthetic input profiles</li>
-<li><code>render_offline</code> / <code>write_wav</code> — headless suite rendering behind <code>flint render-suite</code></li>
-<li>Depends only on <code>flint-core</code> plus kira, symphonia, hound</li>
+<li>Depends on <code>flint-music</code> and <code>flint-core</code></li>
 </ul>
 <h3 id="flint-input-capture"><a class="header" href="#flint-input-capture">flint-input-capture</a></h3>
-<p>A dedicated thread that owns <code>Gilrs</code> and polls it at 1 kHz (<code>CaptureConfig::poll_hz</code>), stamping each event with a latency-compensated suite sample from the <code>ClockBridge</code> and emitting <code>flint-music</code> <code>InputEvent</code>s over a channel:</p>
+<p>A dedicated thread that owns <code>Gilrs</code> and polls it at 1 kHz (<code>CaptureConfig::poll_hz</code>), stamping each event with a latency-compensated suite sample from the <code>ClockBridge</code> and emitting <code>flint-rhythm</code> <code>InputEvent</code>s over a channel:</p>
 <ul>
 <li><code>VerbMap::{Prototype, Full}</code> maps sticks, buttons and triggers onto the chart verb space (<code>lean</code>, <code>sway</code>, <code>pulse</code>, <code>press</code>, <code>flick</code>, <code>pressure_l/r</code>); charts never see buttons</li>
 <li><code>measure_granularity</code> reports the driver’s real poll cadence; <code>rumble</code> drives haptics directly over XInput</li>
 <li>Uses the gilrs XInput backend on Windows because the default WGI backend delivers nothing to console apps</li>
-<li>Depends on <code>flint-core</code> and <code>flint-music</code></li>
+<li>Reads pads through <code>flint-runtime</code>’s <code>pad</code>, as the player does; nothing outside the rhythm layer needs this crate</li>
+<li>Depends on <code>flint-core</code>, <code>flint-music</code>, <code>flint-rhythm</code> and <code>flint-runtime</code></li>
 </ul>
 <h3 id="flint-animation"><a class="header" href="#flint-animation">flint-animation</a></h3>
 <p>Two-tier animation system:</p>
@@ -422,9 +456,9 @@
 <li><code>ScriptSync</code> — discovers entities with <code>script</code> components, monitors file timestamps for hot-reload</li>
 <li><code>ScriptSystem</code> — <code>RuntimeSystem</code> implementation running in <code>update()</code> (variable-rate)</li>
 <li>Full API: entity CRUD, input, time, audio, animation, physics (raycast, camera), math, events, logging, UI draw</li>
-<li><code>ScriptCommand</code> pattern — deferred audio/event effects processed by PlayerApp after script batch</li>
+<li><code>ScriptCommand</code> pattern — every effect on the host (sound, styles, scenes, the camera’s and post-processing’s per-frame requests), carried out through one <code>ScriptHost</code> interface by <code>host::apply</code>, the one dispatcher the player and <code>flint render --scripts</code> share (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0116-declared-script-api.md">ADR 0116</a>, #697)</li>
 <li><code>DrawCommand</code> pattern — immediate-mode 2D draw primitives (text, rect, circle, line, sprite) rendered via egui</li>
-<li><code>ScriptCallContext</code> with raw <code>*mut FlintWorld</code> pointer for world access during call batches</li>
+<li><code>ScriptCallContext</code> with raw <code>*mut FlintWorld</code> pointer for world access during call batches, reached only through <code>try_world</code>/<code>call.world()</code>; <code>unsafe</code> is in <code>context.rs</code> alone</li>
 <li>Depends on <code>flint-physics</code> for raycast and camera direction access</li>
 </ul>
 <h3 id="flint-asset-gen"><a class="header" href="#flint-asset-gen">flint-asset-gen</a></h3>
@@ -437,7 +471,8 @@
 <li><code>validate_model()</code> — reads a GLB with <code>flint_procgen::read_model</code> and runs <code>flint_procgen::validate_model</code> with the style’s constraints (<code>StyleGuide::validation_constraints</code>): the checks <code>flint gen --validate</code> runs</li>
 <li><code>BuildManifest</code> — provenance tracking (provider, prompt, content hash) for all generated assets</li>
 <li><code>FlintConfig</code> — layered configuration for API keys and provider settings</li>
-<li><code>JobStore</code> — persistent tracking of async generation jobs (for long-running 3D model generation)</li>
+<li><code>Calls</code> — what every provider request goes through: one <code>flint-ai-core</code> transport and retry policy, the run’s <code>CostMeter</code> (asked before each paid call with the units it bills, recorded once the provider accepts it) and the job store. Providers are tested end to end over a <code>ScriptedTransport</code></li>
+<li><code>JobStore</code> — a Meshy model (a preview task, then a refine of it, #1187) is a <code>GenerationJob</code> in <code>.flint/jobs/</code> from the moment Meshy accepts (and bills) the preview, naming both tasks (<code>remote_id</code>, <code>refine_id</code>) and updated as each is polled; <code>GenerationProvider::resume</code> finishes one a run didn’t see through, from either stage</li>
 </ul>
 <h3 id="flint-procgen"><a class="header" href="#flint-procgen">flint-procgen</a></h3>
 <p>Procedural generation framework:</p>
@@ -445,19 +480,38 @@
 <li><code>Generator</code> trait — pluggable generator interface with <code>generate()</code>, <code>param_schema()</code>, <code>estimate_cost()</code></li>
 <li><code>GeneratorRegistry</code> — register and look up generators by type name</li>
 <li><code>ProcGenSpec</code> — TOML spec format with metadata, seed config, and generator parameters</li>
-<li>Built-in generators: <code>tree_v1</code> (L-system/space colonization trees), <code>texture_v1</code> (PBR texture maps), <code>creature_v1</code></li>
+<li>Built-in generators: <code>tree_v1</code> (L-system/space colonization trees), <code>texture_v1</code> (PBR texture maps), <code>creature_v1</code>, <code>form_v1</code> (one abstract living form on a spine)</li>
 <li><code>ProcGenCache</code> — LRU cache keyed by (spec_hash, seed) with memory budget, over a <code>DiskCache</code> tier in <code>.flint/procgen-cache/</code> that keeps outputs between runs</li>
 <li>Algorithmic building blocks: noise (Perlin, simplex, Worley, FBM), L-system engine, mesh builder, space colonization</li>
+<li>The living side of a generator: <code>LivingGenerator</code> (a structure and its poses), <code>LivingRig</code>, <code>LivingSkeleton</code>, <code>LivingPose</code>, and the <code>[living]</code> / <code>[wooze]</code> scene tables. What runs them over time is <code>flint-living</code></li>
+</ul>
+<h3 id="flint-living"><a class="header" href="#flint-living">flint-living</a></h3>
+<p>Living props at run time (#1024), split out of <code>flint-procgen</code> so that only a game with living props links the scheduler (<code>flint-player</code>’s <code>living</code> feature):</p>
+<ul>
+<li><code>LivingProps</code> — every lineage (one skeleton and rig a spec and lineage seed) and every prop on it, each with its ring of poses a few steps ahead of its clock, its echoes and its knobs’ layers</li>
+<li>The seam with the resolver: a host keeps <code>LivingProps</code> beside its <code>ProcGenResolver</code>, which lends it its specs (<code>living_spec</code>), its generators and what its queue left of the frame budget (<code>budget_left_ms</code>); <code>add_prop</code>, <code>process</code>, <code>step_now</code>, <code>process_beside</code> and <code>settle</code> take the resolver</li>
+<li><code>BlendFrame</code> / <code>blend_prop</code> — each frame’s two-pose blend per part, written only where something moved</li>
+<li>Knobs (<code>tune_*</code>, <code>LivingScope</code>, <code>LivingLayers</code>) and the A/B fork (<code>fork</code>, <code>swap_cache</code>, <code>redraw_all</code>)</li>
 </ul>
 <h3 id="flint-procgen-ai"><a class="header" href="#flint-procgen-ai">flint-procgen-ai</a></h3>
 <p>AI-assisted procedural generation (tool-time only):</p>
 <ul>
 <li><code>ProcGenAgent</code> trait — <code>interpret_spec()</code>, <code>create_spec_from_prompt()</code>, <code>refine_spec()</code>; object-safe (<code>Box&lt;dyn ProcGenAgent&gt;</code>)</li>
 <li><code>MockAgent</code> — local and deterministic (no network, no key): specs start from the generator’s <code>param_schema()</code> defaults, a small keyword table shapes them (“tall”, “autumn”, “brick”), and <code>"tree"</code> resolves to <code>tree_v1</code></li>
-<li><code>schema</code> — <code>check_params</code> / <code>repair_params</code> hold a spec’s params against its generator’s schema (unknown params, ranges, enums, hex colours, required keys); <code>interpret_spec</code> reports these as suggestions with a repaired <code>revised_spec</code></li>
+<li><code>schema</code> — <code>repair_params</code> fixes what <code>flint_procgen::validate_params</code> (the one validator, #718: unknown and ignored params, types, ranges, enums, hex colours, required keys, at every depth) reports about a spec’s params; <code>interpret_spec</code> reports those issues as suggestions with a repaired <code>revised_spec</code></li>
 <li><code>AnthropicAgent</code> — asks Claude over the Messages API (<code>ureq</code>, API version <code>2026-10-21</code>, default model <code>claude-opus-5-5</code>). The system prompt holds the generator’s <code>param_schema()</code> verbatim, the spec format and a valid example, and it is the same for every call to that generator, so it is cached. Each reply’s params are checked against the schema and then actually generated (an empty mesh counts as a failure). A failed reply goes back with the validator’s report for another round, up to <code>max_iterations</code>; after that the schema repair clamps what it can. <code>refine_spec</code> sends the reference image as base64, beside a picture of what the spec builds now: a texture’s own pixels, or whatever the caller’s <code>Previewer</code> draws (<code>with_previewer</code>; <code>flint-cli</code> renders meshes with the headless model renderer, so this crate stays free of <code>flint-render</code>). With both images it measures their distance (<code>measure::distance</code>: mean colour, luminance histogram, 16x16 layout) and loops, rendering each round’s result and sending it back while the distance falls, up to <code>refine_rounds</code>; the closest spec is returned. <code>Report.distances</code> holds the distance per round and <code>Report.kept</code> the round returned. The <code>*_reported</code> methods return a <code>Report</code> with each round’s issues and token usage. 429/529/5xx responses are retried (honouring <code>retry-after</code>); 401 is not.</li>
 <li><code>AgentConfig</code> — <code>Debug</code> redacts the API key and serialization skips it; <code>ANTHROPIC_API_KEY</code> takes precedence over a key in the config; optional <code>effort</code></li>
 <li><code>cargo run -p flint-procgen-ai --example walkthrough -- out/</code> writes create/refine specs for <code>flint gen</code>; <code>--example claude_live -- out/</code> does the same against the real API (spends tokens)</li>
+<li>Its transport, retry loop and cost meter are <code>flint-ai-core</code>’s</li>
+</ul>
+<h3 id="flint-ai-core"><a class="header" href="#flint-ai-core">flint-ai-core</a></h3>
+<p>What every paid AI call in the tools goes through, shared by <code>flint-procgen-ai</code>, <code>flint-asset-gen</code> and the CLI (#721; tool-time only):</p>
+<ul>
+<li><code>http</code> — the one-method <code>Transport</code> (GET and POST, byte bodies), <code>UreqTransport</code>, and <code>ScriptedTransport</code>, which replays canned responses and keeps every request, so a provider is tested with no network</li>
+<li><code>retry</code> — one <code>RetryPolicy</code>: 408, 429, 5xx and 529 and network failures are retried, waiting the base delay and then twice that, or the provider’s <code>retry-after</code>, at most a minute</li>
+<li><code>cost::PriceTable</code> — the prices as data: <code>prices.toml</code> in the crate (Anthropic’s per-token rates by model; Flux per megapixel, ElevenLabs per second, Meshy per credit), under a project’s <code>.flint/prices.toml</code>. An unknown model is priced as the dearest</li>
+<li><code>CostLedger</code> — <code>.flint/ai_costs.jsonl</code> at the project root, one JSON object per paid call (the procgen agent’s older <code>.flint/procgen_costs.json</code> is read beside it); <code>CostSummary</code> is the report <code>flint gen --cost-report</code> and <code>flint asset costs</code> print</li>
+<li><code>CostMeter</code> — <code>admit</code> (a token-billed reply: caps <code>max_tokens</code> or refuses) and <code>admit_call</code> (a call priced per unit) before a call, <code>record</code> / <code>record_call</code> after it; refuses with <code>cost ceiling reached</code> before any call that could pass <code>--max-cost</code></li>
 </ul>
 <h3 id="flint-terrain"><a class="header" href="#flint-terrain">flint-terrain</a></h3>
 <p>Heightmap terrain system:</p>
@@ -476,7 +530,7 @@
 <li>Build via <code>cargo ndk -p flint-android</code>; min API 26</li>
 </ul>
 <h3 id="flint-player"><a class="header" href="#flint-player">flint-player</a></h3>
-<p>Standalone player binary that wires together runtime, physics, audio, animation, particles, scripting, music sessions, and rendering. The <code>player_app</code> module is decomposed into named lifecycle files (ADR 0062): <code>init</code> (construction and loading), <code>frame</code> (the per-frame loop), <code>events</code> (window and key handling), <code>transition</code> (scene transitions), <code>scene_loading</code>, <code>script_commands</code>, <code>input_config</code>, <code>hud_render</code>, <code>debug_panels</code>, <code>music_session</code>, <code>music_guide_panel</code>, and <code>timeline_panel</code>.</p>
+<p>Standalone player binary that wires together runtime, physics, audio, animation, particles, scripting, music sessions, and rendering. The <code>player_app</code> module is decomposed into named lifecycle files (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0062-player-app-split-into-lifecycle-files.md">ADR 0062</a>): <code>init</code> (construction and loading), <code>frame</code> (the per-frame loop), <code>events</code> (window and key handling), <code>transition</code> (scene transitions), <code>scene_loading</code>, <code>script_commands</code>, <code>input_config</code>, <code>hud_render</code>, <code>debug_panels</code>, <code>music_session</code>, <code>music_guide_panel</code>, and <code>timeline_panel</code>.</p>
 <ul>
 <li>Full game loop: clock tick, fixed-step physics, audio sync, animation advance, script update, first-person rendering</li>
 <li>Scene loading with physics body creation from TOML collider/rigidbody components</li>
@@ -487,12 +541,13 @@
 <li>Billboard sprite rendering for Doom-style entities</li>
 <li>First-person controls (WASD, mouse look, jump, sprint, interact, fire)</li>
 <li>Optional asset catalog integration for runtime name-based asset resolution</li>
-<li>Music-session lifecycle: starts a <code>flint-music</code> <code>ChartSession</code> on the shared Kira manager and hands the gamepad to <code>flint-input-capture</code> while a <code>music_session</code> component is active</li>
+<li>Music-session lifecycle: starts a <code>flint-rhythm</code> <code>ChartSession</code> on the shared Kira manager and hands the gamepad to <code>flint-input-capture</code> while a <code>music_session</code> component is active</li>
 <li>Summonable debug overlay (F3 scene panels, F4 Rendering &amp; Effects, Music Guide and Manifest Map strips) behind the <code>debug-hud</code> feature</li>
-<li>Has its own <code>--msaa</code> flag; <code>flint play</code> (the CLI wrapper) does not expose it</li>
+<li>One launch (<code>player_args.rs</code>, #705): <code>flint_player::PlayerArgs</code> is every flag, <code>flint_player::launch</code> turns them into a running <code>PlayerApp</code>, and both <code>flint-player</code> (which adds <code>--bundle</code>) and <code>flint play</code> call it, so the two take the same flags and play a scene the same</li>
+<li>One set of options (<code>play_options.rs</code>, #1142): the desktop’s flags (<code>PlayerArgs::options</code>), the web page’s query string (<code>PlayOptions::from_query</code>) and Android’s <code>dev_profile.toml</code> each build a <code>flint_player::PlayOptions</code>, and <code>PlayOptions::apply</code> sets the <code>PlayerApp</code> from it, so a value means the same whichever host read it. A bad value stops the desktop before its window opens. The page and Android warn of it and play on with the default</li>
 </ul>
 <h3 id="flint-cli"><a class="header" href="#flint-cli">flint-cli</a></h3>
-<p>Binary crate with clap-derived command definitions. Routes commands to the appropriate subsystem crate. Scene commands: <code>init</code>, <code>entity</code>, <code>scene</code>, <code>query</code>, <code>schema</code>, <code>edit</code>, <code>play</code>, <code>validate</code>, <code>asset</code>, <code>render</code>, <code>gen</code>, <code>prefab</code>. Rhythm commands: <code>validate-suite</code>, <code>play-suite</code>, <code>calibrate</code>, <code>play-chart</code>, <code>replay-chart</code>, <code>render-suite</code>, <code>spike-rumble</code>. The pre-<code>edit</code> tools (<code>serve</code>, <code>preview</code>, <code>gen-preview</code>, <code>tex-edit</code>, <code>terrain-edit</code>, <code>spline-edit</code>) survive as hidden subcommands.</p>
+<p>Binary crate with clap-derived command definitions. Routes commands to the appropriate subsystem crate. Commands: <code>init</code>, <code>entity</code>, <code>scene</code>, <code>query</code>, <code>schema</code>, <code>script</code>, <code>edit</code>, <code>validate</code>, <code>check</code>, <code>frame</code>, <code>profile</code>, <code>examples</code>, <code>env</code>, <code>bundle</code>, <code>export</code>, <code>music</code>, <code>goldens</code>, <code>prefab</code>, <code>asset</code>, <code>package</code>, <code>build</code>, <code>play</code>, <code>playtest</code>, <code>capture</code>, <code>gen</code>, <code>render</code>, <code>dxc</code> and <code>style</code>. <code>music</code> holds the rhythm-game tools (<code>validate</code>, <code>play</code>, <code>render</code>, <code>calibrate</code>, <code>chart play</code>, <code>chart replay</code>), top-level commands until #709; their old names ran for one release and are gone since #1141. The pre-<code>edit</code> tools (<code>serve</code>, <code>preview</code>, <code>gen-preview</code>, <code>tex-edit</code>, <code>terrain-edit</code>, <code>spline-edit</code>) survive as hidden subcommands. <a href="../cli-reference/overview.html">The CLI reference</a> covers each one.</p>
 <h3 id="toolsarch-analyzer"><a class="header" href="#toolsarch-analyzer">tools/arch-analyzer</a></h3>
 <p>A workspace member outside <code>crates/</code>: a <code>syn</code>-based static analyzer (<code>flint-arch-analyzer</code>) that walks every crate’s <code>Cargo.toml</code> and source, and writes crate, dependency-edge and per-crate metrics JSON to <code>tools/arch-viewer/arch-data.json</code>. <code>tools/arch-viewer</code> is a static HTML/JS page that renders that JSON as an interactive dependency graph. Neither is a default workspace member, and neither is a runtime dependency of the engine.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>

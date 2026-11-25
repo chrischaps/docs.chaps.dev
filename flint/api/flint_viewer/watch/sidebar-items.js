@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["is_style_source_name"],"struct":["StyleSources"]};

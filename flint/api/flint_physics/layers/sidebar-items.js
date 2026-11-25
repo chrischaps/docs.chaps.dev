@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_LAYER","MAX_LAYERS"],"enum":["LayerError"],"struct":["CollisionLayers","LayerMask"]};

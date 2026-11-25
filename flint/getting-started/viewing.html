@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,7 +184,6 @@
 <pre><code class="language-bash">flint edit levels/tavern.scene.toml --watch --schemas schemas
 </code></pre>
 <p>The <code>--watch</code> flag enables hot-reload: edit the scene TOML file, and the viewer re-parses and re-renders automatically. The entire file is re-parsed on each change (not incremental), which keeps the implementation simple and avoids synchronization issues.</p>
-<p><code>flint serve</code> still works as a hidden alias for the same viewer.</p>
 <h2 id="camera-controls"><a class="header" href="#camera-controls">Camera Controls</a></h2>
 <p>The viewer uses an orbit camera that rotates around a focus point. If the scene has a <code>[camera]</code> block, the orbit starts from that authored framing.</p>
 <div class="table-wrapper">
@@ -207,6 +206,11 @@
 </table>
 </div>
 <p>Any manual orbit input cancels auto-orbit. Start in turntable mode with <code>--auto-orbit</code>.</p>
+<p>This is the same orbit camera every <code>flint edit</code> editor uses, with the same speeds: a model or terrain turns under the mouse just as a scene does. Dragging down tilts the view to look from higher up, and the view cube in the corner turns the same way when you drag it. Click one of its axes and the camera eases round to that side, orthographic; orbit again and it is perspective once more. A press on a gizmo handle moves the entity and never the camera, and a click selects only if the mouse stayed put: a drag to orbit selects nothing.</p>
+<h2 id="the-selection-outline"><a class="header" href="#the-selection-outline">The Selection Outline</a></h2>
+<p>Whatever you pick, in the viewport or the scene tree, is outlined in selection yellow. The outline goes round the entity and everything under it in the hierarchy, so picking a parent with no mesh of its own (or a glTF model whose nodes were expanded into child entities) outlines the whole of it. It follows what was drawn: a skinned figure in its pose, a woozy prop where it has drifted to, a sprite by its cut-out, glass by its edge rather than filled. Where the selection is hidden behind something, its outline carries on through, fainter, so you can see where it is.</p>
+<p><img src="../images/selection-outline.png" alt="The selection outline on a mesh-less parent (the cart), a skinned figure and a barrel whose underside sinks below the floor, its hidden part drawn faint"></p>
+<p>The outline is drawn over the finished image, after tonemapping, post-processing and every style, so it is the same colour and width (2 points) in every scene and on every display. It changes nothing else: with nothing selected the frame is what <code>flint render</code> makes. <code>flint render --select &lt;entity&gt;</code> draws the same outline headlessly; the colour is <code>SELECTION_COLOR_SRGB</code> in <code>crates/flint-render/src/selection_outline.rs</code>.</p>
 <h2 id="transform-gizmo"><a class="header" href="#transform-gizmo">Transform Gizmo</a></h2>
 <p>When you select an entity in the inspector, a gizmo appears at its position with colored axis arrows and plane handles:</p>
 <ul>
@@ -225,14 +229,25 @@
 </thead>
 <tbody>
 <tr><td>W / E / R</td><td>Gizmo mode: translate / rotate / scale (entity selected)</td></tr>
-<tr><td>Ctrl+S</td><td>Save scene to disk</td></tr>
-<tr><td>Ctrl+Z</td><td>Undo position change</td></tr>
-<tr><td>Ctrl+Shift+Z</td><td>Redo position change</td></tr>
+<tr><td>Ctrl+S</td><td>Save scene to disk: only the fields that differ from the file are written, the rest of the file stays as it is; with nothing changed the file isn’t touched</td></tr>
+<tr><td>Ctrl+Z</td><td>Undo the last edit</td></tr>
+<tr><td>Ctrl+Shift+Z / Ctrl+Y</td><td>Redo it</td></tr>
 <tr><td>Escape</td><td>Cancel current gizmo drag</td></tr>
 </tbody>
 </table>
 </div>
-<p>All position changes are tracked in an undo/redo stack. Saving writes the modified positions back to the scene TOML file.</p>
+<p>Every edit, from the gizmo or the inspector, is on an undo/redo stack. The title’s <code>*</code> and the status bar’s <strong>Modified</strong> say the scene differs from its file: an undo after a save marks it again (the next save writes the value it put back), and undoing back to what the file says clears it.</p>
+<p>The history outlives a reload. When the file changes on disk (an agent editing it while you work), the viewer reloads it and keeps each undo step whose field still holds what the step left there, finding its entity by name. Undo then puts back your last edit over the agent’s file. A field the agent changed itself ends that field’s history, so an undo never throws the agent’s value away; the terminal says how many steps went.</p>
+<p>An entity a prefab instance makes isn’t written in the scene file, so its edits go into the instance’s overrides, <code>[prefabs.&lt;instance&gt;.overrides.&lt;entity&gt;.&lt;component&gt;]</code>, which the loader merges over the template. An edit that can’t be written anywhere (an entity the file doesn’t have and no instance makes) is named in red in the status bar and keeps the scene marked; the save doesn’t say “Saved!”.</p>
+<h3 id="what-you-changed"><a class="header" href="#what-you-changed">What you changed</a></h3>
+<p>Each save appends one JSON line per field it wrote to <code>.flint/viewer-edits.jsonl</code> under the project root, so an agent can read what was tweaked without diffing the file:</p>
+<pre><code class="language-json">{"component":"transform","entity":"props_barrel","field":"position","new":[-2.0,0.48,3.0],"old":[1.3,0.48,5.6],"saved_at":1794808511,"scene":"scenes/props.scene.toml","table":"prefabs.props.overrides.barrel.transform"}
+</code></pre>
+<p><code>old</code> is the value the file had (<code>null</code>: the entity didn’t have the field), <code>new</code> the one written, <code>table</code> where it went, and <code>saved_at</code> the save’s time in Unix seconds; one save’s lines share it. <code>flint init</code> puts the file in the project’s <code>.gitignore</code>.</p>
+<p>F4’s <strong>Commit to scene</strong> is in the list too, a line for each <code>[post_process]</code> key it wrote, with <code>entity</code> <code>null</code>:</p>
+<pre><code class="language-json">{"component":"post_process","entity":null,"field":"cell","new":12,"old":8,"saved_at":1794808530,"scene":"scenes/props.scene.toml","table":"post_process.styles.ascii"}
+</code></pre>
+<p>A key the commit took out (back at its default) has <code>new</code> <code>null</code>.</p>
 <h2 id="the-inspector-panel"><a class="header" href="#the-inspector-panel">The Inspector Panel</a></h2>
 <p>The egui-based inspector panel (on the left side of the viewer) provides:</p>
 <ul>
@@ -248,13 +263,13 @@
 <li>glTF mesh rendering with material support</li>
 <li>The scene’s <code>[post_process]</code> block, applied on load</li>
 <li>Live particles: <code>particle_emitter</code> and <code>particle_effect</code> entities simulate in the viewer, so inspector edits show immediately</li>
-<li>Render stats overlay (<strong>F2</strong>)</li>
+<li>Render stats overlay (<strong>F2</strong>), with the <a href="../guides/profiling.html#the-frame-time-graph">frame-time graph</a> above it</li>
 <li>Normal arrows (<strong>F3</strong>)</li>
 <li>The Rendering &amp; Effects menu (<strong>F4</strong>)</li>
 <li>Fullscreen toggle (<strong>F11</strong>)</li>
 </ul>
 <h3 id="the-rendering--effects-menu-f4"><a class="header" href="#the-rendering--effects-menu-f4">The Rendering &amp; Effects Menu (F4)</a></h3>
-<p>F4 opens one window holding every render and post-process control: post-processing on/off, exposure, vignette, SSAO, depth of field, fog, bloom, color grade and film grain, FXAA, Kuwahara, render modes, dither and volumetric light, shadows and their resolution, the lighting levers, vertical FOV, and the shading debug mode (PBR, wireframe overlay, wireframe, normals, depth, UV, unlit, metal/rough). Changes apply immediately.</p>
+<p>F4 opens one window holding every render and post-process control: post-processing on/off, exposure, vignette, SSAO, depth of field, fog, bloom, color grade and film grain, FXAA, Kuwahara, contour lines and the shading boil, render modes, dither and volumetric light, shadows and their resolution, the lighting levers, vertical FOV, and the shading debug mode (PBR, wireframe overlay, wireframe, normals, depth, UV, unlit, metal/rough). Changes apply immediately.</p>
 <p>Two controls are specific to the viewer:</p>
 <ul>
 <li><strong>Authored post vs viewer default</strong> — swap between the scene’s <code>[post_process]</code> block and the viewer’s neutral look, to check what a scene’s grading is actually doing</li>

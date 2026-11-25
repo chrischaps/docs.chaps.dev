@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["VfsModuleResolver"]};
+window.SIDEBAR_ITEMS = {"enum":["ModuleBase"],"fn":["compile_module","compile_module_source"],"struct":["VfsModuleResolver"]};

@@ -375,221 +375,219 @@
 <a href=#299 id=299 data-nosnippet>299</a>}
 <a href=#300 id=300 data-nosnippet>300</a>
 <a href=#301 id=301 data-nosnippet>301</a><span class="kw">impl </span>EmitterConfig {
-<a href=#302 id=302 data-nosnippet>302</a>    <span class="doccomment">/// Parse an inline `particle_emitter` component table (lenient: unknown
-<a href=#303 id=303 data-nosnippet>303</a>    /// keys ignored, malformed values fall back to defaults).
-<a href=#304 id=304 data-nosnippet>304</a>    </span><span class="kw">pub fn </span>from_toml(table: <span class="kw-2">&amp;</span>toml::value::Table) -&gt; <span class="self">Self </span>{
-<a href=#305 id=305 data-nosnippet>305</a>        <span class="kw">crate</span>::effect::EmitterDef::from_component(table)
-<a href=#306 id=306 data-nosnippet>306</a>            .and_then(|def| def.resolve(<span class="kw">crate</span>::effect::ResolveContext::inline()))
-<a href=#307 id=307 data-nosnippet>307</a>            .unwrap_or_else(|e| {
-<a href=#308 id=308 data-nosnippet>308</a>                <span class="macro">tracing::warn!</span>(<span class="string">"particle_emitter component failed to parse: {e}"</span>);
-<a href=#309 id=309 data-nosnippet>309</a>                <span class="self">Self</span>::default()
-<a href=#310 id=310 data-nosnippet>310</a>            })
-<a href=#311 id=311 data-nosnippet>311</a>    }
-<a href=#312 id=312 data-nosnippet>312</a>
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="doccomment">/// Does this emitter start playing on creation?
-<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="kw">pub fn </span>starts_playing(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#315 id=315 data-nosnippet>315</a>        <span class="self">self</span>.playing || <span class="self">self</span>.autoplay
-<a href=#316 id=316 data-nosnippet>316</a>    }
-<a href=#317 id=317 data-nosnippet>317</a>
-<a href=#318 id=318 data-nosnippet>318</a>    <span class="doccomment">/// Longest possible particle life plus the emitter's own timeline —
-<a href=#319 id=319 data-nosnippet>319</a>    /// a sensible default preview length for editors.
-<a href=#320 id=320 data-nosnippet>320</a>    </span><span class="kw">pub fn </span>preview_length(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f32 {
-<a href=#321 id=321 data-nosnippet>321</a>        <span class="kw">let </span>last_burst = <span class="self">self
-<a href=#322 id=322 data-nosnippet>322</a>            </span>.bursts
-<a href=#323 id=323 data-nosnippet>323</a>            .iter()
-<a href=#324 id=324 data-nosnippet>324</a>            .map(|b| {
-<a href=#325 id=325 data-nosnippet>325</a>                b.time
-<a href=#326 id=326 data-nosnippet>326</a>                    + <span class="kw">if </span>b.cycles == <span class="number">0 </span>{
-<a href=#327 id=327 data-nosnippet>327</a>                        <span class="number">0.0
-<a href=#328 id=328 data-nosnippet>328</a>                    </span>} <span class="kw">else </span>{
-<a href=#329 id=329 data-nosnippet>329</a>                        b.interval * b.cycles <span class="kw">as </span>f32
-<a href=#330 id=330 data-nosnippet>330</a>                    }
-<a href=#331 id=331 data-nosnippet>331</a>            })
-<a href=#332 id=332 data-nosnippet>332</a>            .fold(<span class="number">0.0</span>, f32::max);
-<a href=#333 id=333 data-nosnippet>333</a>        <span class="kw">let </span>base = <span class="kw">if </span><span class="self">self</span>.duration &gt; <span class="number">0.0 </span>{
-<a href=#334 id=334 data-nosnippet>334</a>            <span class="self">self</span>.duration
-<a href=#335 id=335 data-nosnippet>335</a>        } <span class="kw">else </span>{
-<a href=#336 id=336 data-nosnippet>336</a>            last_burst
-<a href=#337 id=337 data-nosnippet>337</a>        };
-<a href=#338 id=338 data-nosnippet>338</a>        base + <span class="self">self</span>.start_delay + <span class="self">self</span>.lifetime_max
-<a href=#339 id=339 data-nosnippet>339</a>    }
-<a href=#340 id=340 data-nosnippet>340</a>}
-<a href=#341 id=341 data-nosnippet>341</a>
-<a href=#342 id=342 data-nosnippet>342</a><span class="doccomment">/// Runtime state for a burst timeline entry.
-<a href=#343 id=343 data-nosnippet>343</a></span><span class="attr">#[derive(Debug, Clone, Copy)]
-<a href=#344 id=344 data-nosnippet>344</a></span><span class="kw">pub struct </span>BurstRuntime {
-<a href=#345 id=345 data-nosnippet>345</a>    <span class="kw">pub </span>next_time: f32,
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="kw">pub </span>fired: u32,
-<a href=#347 id=347 data-nosnippet>347</a>}
-<a href=#348 id=348 data-nosnippet>348</a>
-<a href=#349 id=349 data-nosnippet>349</a><span class="doccomment">/// Runtime state for one emitter
-<a href=#350 id=350 data-nosnippet>350</a></span><span class="kw">pub struct </span>EmitterState {
-<a href=#351 id=351 data-nosnippet>351</a>    <span class="kw">pub </span>config: EmitterConfig,
-<a href=#352 id=352 data-nosnippet>352</a>    <span class="kw">pub </span>pool: ParticlePool,
-<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Fractional particle accumulator for rate emission
-<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">pub </span>accumulator: f32,
-<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// Fractional accumulator for emission-over-distance
-<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub </span>distance_accum: f32,
-<a href=#357 id=357 data-nosnippet>357</a>    <span class="doccomment">/// How long this emitter has been running
-<a href=#358 id=358 data-nosnippet>358</a>    </span><span class="kw">pub </span>emitter_time: f32,
-<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// Burst particles queued from scripts
-<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="kw">pub </span>pending_burst: u32,
-<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// Whether the emitter is currently playing
-<a href=#362 id=362 data-nosnippet>362</a>    </span><span class="kw">pub </span>playing: bool,
-<a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// Burst timeline progress (parallel to `config.bursts`)
-<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="kw">pub </span>bursts: Vec&lt;BurstRuntime&gt;,
-<a href=#365 id=365 data-nosnippet>365</a>    <span class="doccomment">/// Per-emitter RNG (see [`ParticleRng`] docs)
-<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub </span>rng: ParticleRng,
-<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// Sibling emitter indices resolved from `on_death` / `on_birth`
-<a href=#368 id=368 data-nosnippet>368</a>    </span><span class="kw">pub </span>on_death_target: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#369 id=369 data-nosnippet>369</a>    <span class="kw">pub </span>on_birth_target: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#370 id=370 data-nosnippet>370</a>}
-<a href=#371 id=371 data-nosnippet>371</a>
-<a href=#372 id=372 data-nosnippet>372</a><span class="kw">impl </span>EmitterState {
-<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">pub fn </span>new(config: EmitterConfig) -&gt; <span class="self">Self </span>{
-<a href=#374 id=374 data-nosnippet>374</a>        <span class="self">Self</span>::with_seed(config, <span class="number">0xDEAD_BEEF</span>)
-<a href=#375 id=375 data-nosnippet>375</a>    }
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">pub fn </span>with_seed(config: EmitterConfig, seed: u32) -&gt; <span class="self">Self </span>{
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>playing = config.starts_playing();
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>pool = ParticlePool::new(config.max_particles);
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">let </span>bursts = config
-<a href=#381 id=381 data-nosnippet>381</a>            .bursts
-<a href=#382 id=382 data-nosnippet>382</a>            .iter()
-<a href=#383 id=383 data-nosnippet>383</a>            .map(|b| BurstRuntime {
-<a href=#384 id=384 data-nosnippet>384</a>                next_time: b.time,
-<a href=#385 id=385 data-nosnippet>385</a>                fired: <span class="number">0</span>,
-<a href=#386 id=386 data-nosnippet>386</a>            })
-<a href=#387 id=387 data-nosnippet>387</a>            .collect();
-<a href=#388 id=388 data-nosnippet>388</a>        <span class="self">Self </span>{
-<a href=#389 id=389 data-nosnippet>389</a>            config,
-<a href=#390 id=390 data-nosnippet>390</a>            pool,
-<a href=#391 id=391 data-nosnippet>391</a>            accumulator: <span class="number">0.0</span>,
-<a href=#392 id=392 data-nosnippet>392</a>            distance_accum: <span class="number">0.0</span>,
-<a href=#393 id=393 data-nosnippet>393</a>            emitter_time: <span class="number">0.0</span>,
-<a href=#394 id=394 data-nosnippet>394</a>            pending_burst: <span class="number">0</span>,
-<a href=#395 id=395 data-nosnippet>395</a>            playing,
-<a href=#396 id=396 data-nosnippet>396</a>            bursts,
-<a href=#397 id=397 data-nosnippet>397</a>            rng: ParticleRng::new(seed),
-<a href=#398 id=398 data-nosnippet>398</a>            on_death_target: <span class="prelude-val">None</span>,
-<a href=#399 id=399 data-nosnippet>399</a>            on_birth_target: <span class="prelude-val">None</span>,
-<a href=#400 id=400 data-nosnippet>400</a>        }
-<a href=#401 id=401 data-nosnippet>401</a>    }
-<a href=#402 id=402 data-nosnippet>402</a>
-<a href=#403 id=403 data-nosnippet>403</a>    <span class="doccomment">/// Restart the emitter timeline (bursts included) without killing
-<a href=#404 id=404 data-nosnippet>404</a>    /// particles already in flight.
-<a href=#405 id=405 data-nosnippet>405</a>    </span><span class="kw">pub fn </span>restart(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#406 id=406 data-nosnippet>406</a>        <span class="self">self</span>.emitter_time = <span class="number">0.0</span>;
-<a href=#407 id=407 data-nosnippet>407</a>        <span class="self">self</span>.accumulator = <span class="number">0.0</span>;
-<a href=#408 id=408 data-nosnippet>408</a>        <span class="self">self</span>.distance_accum = <span class="number">0.0</span>;
-<a href=#409 id=409 data-nosnippet>409</a>        <span class="self">self</span>.reset_bursts();
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="self">self</span>.playing = <span class="bool-val">true</span>;
-<a href=#411 id=411 data-nosnippet>411</a>    }
-<a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">pub fn </span>reset_bursts(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">for </span>(rt, b) <span class="kw">in </span><span class="self">self</span>.bursts.iter_mut().zip(<span class="self">self</span>.config.bursts.iter()) {
-<a href=#415 id=415 data-nosnippet>415</a>            rt.next_time = b.time;
-<a href=#416 id=416 data-nosnippet>416</a>            rt.fired = <span class="number">0</span>;
-<a href=#417 id=417 data-nosnippet>417</a>        }
-<a href=#418 id=418 data-nosnippet>418</a>    }
-<a href=#419 id=419 data-nosnippet>419</a>
-<a href=#420 id=420 data-nosnippet>420</a>    <span class="doccomment">/// Replace the configuration, keeping the pool when its capacity is
-<a href=#421 id=421 data-nosnippet>421</a>    /// unchanged so live edits don't blink particles out of existence.
-<a href=#422 id=422 data-nosnippet>422</a>    </span><span class="kw">pub fn </span>replace_config(<span class="kw-2">&amp;mut </span><span class="self">self</span>, config: EmitterConfig) {
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">if </span>config.max_particles != <span class="self">self</span>.pool.capacity() {
-<a href=#424 id=424 data-nosnippet>424</a>            <span class="self">self</span>.pool = ParticlePool::new(config.max_particles);
-<a href=#425 id=425 data-nosnippet>425</a>        }
-<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">let </span>bursts_changed = config.bursts != <span class="self">self</span>.config.bursts;
-<a href=#427 id=427 data-nosnippet>427</a>        <span class="self">self</span>.config = config;
-<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">if </span>bursts_changed {
-<a href=#429 id=429 data-nosnippet>429</a>            <span class="self">self</span>.bursts = <span class="self">self
-<a href=#430 id=430 data-nosnippet>430</a>                </span>.config
-<a href=#431 id=431 data-nosnippet>431</a>                .bursts
-<a href=#432 id=432 data-nosnippet>432</a>                .iter()
-<a href=#433 id=433 data-nosnippet>433</a>                .map(|b| BurstRuntime {
-<a href=#434 id=434 data-nosnippet>434</a>                    next_time: b.time,
-<a href=#435 id=435 data-nosnippet>435</a>                    fired: <span class="number">0</span>,
-<a href=#436 id=436 data-nosnippet>436</a>                })
-<a href=#437 id=437 data-nosnippet>437</a>                .collect();
-<a href=#438 id=438 data-nosnippet>438</a>        }
-<a href=#439 id=439 data-nosnippet>439</a>    }
-<a href=#440 id=440 data-nosnippet>440</a>}
-<a href=#441 id=441 data-nosnippet>441</a>
-<a href=#442 id=442 data-nosnippet>442</a><span class="attr">#[cfg(test)]
-<a href=#443 id=443 data-nosnippet>443</a></span><span class="kw">mod </span>tests {
-<a href=#444 id=444 data-nosnippet>444</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#445 id=445 data-nosnippet>445</a>
-<a href=#446 id=446 data-nosnippet>446</a>    <span class="attr">#[test]
-<a href=#447 id=447 data-nosnippet>447</a>    </span><span class="kw">fn </span>default_config_is_sane() {
-<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">let </span>config = EmitterConfig::default();
-<a href=#449 id=449 data-nosnippet>449</a>        <span class="macro">assert!</span>(config.emission_rate &gt; <span class="number">0.0</span>);
-<a href=#450 id=450 data-nosnippet>450</a>        <span class="macro">assert!</span>(config.lifetime_max &gt;= config.lifetime_min);
-<a href=#451 id=451 data-nosnippet>451</a>        <span class="macro">assert!</span>(config.max_particles &gt; <span class="number">0</span>);
-<a href=#452 id=452 data-nosnippet>452</a>        <span class="macro">assert!</span>(config.starts_playing());
-<a href=#453 id=453 data-nosnippet>453</a>    }
-<a href=#454 id=454 data-nosnippet>454</a>
-<a href=#455 id=455 data-nosnippet>455</a>    <span class="attr">#[test]
-<a href=#456 id=456 data-nosnippet>456</a>    </span><span class="kw">fn </span>parse_from_toml() {
-<a href=#457 id=457 data-nosnippet>457</a>        <span class="kw">let </span>toml_str = <span class="string">r#"
-<a href=#458 id=458 data-nosnippet>458</a>emission_rate = 50.0
-<a href=#459 id=459 data-nosnippet>459</a>max_particles = 500
-<a href=#460 id=460 data-nosnippet>460</a>blend_mode = "additive"
-<a href=#461 id=461 data-nosnippet>461</a>gravity = [0, 0, 0]
-<a href=#462 id=462 data-nosnippet>462</a>color_start = [1.0, 0.5, 0.0, 1.0]
-<a href=#463 id=463 data-nosnippet>463</a>color_end = [1.0, 0.0, 0.0, 0.0]
-<a href=#464 id=464 data-nosnippet>464</a>shape = "cone"
-<a href=#465 id=465 data-nosnippet>465</a>shape_angle = 45.0
-<a href=#466 id=466 data-nosnippet>466</a>"#</span>;
-<a href=#467 id=467 data-nosnippet>467</a>        <span class="kw">let </span>table: toml::value::Table = toml::from_str(toml_str).unwrap();
-<a href=#468 id=468 data-nosnippet>468</a>        <span class="kw">let </span>config = EmitterConfig::from_toml(<span class="kw-2">&amp;</span>table);
-<a href=#469 id=469 data-nosnippet>469</a>        <span class="macro">assert!</span>((config.emission_rate - <span class="number">50.0</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#470 id=470 data-nosnippet>470</a>        <span class="macro">assert_eq!</span>(config.max_particles, <span class="number">500</span>);
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="macro">assert_eq!</span>(config.blend_mode, ParticleBlendMode::Additive);
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">1</span>]).abs() &lt; <span class="number">0.01</span>);
-<a href=#473 id=473 data-nosnippet>473</a>        <span class="macro">assert!</span>((config.color.first()[<span class="number">1</span>] - <span class="number">0.5</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#474 id=474 data-nosnippet>474</a>        <span class="macro">assert!</span>((config.color.last()[<span class="number">0</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw">if let </span>EmissionShape::Cone { angle, .. } = config.shape {
-<a href=#476 id=476 data-nosnippet>476</a>            <span class="macro">assert!</span>((angle - <span class="number">45.0</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#477 id=477 data-nosnippet>477</a>        } <span class="kw">else </span>{
-<a href=#478 id=478 data-nosnippet>478</a>            <span class="macro">panic!</span>(<span class="string">"Expected Cone shape"</span>);
-<a href=#479 id=479 data-nosnippet>479</a>        }
-<a href=#480 id=480 data-nosnippet>480</a>        <span class="comment">// Inline components keep world-space axes (ADR 0061).
-<a href=#481 id=481 data-nosnippet>481</a>        </span><span class="macro">assert!</span>(!config.local_axes);
-<a href=#482 id=482 data-nosnippet>482</a>    }
-<a href=#483 id=483 data-nosnippet>483</a>
-<a href=#484 id=484 data-nosnippet>484</a>    <span class="attr">#[test]
-<a href=#485 id=485 data-nosnippet>485</a>    </span><span class="kw">fn </span>toml_integer_float_coercion() {
-<a href=#486 id=486 data-nosnippet>486</a>        <span class="comment">// TOML `gravity = [0, -10, 0]` gives integers for 0, float for -10
-<a href=#487 id=487 data-nosnippet>487</a>        </span><span class="kw">let </span>toml_str = <span class="string">"gravity = [0, -10, 0]\nsize_start = 1\nlifetime_min = 2"</span>;
-<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">let </span>table: toml::value::Table = toml::from_str(toml_str).unwrap();
-<a href=#489 id=489 data-nosnippet>489</a>        <span class="kw">let </span>config = EmitterConfig::from_toml(<span class="kw-2">&amp;</span>table);
-<a href=#490 id=490 data-nosnippet>490</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">0</span>]).abs() &lt; <span class="number">0.01</span>);
-<a href=#491 id=491 data-nosnippet>491</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">1</span>] - (-<span class="number">10.0</span>)).abs() &lt; <span class="number">0.01</span>);
-<a href=#492 id=492 data-nosnippet>492</a>        <span class="macro">assert_eq!</span>(config.size.first(), [<span class="number">1.0</span>, <span class="number">1.0</span>]);
-<a href=#493 id=493 data-nosnippet>493</a>        <span class="macro">assert_eq!</span>(config.lifetime_min, <span class="number">2.0</span>);
-<a href=#494 id=494 data-nosnippet>494</a>    }
-<a href=#495 id=495 data-nosnippet>495</a>
-<a href=#496 id=496 data-nosnippet>496</a>    <span class="attr">#[test]
-<a href=#497 id=497 data-nosnippet>497</a>    </span><span class="kw">fn </span>replace_config_keeps_pool_when_capacity_unchanged() {
-<a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span><span class="kw-2">mut </span>state = EmitterState::new(EmitterConfig::default());
-<a href=#499 id=499 data-nosnippet>499</a>        state.pool.spawn().unwrap().lifetime = <span class="number">5.0</span>;
-<a href=#500 id=500 data-nosnippet>500</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = state.config.clone();
-<a href=#501 id=501 data-nosnippet>501</a>        cfg.emission_rate = <span class="number">99.0</span>;
-<a href=#502 id=502 data-nosnippet>502</a>        state.replace_config(cfg);
-<a href=#503 id=503 data-nosnippet>503</a>        <span class="macro">assert_eq!</span>(state.pool.alive_count(), <span class="number">1</span>);
-<a href=#504 id=504 data-nosnippet>504</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = state.config.clone();
-<a href=#505 id=505 data-nosnippet>505</a>        cfg.max_particles = <span class="number">8</span>;
-<a href=#506 id=506 data-nosnippet>506</a>        state.replace_config(cfg);
-<a href=#507 id=507 data-nosnippet>507</a>        <span class="macro">assert_eq!</span>(state.pool.alive_count(), <span class="number">0</span>);
-<a href=#508 id=508 data-nosnippet>508</a>        <span class="macro">assert_eq!</span>(state.pool.capacity(), <span class="number">8</span>);
-<a href=#509 id=509 data-nosnippet>509</a>    }
-<a href=#510 id=510 data-nosnippet>510</a>
-<a href=#511 id=511 data-nosnippet>511</a>    <span class="attr">#[test]
-<a href=#512 id=512 data-nosnippet>512</a>    </span><span class="kw">fn </span>blend_mode_round_trip() {
-<a href=#513 id=513 data-nosnippet>513</a>        <span class="kw">for </span>m <span class="kw">in </span>ParticleBlendMode::ALL {
-<a href=#514 id=514 data-nosnippet>514</a>            <span class="macro">assert_eq!</span>(ParticleBlendMode::parse(m.as_str()), <span class="prelude-val">Some</span>(m));
-<a href=#515 id=515 data-nosnippet>515</a>            <span class="macro">assert_eq!</span>(ParticleBlendMode::ALL[m.index()], m);
-<a href=#516 id=516 data-nosnippet>516</a>        }
-<a href=#517 id=517 data-nosnippet>517</a>    }
-<a href=#518 id=518 data-nosnippet>518</a>}
+<a href=#302 id=302 data-nosnippet>302</a>    <span class="doccomment">/// Parse an inline `particle_emitter` component table. Unknown keys are
+<a href=#303 id=303 data-nosnippet>303</a>    /// ignored (`EmitterDef::problems` lists them); a value that doesn't
+<a href=#304 id=304 data-nosnippet>304</a>    /// parse or resolve is the error, at its key, and never a default
+<a href=#305 id=305 data-nosnippet>305</a>    /// emitter in its place (#690).
+<a href=#306 id=306 data-nosnippet>306</a>    </span><span class="kw">pub fn </span>from_toml(table: <span class="kw-2">&amp;</span>toml::value::Table) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>, <span class="kw">crate</span>::effect::EmitterProblem&gt; {
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="kw">crate</span>::effect::EmitterDef::from_component(table)<span class="question-mark">?
+<a href=#308 id=308 data-nosnippet>308</a>            </span>.resolve_keyed(<span class="kw">crate</span>::effect::ResolveContext::inline())
+<a href=#309 id=309 data-nosnippet>309</a>    }
+<a href=#310 id=310 data-nosnippet>310</a>
+<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// Does this emitter start playing on creation?
+<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="kw">pub fn </span>starts_playing(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="self">self</span>.playing || <span class="self">self</span>.autoplay
+<a href=#314 id=314 data-nosnippet>314</a>    }
+<a href=#315 id=315 data-nosnippet>315</a>
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="doccomment">/// Longest possible particle life plus the emitter's own timeline —
+<a href=#317 id=317 data-nosnippet>317</a>    /// a sensible default preview length for editors.
+<a href=#318 id=318 data-nosnippet>318</a>    </span><span class="kw">pub fn </span>preview_length(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f32 {
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">let </span>last_burst = <span class="self">self
+<a href=#320 id=320 data-nosnippet>320</a>            </span>.bursts
+<a href=#321 id=321 data-nosnippet>321</a>            .iter()
+<a href=#322 id=322 data-nosnippet>322</a>            .map(|b| {
+<a href=#323 id=323 data-nosnippet>323</a>                b.time
+<a href=#324 id=324 data-nosnippet>324</a>                    + <span class="kw">if </span>b.cycles == <span class="number">0 </span>{
+<a href=#325 id=325 data-nosnippet>325</a>                        <span class="number">0.0
+<a href=#326 id=326 data-nosnippet>326</a>                    </span>} <span class="kw">else </span>{
+<a href=#327 id=327 data-nosnippet>327</a>                        b.interval * b.cycles <span class="kw">as </span>f32
+<a href=#328 id=328 data-nosnippet>328</a>                    }
+<a href=#329 id=329 data-nosnippet>329</a>            })
+<a href=#330 id=330 data-nosnippet>330</a>            .fold(<span class="number">0.0</span>, f32::max);
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">let </span>base = <span class="kw">if </span><span class="self">self</span>.duration &gt; <span class="number">0.0 </span>{
+<a href=#332 id=332 data-nosnippet>332</a>            <span class="self">self</span>.duration
+<a href=#333 id=333 data-nosnippet>333</a>        } <span class="kw">else </span>{
+<a href=#334 id=334 data-nosnippet>334</a>            last_burst
+<a href=#335 id=335 data-nosnippet>335</a>        };
+<a href=#336 id=336 data-nosnippet>336</a>        base + <span class="self">self</span>.start_delay + <span class="self">self</span>.lifetime_max
+<a href=#337 id=337 data-nosnippet>337</a>    }
+<a href=#338 id=338 data-nosnippet>338</a>}
+<a href=#339 id=339 data-nosnippet>339</a>
+<a href=#340 id=340 data-nosnippet>340</a><span class="doccomment">/// Runtime state for a burst timeline entry.
+<a href=#341 id=341 data-nosnippet>341</a></span><span class="attr">#[derive(Debug, Clone, Copy)]
+<a href=#342 id=342 data-nosnippet>342</a></span><span class="kw">pub struct </span>BurstRuntime {
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="kw">pub </span>next_time: f32,
+<a href=#344 id=344 data-nosnippet>344</a>    <span class="kw">pub </span>fired: u32,
+<a href=#345 id=345 data-nosnippet>345</a>}
+<a href=#346 id=346 data-nosnippet>346</a>
+<a href=#347 id=347 data-nosnippet>347</a><span class="doccomment">/// Runtime state for one emitter
+<a href=#348 id=348 data-nosnippet>348</a></span><span class="kw">pub struct </span>EmitterState {
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">pub </span>config: EmitterConfig,
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">pub </span>pool: ParticlePool,
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="doccomment">/// Fractional particle accumulator for rate emission
+<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="kw">pub </span>accumulator: f32,
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Fractional accumulator for emission-over-distance
+<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">pub </span>distance_accum: f32,
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="doccomment">/// How long this emitter has been running
+<a href=#356 id=356 data-nosnippet>356</a>    </span><span class="kw">pub </span>emitter_time: f32,
+<a href=#357 id=357 data-nosnippet>357</a>    <span class="doccomment">/// Burst particles queued from scripts
+<a href=#358 id=358 data-nosnippet>358</a>    </span><span class="kw">pub </span>pending_burst: u32,
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// Whether the emitter is currently playing
+<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="kw">pub </span>playing: bool,
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// Burst timeline progress (parallel to `config.bursts`)
+<a href=#362 id=362 data-nosnippet>362</a>    </span><span class="kw">pub </span>bursts: Vec&lt;BurstRuntime&gt;,
+<a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// Per-emitter RNG (see [`ParticleRng`] docs)
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="kw">pub </span>rng: ParticleRng,
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="doccomment">/// Sibling emitter indices resolved from `on_death` / `on_birth`
+<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub </span>on_death_target: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#367 id=367 data-nosnippet>367</a>    <span class="kw">pub </span>on_birth_target: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#368 id=368 data-nosnippet>368</a>}
+<a href=#369 id=369 data-nosnippet>369</a>
+<a href=#370 id=370 data-nosnippet>370</a><span class="kw">impl </span>EmitterState {
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="kw">pub fn </span>new(config: EmitterConfig) -&gt; <span class="self">Self </span>{
+<a href=#372 id=372 data-nosnippet>372</a>        <span class="self">Self</span>::with_seed(config, <span class="number">0xDEAD_BEEF</span>)
+<a href=#373 id=373 data-nosnippet>373</a>    }
+<a href=#374 id=374 data-nosnippet>374</a>
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">pub fn </span>with_seed(config: EmitterConfig, seed: u32) -&gt; <span class="self">Self </span>{
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="kw">let </span>playing = config.starts_playing();
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">let </span>pool = ParticlePool::new(config.max_particles);
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>bursts = config
+<a href=#379 id=379 data-nosnippet>379</a>            .bursts
+<a href=#380 id=380 data-nosnippet>380</a>            .iter()
+<a href=#381 id=381 data-nosnippet>381</a>            .map(|b| BurstRuntime {
+<a href=#382 id=382 data-nosnippet>382</a>                next_time: b.time,
+<a href=#383 id=383 data-nosnippet>383</a>                fired: <span class="number">0</span>,
+<a href=#384 id=384 data-nosnippet>384</a>            })
+<a href=#385 id=385 data-nosnippet>385</a>            .collect();
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="self">Self </span>{
+<a href=#387 id=387 data-nosnippet>387</a>            config,
+<a href=#388 id=388 data-nosnippet>388</a>            pool,
+<a href=#389 id=389 data-nosnippet>389</a>            accumulator: <span class="number">0.0</span>,
+<a href=#390 id=390 data-nosnippet>390</a>            distance_accum: <span class="number">0.0</span>,
+<a href=#391 id=391 data-nosnippet>391</a>            emitter_time: <span class="number">0.0</span>,
+<a href=#392 id=392 data-nosnippet>392</a>            pending_burst: <span class="number">0</span>,
+<a href=#393 id=393 data-nosnippet>393</a>            playing,
+<a href=#394 id=394 data-nosnippet>394</a>            bursts,
+<a href=#395 id=395 data-nosnippet>395</a>            rng: ParticleRng::new(seed),
+<a href=#396 id=396 data-nosnippet>396</a>            on_death_target: <span class="prelude-val">None</span>,
+<a href=#397 id=397 data-nosnippet>397</a>            on_birth_target: <span class="prelude-val">None</span>,
+<a href=#398 id=398 data-nosnippet>398</a>        }
+<a href=#399 id=399 data-nosnippet>399</a>    }
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// Restart the emitter timeline (bursts included) without killing
+<a href=#402 id=402 data-nosnippet>402</a>    /// particles already in flight.
+<a href=#403 id=403 data-nosnippet>403</a>    </span><span class="kw">pub fn </span>restart(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="self">self</span>.emitter_time = <span class="number">0.0</span>;
+<a href=#405 id=405 data-nosnippet>405</a>        <span class="self">self</span>.accumulator = <span class="number">0.0</span>;
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="self">self</span>.distance_accum = <span class="number">0.0</span>;
+<a href=#407 id=407 data-nosnippet>407</a>        <span class="self">self</span>.reset_bursts();
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="self">self</span>.playing = <span class="bool-val">true</span>;
+<a href=#409 id=409 data-nosnippet>409</a>    }
+<a href=#410 id=410 data-nosnippet>410</a>
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">pub fn </span>reset_bursts(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">for </span>(rt, b) <span class="kw">in </span><span class="self">self</span>.bursts.iter_mut().zip(<span class="self">self</span>.config.bursts.iter()) {
+<a href=#413 id=413 data-nosnippet>413</a>            rt.next_time = b.time;
+<a href=#414 id=414 data-nosnippet>414</a>            rt.fired = <span class="number">0</span>;
+<a href=#415 id=415 data-nosnippet>415</a>        }
+<a href=#416 id=416 data-nosnippet>416</a>    }
+<a href=#417 id=417 data-nosnippet>417</a>
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// Replace the configuration, keeping the pool when its capacity is
+<a href=#419 id=419 data-nosnippet>419</a>    /// unchanged so live edits don't blink particles out of existence.
+<a href=#420 id=420 data-nosnippet>420</a>    </span><span class="kw">pub fn </span>replace_config(<span class="kw-2">&amp;mut </span><span class="self">self</span>, config: EmitterConfig) {
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">if </span>config.max_particles != <span class="self">self</span>.pool.capacity() {
+<a href=#422 id=422 data-nosnippet>422</a>            <span class="self">self</span>.pool = ParticlePool::new(config.max_particles);
+<a href=#423 id=423 data-nosnippet>423</a>        }
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="kw">let </span>bursts_changed = config.bursts != <span class="self">self</span>.config.bursts;
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="self">self</span>.config = config;
+<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">if </span>bursts_changed {
+<a href=#427 id=427 data-nosnippet>427</a>            <span class="self">self</span>.bursts = <span class="self">self
+<a href=#428 id=428 data-nosnippet>428</a>                </span>.config
+<a href=#429 id=429 data-nosnippet>429</a>                .bursts
+<a href=#430 id=430 data-nosnippet>430</a>                .iter()
+<a href=#431 id=431 data-nosnippet>431</a>                .map(|b| BurstRuntime {
+<a href=#432 id=432 data-nosnippet>432</a>                    next_time: b.time,
+<a href=#433 id=433 data-nosnippet>433</a>                    fired: <span class="number">0</span>,
+<a href=#434 id=434 data-nosnippet>434</a>                })
+<a href=#435 id=435 data-nosnippet>435</a>                .collect();
+<a href=#436 id=436 data-nosnippet>436</a>        }
+<a href=#437 id=437 data-nosnippet>437</a>    }
+<a href=#438 id=438 data-nosnippet>438</a>}
+<a href=#439 id=439 data-nosnippet>439</a>
+<a href=#440 id=440 data-nosnippet>440</a><span class="attr">#[cfg(test)]
+<a href=#441 id=441 data-nosnippet>441</a></span><span class="kw">mod </span>tests {
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#443 id=443 data-nosnippet>443</a>
+<a href=#444 id=444 data-nosnippet>444</a>    <span class="attr">#[test]
+<a href=#445 id=445 data-nosnippet>445</a>    </span><span class="kw">fn </span>default_config_is_sane() {
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">let </span>config = EmitterConfig::default();
+<a href=#447 id=447 data-nosnippet>447</a>        <span class="macro">assert!</span>(config.emission_rate &gt; <span class="number">0.0</span>);
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="macro">assert!</span>(config.lifetime_max &gt;= config.lifetime_min);
+<a href=#449 id=449 data-nosnippet>449</a>        <span class="macro">assert!</span>(config.max_particles &gt; <span class="number">0</span>);
+<a href=#450 id=450 data-nosnippet>450</a>        <span class="macro">assert!</span>(config.starts_playing());
+<a href=#451 id=451 data-nosnippet>451</a>    }
+<a href=#452 id=452 data-nosnippet>452</a>
+<a href=#453 id=453 data-nosnippet>453</a>    <span class="attr">#[test]
+<a href=#454 id=454 data-nosnippet>454</a>    </span><span class="kw">fn </span>parse_from_toml() {
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw">let </span>toml_str = <span class="string">r#"
+<a href=#456 id=456 data-nosnippet>456</a>emission_rate = 50.0
+<a href=#457 id=457 data-nosnippet>457</a>max_particles = 500
+<a href=#458 id=458 data-nosnippet>458</a>blend_mode = "additive"
+<a href=#459 id=459 data-nosnippet>459</a>gravity = [0, 0, 0]
+<a href=#460 id=460 data-nosnippet>460</a>color_start = [1.0, 0.5, 0.0, 1.0]
+<a href=#461 id=461 data-nosnippet>461</a>color_end = [1.0, 0.0, 0.0, 0.0]
+<a href=#462 id=462 data-nosnippet>462</a>shape = "cone"
+<a href=#463 id=463 data-nosnippet>463</a>shape_angle = 45.0
+<a href=#464 id=464 data-nosnippet>464</a>"#</span>;
+<a href=#465 id=465 data-nosnippet>465</a>        <span class="kw">let </span>table: toml::value::Table = toml::from_str(toml_str).unwrap();
+<a href=#466 id=466 data-nosnippet>466</a>        <span class="kw">let </span>config = EmitterConfig::from_toml(<span class="kw-2">&amp;</span>table).unwrap();
+<a href=#467 id=467 data-nosnippet>467</a>        <span class="macro">assert!</span>((config.emission_rate - <span class="number">50.0</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="macro">assert_eq!</span>(config.max_particles, <span class="number">500</span>);
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="macro">assert_eq!</span>(config.blend_mode, ParticleBlendMode::Additive);
+<a href=#470 id=470 data-nosnippet>470</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">1</span>]).abs() &lt; <span class="number">0.01</span>);
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="macro">assert!</span>((config.color.first()[<span class="number">1</span>] - <span class="number">0.5</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#472 id=472 data-nosnippet>472</a>        <span class="macro">assert!</span>((config.color.last()[<span class="number">0</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="kw">if let </span>EmissionShape::Cone { angle, .. } = config.shape {
+<a href=#474 id=474 data-nosnippet>474</a>            <span class="macro">assert!</span>((angle - <span class="number">45.0</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#475 id=475 data-nosnippet>475</a>        } <span class="kw">else </span>{
+<a href=#476 id=476 data-nosnippet>476</a>            <span class="macro">panic!</span>(<span class="string">"Expected Cone shape"</span>);
+<a href=#477 id=477 data-nosnippet>477</a>        }
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="comment">// Inline components keep world-space axes (ADR 0061).
+<a href=#479 id=479 data-nosnippet>479</a>        </span><span class="macro">assert!</span>(!config.local_axes);
+<a href=#480 id=480 data-nosnippet>480</a>    }
+<a href=#481 id=481 data-nosnippet>481</a>
+<a href=#482 id=482 data-nosnippet>482</a>    <span class="attr">#[test]
+<a href=#483 id=483 data-nosnippet>483</a>    </span><span class="kw">fn </span>toml_integer_float_coercion() {
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="comment">// TOML `gravity = [0, -10, 0]` gives integers for 0, float for -10
+<a href=#485 id=485 data-nosnippet>485</a>        </span><span class="kw">let </span>toml_str = <span class="string">"gravity = [0, -10, 0]\nsize_start = 1\nlifetime_min = 2"</span>;
+<a href=#486 id=486 data-nosnippet>486</a>        <span class="kw">let </span>table: toml::value::Table = toml::from_str(toml_str).unwrap();
+<a href=#487 id=487 data-nosnippet>487</a>        <span class="kw">let </span>config = EmitterConfig::from_toml(<span class="kw-2">&amp;</span>table).unwrap();
+<a href=#488 id=488 data-nosnippet>488</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">0</span>]).abs() &lt; <span class="number">0.01</span>);
+<a href=#489 id=489 data-nosnippet>489</a>        <span class="macro">assert!</span>((config.gravity[<span class="number">1</span>] - (-<span class="number">10.0</span>)).abs() &lt; <span class="number">0.01</span>);
+<a href=#490 id=490 data-nosnippet>490</a>        <span class="macro">assert_eq!</span>(config.size.first(), [<span class="number">1.0</span>, <span class="number">1.0</span>]);
+<a href=#491 id=491 data-nosnippet>491</a>        <span class="macro">assert_eq!</span>(config.lifetime_min, <span class="number">2.0</span>);
+<a href=#492 id=492 data-nosnippet>492</a>    }
+<a href=#493 id=493 data-nosnippet>493</a>
+<a href=#494 id=494 data-nosnippet>494</a>    <span class="attr">#[test]
+<a href=#495 id=495 data-nosnippet>495</a>    </span><span class="kw">fn </span>replace_config_keeps_pool_when_capacity_unchanged() {
+<a href=#496 id=496 data-nosnippet>496</a>        <span class="kw">let </span><span class="kw-2">mut </span>state = EmitterState::new(EmitterConfig::default());
+<a href=#497 id=497 data-nosnippet>497</a>        state.pool.spawn().unwrap().lifetime = <span class="number">5.0</span>;
+<a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = state.config.clone();
+<a href=#499 id=499 data-nosnippet>499</a>        cfg.emission_rate = <span class="number">99.0</span>;
+<a href=#500 id=500 data-nosnippet>500</a>        state.replace_config(cfg);
+<a href=#501 id=501 data-nosnippet>501</a>        <span class="macro">assert_eq!</span>(state.pool.alive_count(), <span class="number">1</span>);
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">let </span><span class="kw-2">mut </span>cfg = state.config.clone();
+<a href=#503 id=503 data-nosnippet>503</a>        cfg.max_particles = <span class="number">8</span>;
+<a href=#504 id=504 data-nosnippet>504</a>        state.replace_config(cfg);
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="macro">assert_eq!</span>(state.pool.alive_count(), <span class="number">0</span>);
+<a href=#506 id=506 data-nosnippet>506</a>        <span class="macro">assert_eq!</span>(state.pool.capacity(), <span class="number">8</span>);
+<a href=#507 id=507 data-nosnippet>507</a>    }
+<a href=#508 id=508 data-nosnippet>508</a>
+<a href=#509 id=509 data-nosnippet>509</a>    <span class="attr">#[test]
+<a href=#510 id=510 data-nosnippet>510</a>    </span><span class="kw">fn </span>blend_mode_round_trip() {
+<a href=#511 id=511 data-nosnippet>511</a>        <span class="kw">for </span>m <span class="kw">in </span>ParticleBlendMode::ALL {
+<a href=#512 id=512 data-nosnippet>512</a>            <span class="macro">assert_eq!</span>(ParticleBlendMode::parse(m.as_str()), <span class="prelude-val">Some</span>(m));
+<a href=#513 id=513 data-nosnippet>513</a>            <span class="macro">assert_eq!</span>(ParticleBlendMode::ALL[m.index()], m);
+<a href=#514 id=514 data-nosnippet>514</a>        }
+<a href=#515 id=515 data-nosnippet>515</a>    }
+<a href=#516 id=516 data-nosnippet>516</a>}
 </code></pre></div></section></main></body></html>

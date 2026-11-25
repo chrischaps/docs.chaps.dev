@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["ExtensionAudio","ExtensionCtx","ExtensionGpu","KeyInput","MeshOptions","SoundOptions"],"trait":["PlayerExtension"]};
+window.SIDEBAR_ITEMS = {"enum":["Stage"],"struct":["ExtensionAudio","ExtensionCtx","ExtensionGpu","KeyInput","MeshOptions","SoundOptions"],"trait":["PlayerExtension"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["ray_hit_plane_y","screen_to_ground","screen_to_ndc","unproject_ray"]};
+window.SIDEBAR_ITEMS = {"fn":["mat4_inverse_f64","ray_hit_plane_y","screen_to_ground","screen_to_ndc","unproject_ray"]};

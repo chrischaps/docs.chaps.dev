@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BORDER","DEFAULT_BORDER_COLOR","DEFAULT_GUTTER","DEFAULT_GUTTER_COLOR","MAX_PANELS","PAGE_KEYS","PANEL_KEYS"],"fn":["merge_panel","panel_camera","parse_color"],"struct":["PanelLayout","PanelRect","PanelSpec"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["REPEAT_AFTER","REPEAT_EVERY","UI_ACCEPT","UI_BACK","UI_DOWN","UI_LEFT","UI_RIGHT","UI_UP"],"struct":["PointerState","UiInput"]};

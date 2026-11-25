@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["EFFECTS"],"enum":["PostKind","PostParamMut","PostValue","PostWidget"],"fn":["catalog_text","effect","field_schemas","param","params","range_warnings","unknown_key"],"struct":["EffectDescriptor","PostParam"]};

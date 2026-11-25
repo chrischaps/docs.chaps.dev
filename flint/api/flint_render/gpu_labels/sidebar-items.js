@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["GpuLabels"],"fn":["begin","capture_tool","draws","end","groups","level","set_level"],"struct":["DrawLabel","FrameScope","PassGroup"]};

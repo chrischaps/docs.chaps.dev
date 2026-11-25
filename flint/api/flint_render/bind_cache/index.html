@@ -74,19 +74,44 @@
     <span style="color: #999;">API Reference</span>
 </div>
 
-</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module bind_cache</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module bind_<wbr>cache</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>render</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a></div><h1>Module <span>bind_<wbr>cache</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/bind_cache.rs.html#1-293">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Bind groups and uniform slots a frame used to make again every frame
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module bind_cache</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module bind_<wbr>cache</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>render</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a></div><h1>Module <span>bind_<wbr>cache</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/bind_cache.rs.html#1-799">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Bind groups and uniform slots a frame used to make again every frame
 (#139). On the web each <code>createBindGroup</code> and <code>writeBuffer</code> crosses
 from wasm into JS and costs far more than it does natively, so what a
 frame binds is made once and kept for as long as what it binds.</p>
 <p>A <a href="struct.BindCache.html" title="struct flint_render::bind_cache::BindCache"><code>BindCache</code></a> lives inside the thing whose resources its bind groups
 point at (the post-process chain’s <a href="../postprocess/struct.PostProcessResources.html" title="struct flint_render::postprocess::PostProcessResources"><code>PostProcessResources</code></a>, rebuilt on
 every resize), so it is dropped with them and never binds a stale view.
-A bind group over something owned elsewhere carries that owner’s
-[<code>gpu_id</code>] in its key.</p>
+A bind group over something owned elsewhere (a shadow map, a fog map, a
+buffer that grows, the caller’s depth view) is keyed on that object
+itself (<a href="struct.BindCache.html#method.get_bound" title="method flint_render::bind_cache::BindCache::get_bound"><code>BindCache::get_bound</code></a>, <a href="enum.DepthKey.html" title="enum flint_render::bind_cache::DepthKey"><code>DepthKey</code></a>): since wgpu 24 every
+handle is <code>Clone</code>, and wgpu 30 compares and hashes them by identity, so
+the cache holds a clone beside the group and makes the group again only
+when it’s handed another object (#960). On wgpu 23 those keys were
+proxies (an id taken when the owner was made, a size, a depth id the
+caller had to pass), and a bare depth view’s groups were made every
+frame.</p>
 <p>A [<code>TransformArena</code>] holds the per-draw transform uniforms of cached
 draws in pages of 256-byte slots: each draw’s bind group binds its own
 slot, and a frame uploads each page in one write instead of a write per
 draw. Slots never move, so a bind group made for one stays good until
 the slot is freed.</p>
-</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.BindCache.html" title="struct flint_render::bind_cache::BindCache">Bind<wbr>Cache</a></dt><dd>Bind groups by a name and a variant (which views were chosen, whose
-objects they bind), made on first use; see the module docs.</dd></dl></section></div></main></body></html>
+<p>A group can outlive what it binds while the cache lives: a user style
+replaced by a <code>.shader.toml</code> edit (#275) caches its new pass’s groups
+under its new install, and the old install’s would wait for the next
+resize. A style’s groups are filed under the install they were made
+for (<a href="struct.BindCache.html#method.get_for" title="method flint_render::bind_cache::BindCache::get_for"><code>BindCache::get_for</code></a>, the user style’s
+<a href="../stylize/struct.StyleDescriptor.html#structfield.generation" title="field flint_render::stylize::StyleDescriptor::generation"><code>generation</code></a>, unique in
+the process), and each frame the renderer asks its cache to drop the
+installs its own registry no longer holds
+(<a href="struct.BindCache.html#method.evict_gone_installs" title="method flint_render::bind_cache::BindCache::evict_gone_installs"><code>evict_gone_installs</code></a>, #427, #1271),
+so a long editing session holds one set of groups per style, not one
+per save, in the window’s chain and in every comic panel’s alike. It
+was a process-wide log of names until #1271, which another renderer
+drawing a same-named style from another folder drained too, making its
+groups again.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.BindCache.html" title="struct flint_render::bind_cache::BindCache">Bind<wbr>Cache</a></dt><dd>Bind groups by a name and a variant (which views were chosen), and by
+the identity of what they bind that the cache doesn’t own
+(<a href="struct.BindCache.html#method.get_bound" title="method flint_render::bind_cache::BindCache::get_bound"><code>get_bound</code></a>), made on first use; see the module docs.</dd><dt><a class="struct" href="struct.DepthTarget.html" title="struct flint_render::bind_cache::DepthTarget">Depth<wbr>Target</a></dt><dd>The depth buffer a host hands <a href="../struct.SceneRenderer.html#method.encode_to" title="method flint_render::SceneRenderer::encode_to"><code>SceneRenderer::encode_to</code></a>. Bind groups
+over it are kept for as long as the host hands the same view (#379,
+#960); a bare <code>&amp;TextureView</code> converts to one.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Bound.html" title="enum flint_render::bind_cache::Bound">Bound</a></dt><dd>A GPU object a bind group binds that its cache doesn’t own, which
+<a href="struct.BindCache.html#method.get_bound" title="method flint_render::bind_cache::BindCache::get_bound"><code>BindCache::get_bound</code></a> keys the group on by identity (#960).</dd><dt><a class="enum" href="enum.DepthKey.html" title="enum flint_render::bind_cache::DepthKey">Depth<wbr>Key</a></dt><dd>Whose depth view a frame’s passes bind (#379, #960).</dd></dl></section></div></main></body></html>

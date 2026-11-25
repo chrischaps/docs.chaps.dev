@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["BindCache"]};
+window.SIDEBAR_ITEMS = {"enum":["Bound","DepthKey"],"struct":["BindCache","DepthTarget"]};

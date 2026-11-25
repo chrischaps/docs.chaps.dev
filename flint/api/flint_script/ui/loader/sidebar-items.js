@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["load_layout","load_styles"],"struct":["StyleSheet"]};
+window.SIDEBAR_ITEMS = {"fn":["item_id","link","list_items","load_layout","load_styles","parse_layout"],"struct":["Layout","StyleSheet"]};

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["element","layout","loader","style","tokens"],"struct":["UiDocument","UiSystem"]};
+window.SIDEBAR_ITEMS = {"fn":["check_document","check_document_at"],"mod":["element","focus","layout","loader","scroll","style","text_input","tokens"],"struct":["Interaction","UiDocument","UiEvent","UiSystem"]};

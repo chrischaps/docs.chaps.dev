@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BLUR","DERIVE_NORMAL","EDGE_DETECT","EDGE_ERODE","SHARPEN"],"struct":["BlurOp","DeriveNormalOp","EdgeDetectOp","EdgeErodeOp","SharpenOp"]};

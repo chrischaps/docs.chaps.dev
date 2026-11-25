@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["MAX_SCOPES"],"struct":["GpuPassTime","GpuScope","GpuTimer","GpuTimings"]};
+window.SIDEBAR_ITEMS = {"constant":["MAX_SCOPES","TALLY_FRAMES","TIMESTAMPS_UNAVAILABLE","TIMESTAMP_WINDOW"],"enum":["TimestampHealth"],"fn":["spread"],"struct":["GpuFrameTime","GpuPassTime","GpuScope","GpuSpread","GpuTimer","GpuTimings","PassSpread","TimestampCheck","TracedGpuFrame","TracedPass"]};

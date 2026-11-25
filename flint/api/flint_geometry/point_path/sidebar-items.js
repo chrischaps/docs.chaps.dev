@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BANK_WINDOW","STEPS_PER_SEGMENT"],"struct":["PathFrame","PointPath"]};

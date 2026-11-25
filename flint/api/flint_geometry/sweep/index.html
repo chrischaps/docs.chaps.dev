@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="A profile swept along a sampled spline (#750): a road, a wall, a rail, a pipe, a river bank."><title>flint_geometry::sweep - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_geometry" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module sweep</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_geometry/index.html">flint_<wbr>geometry</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module sweep</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>geometry</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_geometry</a></div><h1>Module <span>sweep</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_geometry/sweep.rs.html#1-1015">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>A profile swept along a sampled spline (#750): a road, a wall, a rail, a
+pipe, a river bank.</p>
+<p>A <a href="struct.Profile.html" title="struct flint_geometry::sweep::Profile"><code>Profile</code></a> is a polygon in the path’s own frame, <code>[right, up]</code> metres
+from its centre, closed (a solid: a box, a tube, with end caps) or open
+(a surface: a bank, a gutter, no caps). <a href="fn.sweep.html" title="fn flint_geometry::sweep::sweep"><code>sweep</code></a> places it at every
+sample and joins neighbouring samples with a quad per profile edge.
+<a href="struct.Profile.html#method.rect" title="associated function flint_geometry::sweep::Profile::rect"><code>Profile::rect</code></a> is the box <code>spline_mesh</code> always made, and sweeps to the
+same triangles it did.</p>
+<ul>
+<li><strong>Normals.</strong> A flat profile gives each edge one normal across its
+quad, the average of the two samples’ frames. A smooth one gives each
+profile point the average of its two edges’ normals, in its own
+sample’s frame, so a tube shades round.</li>
+<li><strong>Texture.</strong> <code>v</code> is metres along the sweep over <code>texture_length</code>,
+measured along the profile’s centre path (the spline moved by
+<code>offset</code>), so a wall inside a bend keeps its texture’s proportions. On
+a loop the length is nudged so a whole number of repeats meets at the
+seam. A flat profile’s <code>u</code> runs 0..1 across each edge in the order the
+points are listed, except that an edge listed downward is read upward,
+so the walls on both sides of a road show their texture standing up.
+A smooth profile’s <code>u</code> runs once around the whole profile.</li>
+<li><strong>Caps.</strong> A closed profile is capped where the sweep starts and stops:
+the ends of an open spline and both edges of every gap. The cap is the
+profile polygon triangulated (ear clipping, a fan for a convex one),
+its <code>uv</code> the profile’s bounding box.</li>
+<li><strong>Gaps.</strong> Samples inside a <code>gap_after</code> range make no geometry.</li>
+<li><strong>Stripes.</strong> An optional second colour alternates with the first in
+bands along the sweep (a kerb), as vertex colour.</li>
+</ul>
+<p>The output is in world space, as the samples are. Its triangles are also
+the collider’s: <a href="struct.SweptMesh.html#method.triangles" title="method flint_geometry::sweep::SweptMesh::triangles"><code>SweptMesh::triangles</code></a>.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Profile.html" title="struct flint_geometry::sweep::Profile">Profile</a></dt><dd>The cross-section swept along a path: points <code>[right, up]</code> in metres
+from the path’s centre.</dd><dt><a class="struct" href="struct.Stripes.html" title="struct flint_geometry::sweep::Stripes">Stripes</a></dt><dd>Two colours alternating along the sweep.</dd><dt><a class="struct" href="struct.SweepPath.html" title="struct flint_geometry::sweep::SweepPath">Sweep<wbr>Path</a></dt><dd>The path a profile is swept along.</dd><dt><a class="struct" href="struct.SweepStyle.html" title="struct flint_geometry::sweep::SweepStyle">Sweep<wbr>Style</a></dt><dd>How a swept mesh sits on its path and looks.</dd><dt><a class="struct" href="struct.SweptChunk.html" title="struct flint_geometry::sweep::SweptChunk">Swept<wbr>Chunk</a></dt><dd>One piece of a sweep split into chunks.</dd><dt><a class="struct" href="struct.SweptMesh.html" title="struct flint_geometry::sweep::SweptMesh">Swept<wbr>Mesh</a></dt><dd>A swept mesh: every face’s own vertices, so normals stay per face.</dd><dt><a class="struct" href="struct.SweptVertex.html" title="struct flint_geometry::sweep::SweptVertex">Swept<wbr>Vertex</a></dt><dd>A vertex of a swept mesh, in world space.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.sweep.html" title="fn flint_geometry::sweep::sweep">sweep</a></dt><dd>Sweep <code>profile</code> along the whole of <code>path</code>.</dd><dt><a class="fn" href="fn.sweep_chunks.html" title="fn flint_geometry::sweep::sweep_chunks">sweep_<wbr>chunks</a></dt><dd>Sweep <code>profile</code> along <code>path</code> in pieces of <code>segments</code> segments each, for
+a long path drawn and culled piece by piece. Texture <code>v</code> and the stripes
+run on across the pieces, so they meet seamlessly. A piece wholly in a
+gap, or with nothing in it, is left out.</dd><dt><a class="fn" href="fn.sweep_v_coords.html" title="fn flint_geometry::sweep::sweep_v_coords">sweep_<wbr>v_<wbr>coords</a></dt><dd>Texture <code>v</code> at each sample: distance along the profile’s centre path
+(the spline moved by <code>offset</code>) over <code>texture_length</code>. A closed spline
+gets one extra entry, the full loop, for the segment that wraps back to
+sample 0, and its length is adjusted so the loop holds a whole number of
+repeats and the texture meets itself at the seam.</dd></dl></section></div></main></body></html>

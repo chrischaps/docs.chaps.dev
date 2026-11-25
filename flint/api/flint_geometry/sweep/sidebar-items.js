@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["sweep","sweep_chunks","sweep_v_coords"],"struct":["Profile","Stripes","SweepPath","SweepStyle","SweptChunk","SweptMesh","SweptVertex"]};

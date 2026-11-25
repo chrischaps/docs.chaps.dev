@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="cursor-capture-and-input-gates"><a class="header" href="#cursor-capture-and-input-gates">Cursor Capture and Input Gates</a></h1>
-<p>Mouse-look and pad play need the player to be strict about who hears what. A hidden cursor mustn’t press a button nobody can see. A pad shouldn’t walk the character while someone types a name into a field, or while the window is in the background. ADR 0110 sets these rules, and the player enforces them for every game. Nothing needs turning on.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>Mouse-look and pad play need the player to be strict about who hears what. A hidden cursor mustn’t press a button nobody can see. A pad shouldn’t walk the character while someone types a name into a field, or while the window is in the background. <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0110-capture-and-focus-gates.md">ADR 0110</a> sets these rules, and the player enforces them for every game. Nothing needs turning on.</p>
 <h2 id="a-captured-cursor"><a class="header" href="#a-captured-cursor">A captured cursor</a></h2>
 <p><code>set_cursor_captured(true)</code> from a script, or the first click in a scene with a character controller, captures the cursor. The cursor is hidden and held in the window. Some platforms (Windows among them) only confine it, so it keeps moving under the hood. The player makes that motion count for nothing:</p>
 <ul>
@@ -192,12 +195,14 @@
 <p><code>is_cursor_captured()</code> says whether the cursor is captured now. Extensions read the same from <code>ExtensionCtx::is_cursor_captured()</code>. A <code>set_cursor_captured</code> request takes effect at the end of the frame it’s made in, so the getter shows it from the next frame. It also shows a release the script didn’t ask for: Escape, or F3/F4 opening a debug panel.</p>
 <pre><code class="language-rhai">fn on_update() {
     if is_cursor_captured() {
-        turn_view(mouse_delta_x(), mouse_delta_y());
+        let me = self_entity();
+        let r = get_rotation(me);
+        set_rotation(me, r.x - mouse_delta_y() * 0.1, r.y - mouse_delta_x() * 0.1, 0.0);
     }
 }
 </code></pre>
 <h2 id="the-text-focus-gate"><a class="header" href="#the-text-focus-gate">The text-focus gate</a></h2>
-<p>While an egui text field has keyboard focus, keys stop at egui (ADR 0073). Pads and raw mouse motion stop there too:</p>
+<p>While an egui text field has keyboard focus, keys stop at egui (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0073-game-egui-layer-and-input-routing.md">ADR 0073</a>). Pads and raw mouse motion stop there too:</p>
 <ul>
 <li><strong>Pads are held.</strong> Sticks and triggers read 0 and buttons read up, so a pad-bound action releases the frame focus arrives (<code>InputState::hold_gamepads</code>). The pads are still tracked underneath, so a stick held through it reads again the frame the field lets go. A button doesn’t. One held when the field took focus, or pressed while it had it, reads as up until it’s released. It never fires a press nobody made.</li>
 <li><strong>Raw mouse motion is dropped</strong>, so typing with the mouse-look on doesn’t turn the view.</li>

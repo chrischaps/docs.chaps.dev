@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -207,7 +207,8 @@ export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/&lt;version&gt;
 cd android
 ./gradlew assembleDebug -PgameDir=/path/to/your/game
 </code></pre>
-<p>The <code>-PgameDir</code> parameter points to your game project directory (the one containing scene files, schemas, scripts, etc.).</p>
+<p>The <code>-PgameDir</code> parameter points to your game project directory (the one containing scene files, schemas, scripts, etc.). Without it, both the script and Gradle take the directory above the engine, the layout a game with the engine at <code>engine/</code> has.</p>
+<p>On Windows, <code>scripts\android-build.bat</code> runs the same script in Git for Windows’ bash; there is one implementation. Without adb on PATH the script builds the APK and prints its path instead of installing it.</p>
 <h3 id="what-the-build-does"><a class="header" href="#what-the-build-does">What the Build Does</a></h3>
 <p>The Gradle build runs two tasks:</p>
 <ol>
@@ -219,7 +220,7 @@ cd android
 <ul>
 <li>Scene files (<code>*.scene.toml</code>, <code>*.sprite.toml</code>, <code>*.anim.toml</code>)</li>
 <li>Directories: <code>schemas/</code>, <code>scripts/</code>, <code>sprites/</code>, <code>textures/</code>, <code>models/</code>, <code>audio/</code>, <code>animations/</code></li>
-<li>Engine schemas are copied separately into <code>engine/schemas/</code></li>
+<li>Engine schemas are copied separately into <code>engine/schemas/</code>, and each package’s manifest and <code>schemas/</code> into <code>engine/packages/</code>, so the packages’ schemas come with the engine’s as on desktop</li>
 <li>Generates <code>asset_manifest.txt</code> listing every bundled file path</li>
 </ul>
 </li>
@@ -232,7 +233,7 @@ cd android
 <li><strong><code>android_main()</code></strong> initializes Android logging (visible in <code>logcat</code>)</li>
 <li><strong>Asset extraction</strong> copies all bundled files from the APK to internal storage so that <code>std::fs</code> code works unchanged — no virtual filesystem needed</li>
 <li><strong>Version marker</strong> (<code>.asset_version</code>) prevents redundant extraction on subsequent launches</li>
-<li><strong>Schema loading</strong> loads engine schemas then game schemas (same merge order as desktop)</li>
+<li><strong>Schema loading</strong> goes through the same resolver as desktop: the <code>[project] schemas</code> list in your packed <code>flint.toml</code> (paths from the game root, so <code>["engine/schemas", "engine/schemas/examples", "schemas"]</code> works, since Gradle copies the engine’s whole <code>schemas/</code> tree to <code>engine/schemas</code>). With no list it loads <code>engine/schemas</code> then <code>schemas</code>. Logcat prints the list it loaded and where it came from; a listed directory the APK doesn’t hold is an error line naming it, and the game starts on the two packed ones</li>
 <li><strong>Scene discovery</strong> finds the first <code>*.scene.toml</code> file in the extracted assets</li>
 <li><strong>Player event loop</strong> starts the game using the same <code>PlayerApp</code> as desktop, with Android surface integration</li>
 </ol>
@@ -311,7 +312,7 @@ flint play scenes/main.scene.toml --schemas schemas
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../guides/building-a-game-project.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../guides/upgrading-the-engine.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -325,7 +326,7 @@ flint play scenes/main.scene.toml --schemas schemas
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../guides/building-a-game-project.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../guides/upgrading-the-engine.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

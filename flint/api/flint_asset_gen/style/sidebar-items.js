@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["GeometryConstraints","MaterialConstraints","StyleGuide"]};
+window.SIDEBAR_ITEMS = {"constant":["LEGACY_SUFFIX","SUFFIX"],"fn":["legacy_rename"],"struct":["GeometryConstraints","MaterialConstraints","StyleGuide"]};

@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Living props at run time (#211): each prop’s window of poses, kept full a few steps ahead of its clock within the procgen frame budget."><title>flint_living - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_living" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_living</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_living/index.html">flint_<wbr>living</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#turning-knobs-while-it-runs-218" title="Turning knobs while it runs (#218)">Turning knobs while it runs (#218)</a></li></ul><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>living</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_living/lib.rs.html#1-521">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Living props at run time (#211): each prop’s window of poses, kept full a
+few steps ahead of its clock within the procgen frame budget.</p>
+<p>This is the scheduler a game links only when it has living props (#1024):
+<code>flint-procgen</code> keeps the generators’ side (<a href="flint_procgen::LivingGenerator"><code>LivingGenerator</code></a>, the rig,
+the skeleton and its poses, the <code>[living]</code> spec and scene tables), and a
+host keeps a <a href="struct.LivingProps.html" title="struct flint_living::LivingProps"><code>LivingProps</code></a> beside its <a href="flint_procgen::ProcGenResolver"><code>ProcGenResolver</code></a>, which lends it
+specs, generators and the frame budget its queue left (<code>seam.rs</code>).</p>
+<p>A lineage is one spec and lineage seed: a [<code>LivingSkeleton</code>] and a
+[<code>LivingRig</code>], shared by every prop that grows from it. A prop is one entity
+on a lineage, with its own stream of shape seeds and its own [<code>PoseRing</code>].</p>
+<p>Poses don’t go through <a href="flint_procgen::ProcGenQueue"><code>ProcGenQueue</code></a>. That queue
+dedupes by spec name and caches by content hash, so a ring of poses of one
+spec would collapse into one request, and its cache would have poses evict
+meshes. They share its frame budget instead: this gets whatever the queue
+left of the frame.</p>
+<p>What a prop looks like never depends on when its poses were made. A shape
+seed comes from the entity’s <em>name</em> and the step index, never from an
+entity id or the wall clock, so the budget only decides which frame a pose
+is ready on, and never which pose it is.</p>
+<h2 id="turning-knobs-while-it-runs-218"><a class="doc-anchor" href="#turning-knobs-while-it-runs-218">§</a>Turning knobs while it runs (#218)</h2>
+<p>A ring keeps each pose as its shape seed grew it, beside the same pose held
+to the lineage’s variance. A new variance re-holds what’s there, a few poses
+a frame out of the same budget, with no regrowing, and the cache keeps only
+the first form, so a change reaches a cached pose on its way out. With
+<code>keep_size</code> a re-hold costs nearly what growing a pose does, so the poses in
+use go first, across the whole grove: that’s the part anyone can see.</p>
+<p>New echoes or a new stagger can need poses a ring hasn’t got: a wider spread
+wants steps it has already left behind. So the ring grows first, to cover what
+the prop is doing and what it’s about to do, and the prop keeps its old clocks
+until the new ones have every pose they’d read. No frame goes without one.</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="components/index.html" title="mod flint_living::components">components</a></dt><dd>The living props’ component names (#1330; it was in
+<code>flint_core::components</code>, so the bottom crate named a feature’s
+component). A build without living props links none of this crate, and
+the player says so by the name it writes itself (<code>missing_features.rs</code>).</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.BlendFrame.html" title="struct flint_living::BlendFrame">Blend<wbr>Frame</a></dt><dd>Room for one prop’s blend at a time, kept across props and frames so that
+blending a grove allocates nothing.</dd><dt><a class="struct" href="struct.ClockOverride.html" title="struct flint_living::ClockOverride">Clock<wbr>Override</a></dt><dd>A species’ word on the four knobs a wooze field has (#246).</dd><dt><a class="struct" href="struct.EchoOverride.html" title="struct flint_living::EchoOverride">Echo<wbr>Override</a></dt><dd>A scene’s <code>[living] echoes</code>: whichever of a spec’s fields it sets. The
+wooze field (#213) has no knob for these yet.</dd><dt><a class="struct" href="struct.Layered.html" title="struct flint_living::Layered">Layered</a></dt><dd>One knob’s layers below a species: the lowest word (the spec’s, or the
+entity’s) and the global layer’s, which a scene’s <code>[living]</code> and every knob
+moved live for the whole grove write.</dd><dt><a class="struct" href="struct.LineageDone.html" title="struct flint_living::LineageDone">Lineage<wbr>Done</a></dt><dd>A lineage that has just finished building, for the caller to upload.</dd><dt><a class="struct" href="struct.LivingDefaults.html" title="struct flint_living::LivingDefaults">Living<wbr>Defaults</a></dt><dd>What a scene says about its living props, ahead of any one spec. How woozy
+they are is the wooze field’s to say (#213).</dd><dt><a class="struct" href="struct.LivingLayers.html" title="struct flint_living::LivingLayers">Living<wbr>Layers</a></dt><dd>Every layer the grove’s values are made of, apart from the field, to put back
+with <a href="struct.LivingProps.html#method.restore_layers" title="method flint_living::LivingProps::restore_layers"><code>LivingProps::restore_layers</code></a>: what “As loaded” goes back to.</dd><dt><a class="struct" href="struct.LivingProp.html" title="struct flint_living::LivingProp">Living<wbr>Prop</a></dt><dd>One prop’s runtime state, the other half of its <code>living_prop</code> component.</dd><dt><a class="struct" href="struct.LivingPropId.html" title="struct flint_living::LivingPropId">Living<wbr>Prop<wbr>Id</a></dt><dd>A prop’s place in <a href="struct.LivingProps.html" title="struct flint_living::LivingProps"><code>LivingProps</code></a>; stays valid until the props are cleared.</dd><dt><a class="struct" href="struct.LivingPropRequest.html" title="struct flint_living::LivingPropRequest">Living<wbr>Prop<wbr>Request</a></dt><dd>What a scene’s <code>living_prop</code> component asks for. Anything left <code>None</code> comes
+from the spec’s <code>[living]</code> table, except the phase offset, which comes from
+the entity’s name so that a grove doesn’t move in step.</dd><dt><a class="struct" href="struct.LivingProps.html" title="struct flint_living::LivingProps">Living<wbr>Props</a></dt><dd>The scene’s living props, their lineages and the poses they’ve been given.</dd><dt><a class="struct" href="struct.LivingStats.html" title="struct flint_living::LivingStats">Living<wbr>Stats</a></dt><dd>How the rings have fared, for <code>--exit-after</code>’s report.</dd><dt><a class="struct" href="struct.PropBlend.html" title="struct flint_living::PropBlend">Prop<wbr>Blend</a></dt><dd>What one prop needs uploaded this frame; see <a href="struct.LivingProps.html#method.blend_prop" title="method flint_living::LivingProps::blend_prop"><code>LivingProps::blend_prop</code></a>.</dd><dt><a class="struct" href="struct.Resolved.html" title="struct flint_living::Resolved">Resolved</a></dt><dd>A value and the layer that set it.</dd><dt><a class="struct" href="struct.ResolvedProp.html" title="struct flint_living::ResolvedProp">Resolved<wbr>Prop</a></dt><dd>Every value a species can set on one prop, resolved, each with its layer,
+kept by <a href="enum.LivingKnob.html" title="enum flint_living::LivingKnob"><code>LivingKnob</code></a> (#1025): a reader loops over <a href="enum.LivingKnob.html#associatedconstant.ALL" title="associated constant flint_living::LivingKnob::ALL"><code>LivingKnob::ALL</code></a>
+rather than naming each knob.</dd><dt><a class="struct" href="struct.SpeciesOverride.html" title="struct flint_living::SpeciesOverride">Species<wbr>Override</a></dt><dd>One species’ own values (#246): a layer over everything the scene says for
+every prop, so a global knob moved live leaves them standing. A species is a
+spec, with all its lineage seeds. Unset fields are whatever’s below.</dd><dt><a class="struct" href="struct.VarianceOverride.html" title="struct flint_living::VarianceOverride">Variance<wbr>Override</a></dt><dd>A scene’s <code>[living] variance</code>: whichever of a spec’s fields it sets.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.KnobValue.html" title="enum flint_living::KnobValue">Knob<wbr>Value</a></dt><dd>One knob’s value, whichever kind it is.</dd><dt><a class="enum" href="enum.LivingKnob.html" title="enum flint_living::LivingKnob">Living<wbr>Knob</a></dt><dd>One of the knobs a species can set (#247), in the order the Living
+Props panel shows them. The boil’s aren’t among them.</dd><dt><a class="enum" href="enum.LivingLayer.html" title="enum flint_living::LivingLayer">Living<wbr>Layer</a></dt><dd>Where a prop’s value came from (#246), lowest first. A layer beats every one
+before it in this list.</dd><dt><a class="enum" href="enum.LivingScope.html" title="enum flint_living::LivingScope">Living<wbr>Scope</a></dt><dd>Which props a live change reaches (#246): every one, or one species’.</dd><dt><a class="enum" href="enum.LivingShadows.html" title="enum flint_living::LivingShadows">Living<wbr>Shadows</a></dt><dd>What the shadows of a scene’s living props follow, which is its own choice:
+a whole tree’s shadow boiling can read as life or as noise.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.JITTER_RATE_MAX.html" title="constant flint_living::JITTER_RATE_MAX">JITTER_<wbr>RATE_<wbr>MAX</a></dt><dd>The fastest a boil can be asked to tick, times its spec’s pace (#529).</dd><dt><a class="constant" href="constant.POSE_CACHE_BYTES.html" title="constant flint_living::POSE_CACHE_BYTES">POSE_<wbr>CACHE_<wbr>BYTES</a></dt><dd>How many bytes of poses the cache keeps once no ring holds them. A pose of
+the oak is under 6 KB, so this is about 1,400 of them: a grove’s rings four
+times over.</dd><dt><a class="constant" href="constant.ROW_RATE_MAX.html" title="constant flint_living::ROW_RATE_MAX">ROW_<wbr>RATE_<wbr>MAX</a></dt><dd>The fastest a form’s words can be asked to drift along their lines, times
+its spec’s <code>row_pace</code> (#576).</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Layer.html" title="trait flint_living::Layer">Layer</a></dt><dd>One layer’s word on a knob, over what the layers below it said: <code>Option&lt;T&gt;</code>
+for a single value, or an override of a config a field at a time.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.apply_preset.html" title="fn flint_living::apply_preset">apply_<wbr>preset</a></dt><dd>Lay a preset file’s <code>[living]</code> over the props, as the player’s Load does
+(#249): its stagger, echoes and variance set the global layer a field at a
+time, and each species it names takes exactly its values. Its <code>[wooze]</code>
+knobs are the field’s. What can’t be used is returned.</dd><dt><a class="fn" href="fn.defaults_of.html" title="fn flint_living::defaults_of">defaults_<wbr>of</a></dt><dd>A scene’s <code>[living]</code> table as the props want it. What’s wrong is warned.</dd><dt><a class="fn" href="fn.echoes_of.html" title="fn flint_living::echoes_of">echoes_<wbr>of</a></dt><dd>An <code>echoes</code> table as the props want it, with a bad field sent to <code>say</code>
+and then left to the layers below.</dd><dt><a class="fn" href="fn.jitter_rate_clamped.html" title="fn flint_living::jitter_rate_clamped">jitter_<wbr>rate_<wbr>clamped</a></dt><dd>A jitter rate in the range one can be: 0 (held) to <a href="constant.JITTER_RATE_MAX.html" title="constant flint_living::JITTER_RATE_MAX"><code>JITTER_RATE_MAX</code></a>. Not a
+number is 1, the spec’s pace.</dd><dt><a class="fn" href="fn.jitter_rate_of.html" title="fn flint_living::jitter_rate_of">jitter_<wbr>rate_<wbr>of</a></dt><dd>A jitter rate (#529) as a scene or a tune gives it: 0 to
+<a href="constant.JITTER_RATE_MAX.html" title="constant flint_living::JITTER_RATE_MAX"><code>JITTER_RATE_MAX</code></a>, or <code>None</code> with the reason
+sent to <code>say</code>.</dd><dt><a class="fn" href="fn.row_rate_clamped.html" title="fn flint_living::row_rate_clamped">row_<wbr>rate_<wbr>clamped</a></dt><dd>A row rate in the range one can be: 0 (held) to <a href="constant.ROW_RATE_MAX.html" title="constant flint_living::ROW_RATE_MAX"><code>ROW_RATE_MAX</code></a>. Not a
+number is 1, the spec’s pace.</dd><dt><a class="fn" href="fn.row_rate_of.html" title="fn flint_living::row_rate_of">row_<wbr>rate_<wbr>of</a></dt><dd>A row rate (#576) as a scene or a tune gives it: 0 to
+<a href="constant.ROW_RATE_MAX.html" title="constant flint_living::ROW_RATE_MAX"><code>ROW_RATE_MAX</code></a>, or <code>None</code> with the reason
+sent to <code>say</code>.</dd><dt><a class="fn" href="fn.softness_of.html" title="fn flint_living::softness_of">softness_<wbr>of</a></dt><dd>A softness (#582) as a scene or a tune gives it: 0 to 1, or <code>None</code> with the
+reason sent to <code>say</code>.</dd><dt><a class="fn" href="fn.species_of.html" title="fn flint_living::species_of">species_<wbr>of</a></dt><dd>One species’ table (#246) as the props want it. Each bad value goes to
+<code>say</code>, by key, and is left unset, so the layers below decide it.</dd><dt><a class="fn" href="fn.species_problems.html" title="fn flint_living::species_problems">species_<wbr>problems</a></dt><dd>Everything wrong with one species’ table, for <code>flint validate</code>.</dd><dt><a class="fn" href="fn.variance_of.html" title="fn flint_living::variance_of">variance_<wbr>of</a></dt><dd>A <code>variance</code> table as the props want it, with a bad field sent to <code>say</code>
+and then left to the layers below.</dd></dl></section></div></main></body></html>

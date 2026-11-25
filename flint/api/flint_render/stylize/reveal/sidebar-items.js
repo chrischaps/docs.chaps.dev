@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_INK","DEFAULT_PAPER","KEYS","NUMBERS"],"enum":["RevealShape"],"fn":["is_key","style_paper"],"struct":["RevealNumber","RevealPass","RevealUniform","StyleReveal"]};

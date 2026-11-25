@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CALLBACKS","CONVENTIONS"],"fn":["parse_signature"],"struct":["ApiEntry","ApiListing","ApiParam","ApiRegistry","CallbackSpec","UndeclaredFn"]};

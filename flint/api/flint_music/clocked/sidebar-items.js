@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CUTOFF_OPEN_HZ"],"enum":["MixClock","Start","Stem","StemBus","StemVoice"],"struct":["Ramp","RemoteClock","RemoteMixer","StemPlay"],"trait":["ClockedMixer"]};

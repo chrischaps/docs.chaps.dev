@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MIN_ENTRIES"],"fn":["dropped","forget_dropped","grown_capacity","report_drop","storage_entry"],"struct":["Dropped","GrowingStorage","VariantTable"]};

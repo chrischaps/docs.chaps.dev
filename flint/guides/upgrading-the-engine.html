@@ -1,0 +1,448 @@
+<!DOCTYPE HTML>
+<html lang="en" class="coal sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Upgrading the Engine - Flint Engine</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="Documentation for the Flint CLI-first, AI-agent-optimized 3D game engine">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-2459343d.css">
+        <link rel="stylesheet" href="../css/chrome-ae938929.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "coal";
+            const default_dark_theme = "coal";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-c49b487b.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('coal')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Flint Engine</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/chrischaps/flint" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="upgrading-the-engine"><a class="header" href="#upgrading-the-engine">Upgrading the Engine</a></h1>
+<p>Most engine pulls need nothing beyond reading the changelog (<a href="building-a-game-project.html#after-a-pull-read-the-changelog">After a pull: read the changelog</a>). A few move a dependency that a game’s own Rust code uses too. This page holds the port for each of those, newest first.</p>
+<h2 id="wgpu-30-and-egui-036-november-2026"><a class="header" href="#wgpu-30-and-egui-036-november-2026">wgpu 30 and egui 0.36 (November 2026)</a></h2>
+<p>Flint moved from wgpu 23.0.1 to 30.0.2 and from egui 0.30 to 0.36.2 (#950: <a href="https://github.com/chrischaps/Flint/issues/944">#944</a>, <a href="https://github.com/chrischaps/Flint/issues/945">#945</a>, <a href="https://github.com/chrischaps/Flint/issues/946">#946</a>). egui-wgpu and egui-winit moved to 0.36.2 with egui, and egui-snarl to 0.12.</p>
+<h3 id="what-needs-no-port"><a class="header" href="#what-needs-no-port">What needs no port</a></h3>
+<p>A game made only of scenes, scripts, schemas and user styles (<code>.shader.toml</code> and WGSL) builds and runs as before. What it can notice:</p>
+<ul>
+<li><strong>A script’s translucent colours draw darker</strong> since <a href="https://github.com/chrischaps/Flint/issues/958">#958</a>: script <code>draw_*</code> colours, text halos, world text and HUD sprites take egui 0.36’s blend, as Flint’s own UI does. Opaque colours, and dark translucent ones such as shadows and dimming panels, are unchanged. <a href="#hud-colours">HUD colours</a> says how to retune. Text is a pixel different here and there under egui’s new rasteriser.</li>
+<li><strong>User style errors are worded by naga 30.</strong> <code>flint style check</code>, the log and the error card say <code>no definition in scope for identifier: `x` </code> where they said <code>'x'</code>, and <code>expected `;`, found "let"</code> where they said <code>expected ';', found 'let'</code>. The file, line, column, quoted line and Flint’s hints are unchanged (<a href="#nagas-wording">naga’s wording</a>).</li>
+<li><strong><code>pack2x16float</code>, <code>unpack2x16float</code> and <code>quantizeToF16</code> work in a user style.</strong> naga 23 didn’t know <code>quantizeToF16</code>.</li>
+<li><strong>A Kuwahara <code>radius</code> above 32 draws at 32.</strong></li>
+</ul>
+<h3 id="what-needs-a-port"><a class="header" href="#what-needs-a-port">What needs a port</a></h3>
+<p>A game with Rust of its own ports the parts that call wgpu or egui:</p>
+<ul>
+<li>a <code>PlayerExtension</code> that draws egui UI (<a href="#the-game-ui-hook">the game UI hook</a> and <a href="#egui-030-to-036">egui 0.30 to 0.36</a>);</li>
+<li>a Rust style built on <code>stylize::kit</code>, or a renderer or window of its own (<a href="#wgpu-23-to-30">wgpu 23 to 30</a>, <a href="#wgsl">WGSL</a> and <a href="#flints-shaders-are-trusted-code">Flint’s shaders are trusted code</a>);</li>
+<li>and every game binary, whatever it calls: its <code>Cargo.toml</code> names the engine’s patches (<a href="#cargo">Cargo</a>), or it doesn’t build.</li>
+</ul>
+<h4 id="cargo"><a class="header" href="#cargo">Cargo</a></h4>
+<p>Name the same versions as the engine (<code>wgpu = "30.0.2"</code>, <code>egui = "0.36.2"</code>) or take them from the engine’s workspace.</p>
+<p>A game whose own workspace builds engine crates (any game binary, with the engine at <code>engine/</code>) also names the engine’s two patches in its workspace root’s <code>Cargo.toml</code>, <strong>on every platform</strong>. cargo applies <code>[patch]</code> only from the root of the workspace it builds, so the engine’s own lines don’t reach a game’s build (<a href="https://github.com/chrischaps/Flint/issues/982">#982</a>):</p>
+<pre><code class="language-toml">[patch.crates-io]
+mach-dxcompiler-rs = { path = "engine/vendor/static-dxc" }
+egui-winit = { path = "engine/vendor/egui-winit" }
+</code></pre>
+<ul>
+<li>
+<p><strong><code>mach-dxcompiler-rs</code></strong> is Flint’s static DXC (<a href="https://github.com/chrischaps/Flint/issues/947">#947</a>), the DX12 shader compiler linked into every Windows build. flint-render asks for exactly its version, <code>=0.1.947</code>, which crates.io doesn’t have. Without the line cargo stops before it builds anything, on Linux and macOS too:</p>
+<pre><code>error: failed to select a version for the requirement `mach-dxcompiler-rs = "=0.1.947"`
+candidate versions found which didn't match: 0.1.7+2026.10.26-141dd7f.1, 0.1.6+2026.09.16-48d5a66.1, ...
+location searched: crates.io index
+required by package `flint-render v0.1.0 (...\engine\crates\flint-render)`
+</code></pre>
+<p>So a game never builds crates.io’s mach-dxcompiler-rs (mach’s prebuilt DXC, fetched through GitHub’s API on every clean build) in Flint’s place, and no adapter line names a DXC the game doesn’t carry. With the line, the first build on a machine fetches Flint’s archive once into <code>%LOCALAPPDATA%\flint\static-dxc</code>, and later builds work offline.</p>
+</li>
+<li>
+<p><strong><code>egui-winit</code></strong> adds the one function the web build needs (<a href="https://github.com/chrischaps/Flint/issues/945">#945</a>). A native build compiles without it.</p>
+</li>
+</ul>
+<p><code>flint check</code> on the game warns about each line its root lacks or points elsewhere (<code>missing-cargo-patch</code>), with the line to add. Paths are from the root’s folder: a root beside <code>engine/</code> writes <code>engine/vendor/...</code>.</p>
+<p>A new game, or one whose <code>Cargo.lock</code> has no <code>mach-dxcompiler-rs</code> in it (written with an engine from before #947), needs nothing more: the line is all. A lockfile that already holds crates.io’s copy (written by a build of an engine from between #947 and #982) makes cargo say <code>failed to select a version for `mach-dxcompiler-rs` </code> and <code>locked to 0.1.7+2026.10.26-141dd7f.1</code> once the line is in. Unlock it once:</p>
+<pre><code class="language-bash">cargo update -p mach-dxcompiler-rs
+</code></pre>
+<p><strong>A <code>Cargo.lock</code> written before wgpu 30</strong> (by any build of an engine from before <a href="https://github.com/chrischaps/Flint/issues/945">#945</a>) breaks wgpu-hal on Windows (<a href="https://github.com/chrischaps/Flint/issues/995">#995</a>). Such a lock holds <code>windows 0.58.0</code>, which wgpu-hal 23 used, and <code>windows 0.54.0</code>, which cpal (under Flint’s audio) uses. wgpu-hal 30 is on <code>windows 0.62</code>. It hands its D3D12 device to gpu-allocator 0.28, which takes any <code>windows</code> from 0.53 to 0.62, and when cargo moves the lock forward it gives gpu-allocator a version the lock already holds. The two crates’ D3D12 types are then different types, and wgpu-hal fails before any game code compiles:</p>
+<pre><code>wgpu-hal-30.0.2\src\dx12\suballocation.rs:83:71: error[E0308]: mismatched types: expected `ID3D12Device`, found a different `ID3D12Device`
+wgpu-hal-30.0.2\src\dx12\suballocation.rs:299:32: error[E0277]: the trait bound `ResourceCategory: From&lt;&amp;D3D12_RESOURCE_DESC&gt;` is not satisfied
+wgpu-hal-30.0.2\src\dx12\suballocation.rs:306:17: error[E0277]: the trait bound `&amp;ID3D12Heap: Param&lt;ID3D12Heap, InterfaceType&gt;` is not satisfied
+...
+error: could not compile `wgpu-hal` (lib) due to 10 previous errors
+</code></pre>
+<p>Only the dx12 backend uses gpu-allocator, so Linux and macOS build, but the lock is one file for every platform: mend it wherever the game is built. In the game’s workspace root, before or after the first build, unlock every <code>windows</code> the lock holds other than wgpu-hal’s 0.62:</p>
+<pre><code class="language-bash">cargo update -p windows@0.54.0 -p windows@0.58.0
+</code></pre>
+<p>gpu-allocator then gets wgpu-hal’s <code>windows 0.62.2</code>, the only one left locked in its range, and the rest of the lock stays as it was. Moving The Capitol’s lock forward this way removed <code>windows 0.58.0</code> and changed nothing else. Unlocking one crate is not enough: after <code>cargo update -p gpu-allocator</code>, or <code>cargo update -p windows@0.58.0</code> with or without <code>--precise 0.62.2</code>, cargo gives gpu-allocator cpal’s 0.54 and the same ten errors follow.</p>
+<p><code>flint check</code> on the game warns about it (<code>stale-cargo-lock</code>) once cargo has moved the lock (any build, or <code>cargo tree</code>), and its hint is the <code>cargo update</code> for the versions that lock holds. Seeding the lock from the engine’s (<code>cp engine/Cargo.lock Cargo.lock</code>, then build) also works, but it moves the game’s other crates to the engine’s versions too: on The Capitol’s lock it changed 15 more, 7 of them back to older releases (rustls from 0.23.45 to 0.23.36, http from 1.5.0 to 1.4.0).</p>
+<h3 id="egui-030-to-036"><a class="header" href="#egui-030-to-036">egui 0.30 to 0.36</a></h3>
+<h4 id="the-game-ui-hook"><a class="header" href="#the-game-ui-hook">The game UI hook</a></h4>
+<p><strong><code>PlayerExtension::ui</code> takes the frame’s root <code>Ui</code>.</strong> egui 0.36 shows its one <code>egui::Panel</code> type on a <code>Ui</code>, not a <code>Context</code>, and eframe’s <code>App::ui</code> takes <code>&amp;mut egui::Ui</code> (eframe 0.34 deprecated <code>App::update(&amp;Context)</code> and 0.35 removed it). <code>PlayerExtension::ui</code> took a <code>&amp;egui::Context</code>, so a game’s side and top panels had no port. It now takes the root <code>Ui</code> that egui’s <code>Context::run_ui</code> hands out (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0121-extension-ui-takes-the-root-ui.md">ADR 0121</a>): show panels on it and windows and areas from it.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>// egui 0.30
+fn ui(&amp;mut self, ctx: &amp;egui::Context) {
+    egui::SidePanel::left("inventory").default_width(220.0).show(ctx, |ui| {
+        ui.heading("Inventory");
+    });
+    egui::Window::new("Quests").show(ctx, |ui| ui.label("none yet"));
+}
+
+// egui 0.36
+fn ui(&amp;mut self, ui: &amp;mut egui::Ui) {
+    egui::Panel::left("inventory").default_size(220.0).show(ui, |ui| {
+        ui.heading("Inventory");
+    });
+    egui::Window::new("Quests").show(ui, |ui| ui.label("none yet"));
+}
+<span class="boring">}</span></code></pre>
+<p>An old <code>ui</code> no longer compiles (<code>method `ui` has an incompatible type for trait</code>): a Rust trait method can’t be deprecated into a new signature. The port is the parameter’s type. A <code>Ui</code> derefs to its <code>Context</code>, so with <code>fn ui(&amp;mut self, ctx: &amp;mut egui::Ui)</code> a body written for a <code>Context</code> compiles as it was: <code>Window::new(..).show(ctx, ..)</code>, <code>ctx.input(..)</code>, <code>ctx.clone()</code> (a <code>Context</code>) and passing <code>ctx</code> to a function that takes <code>&amp;egui::Context</code>. Only the panels need the renames below.</p>
+<p>A game that took <code>root_ui(&amp;mut egui::Ui)</code>, the hook #946 added for panels before this change, keeps drawing: <code>root_ui</code> is deprecated, the player still calls it, and its default calls <code>ui</code>. Rename it to <code>ui</code>. rustc doesn’t warn on implementing a deprecated trait method, so this line is the reminder.</p>
+<p>Don’t show a <code>CentralPanel</code> from <code>ui</code>. It covers the whole window and takes every click from the game.</p>
+<p>The renames Flint’s own code and The Capitol’s client needed (its binary and its tests: <code>cargo check --all-targets</code>, then <code>cargo test</code>), checked against the egui 0.36.2 and egui_plot 0.37.0 sources, with each 0.36 form compiled against them. It’s what two codebases hit, not every change in six releases: for a name it lacks, egui’s <a href="https://github.com/emilk/egui/blob/main/CHANGELOG.md">CHANGELOG</a> has a migration guide for each release from 0.31 to 0.36. rustc’s “no method named” or “cannot find function” for a removed function doesn’t name its replacement.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>egui 0.30</th><th>egui 0.36</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ctx.run(input, |ctx| ..)</code></td><td><code>ctx.run_ui(input, |ui| ..)</code>; the closure gets the root <code>Ui</code> (<code>ui.ctx()</code> for the context). In a test, <code>flint_debug_ui::run_headless_frame(ctx, input, |ui| ..)</code>, which clears the frame’s texture updates; see <a href="#tests">tests</a></td></tr>
+<tr><td><code>SidePanel::left(id)</code>, <code>TopBottomPanel::top(id)</code></td><td><code>Panel::left(id)</code>, <code>Panel::top(id)</code> (and <code>right</code>, <code>bottom</code>), <code>.show(ui, ..)</code>. A helper that took <code>&amp;egui::Context</code> to show a panel takes <code>&amp;mut egui::Ui</code></td></tr>
+<tr><td>a panel’s <code>default_width</code> / <code>default_height</code>, <code>min_</code>, <code>max_</code>, <code>exact_width</code> / <code>_height</code>, <code>width_range</code> / <code>height_range</code></td><td><code>default_size</code>, <code>min_size</code>, <code>max_size</code>, <code>exact_size</code>, <code>size_range</code></td></tr>
+<tr><td>a panel’s <code>show_animated(ctx, open, ..)</code></td><td><code>show_collapsible(ui, &amp;mut open, ..)</code></td></tr>
+<tr><td><code>CentralPanel::default().show(ctx, ..)</code></td><td><code>CentralPanel::default().show(ui, ..)</code></td></tr>
+<tr><td><code>ctx.style()</code>, <code>ctx.set_style(..)</code>, <code>ctx.style_mut(..)</code></td><td><code>ctx.global_style()</code>, <code>ctx.set_global_style(..)</code>, <code>ctx.global_style_mut(..)</code></td></tr>
+<tr><td><code>ctx.screen_rect()</code>, <code>i.screen_rect()</code></td><td><code>ctx.content_rect()</code>, <code>i.content_rect()</code></td></tr>
+<tr><td><code>ctx.available_rect()</code></td><td>none on the context: in the <code>ui</code> hook, <code>ui.available_rect_before_wrap()</code></td></tr>
+<tr><td><code>ctx.wants_keyboard_input()</code>, <code>ctx.wants_pointer_input()</code>, <code>ctx.is_using_pointer()</code>, <code>ctx.is_pointer_over_area()</code></td><td><code>ctx.egui_wants_keyboard_input()</code>, <code>ctx.egui_wants_pointer_input()</code>, <code>ctx.egui_is_using_pointer()</code>, <code>ctx.is_pointer_over_egui()</code>. These are what a game’s input routing asks (“is egui using this key or click?”); 0.34 renamed them and the old names are gone</td></tr>
+<tr><td><code>ctx.fonts(|f| f.layout_no_wrap(..))</code></td><td><code>ctx.fonts_mut(|f| f.layout_no_wrap(..))</code>; laying text out needs the mutable view, and <code>fonts</code> reads only</td></tr>
+<tr><td><code>ctx.fonts(|f| f.lock().fonts.definitions())</code></td><td><code>ctx.fonts(|f| f.definitions())</code>: the closure gets a <code>FontsView</code>, which has no <code>lock</code> and has the reads on it. <code>has_glyph</code>, <code>glyph_width</code> and <code>row_height</code> need <code>fonts_mut</code></td></tr>
+<tr><td><code>RawInput { modifiers: Modifiers { shift: true, .. }, .. }</code></td><td>no field: put <code>egui::Event::ModifiersChanged(Modifiers { shift: true, ..Default::default() })</code> in <code>events</code>. egui keeps the modifiers until the next such event, where 0.30 read the field afresh each frame, so a test that holds Shift for one frame sends <code>ModifiersChanged(Modifiers::NONE)</code> after it, or sends one every frame as 0.30 did</td></tr>
+<tr><td><code>ui.output_mut(|o| o.copied_text = text)</code></td><td><code>ui.ctx().copy_text(text)</code></td></tr>
+<tr><td><code>Frame::none()</code></td><td><code>Frame::NONE</code></td></tr>
+<tr><td><code>.rounding(r)</code>, <code>Rounding</code></td><td><code>.corner_radius(r)</code>, <code>CornerRadius</code> (a <code>u8</code> a corner). <code>Rounding</code> is gone, alias and all</td></tr>
+<tr><td><code>Rounding { nw: 3.0, ne: 3.0, sw: 0.0, se: 0.0 }</code>, <code>Rounding::same(12.0)</code></td><td><code>CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 }</code>, <code>CornerRadius::same(12)</code>. For <code>f32</code> corners, <code>egui::epaint::CornerRadiusF32 { nw: top, ne: top, sw: 3.0, se: 3.0 }</code>, which converts wherever a <code>CornerRadius</code> is taken</td></tr>
+<tr><td><code>Visuals</code>’ <code>window_rounding</code> and <code>menu_rounding</code>, <code>WidgetVisuals</code>’ <code>rounding</code> (fields: <code>v.widgets.inactive.rounding = r</code>)</td><td><code>window_corner_radius</code>, <code>menu_corner_radius</code>, <code>corner_radius</code> (<code>v.widgets.inactive.corner_radius = CornerRadius::same(6)</code>)</td></tr>
+<tr><td><code>Margin::same(10.0)</code>, <code>Margin::symmetric(12.0, 8.0)</code></td><td><code>Margin::same(10)</code>, <code>Margin::symmetric(12, 8)</code> (an <code>i8</code> a side, in a <code>Margin { right: 10, ..Default::default() }</code> literal too)</td></tr>
+<tr><td><code>Shadow { offset: vec2(0.0, 4.0), blur: 8.0, spread: 0.0, color }</code>, or <code>offset: [0.0, 4.0].into()</code></td><td><code>Shadow { offset: [0, 4], blur: 8, spread: 0, color }</code>: <code>offset</code> is <code>[i8; 2]</code>, <code>blur</code> and <code>spread</code> are <code>u8</code>. In <code>Frame::shadow</code>, <code>Visuals::window_shadow</code> and <code>popup_shadow</code> too</td></tr>
+<tr><td><code>painter.rect_stroke(rect, radius, stroke)</code></td><td><code>painter.rect_stroke(rect, radius, stroke, egui::StrokeKind::Outside)</code>; <code>Outside</code> is 0.30’s placement, and <code>Middle</code> draws half a stroke further in</td></tr>
+<tr><td><code>painter.rect(rect, radius, fill, stroke)</code></td><td><code>painter.rect(rect, radius, fill, stroke, egui::StrokeKind::Outside)</code></td></tr>
+<tr><td><code>ui.allocate_new_ui(UiBuilder::new().max_rect(r), |ui| ..)</code>, <code>ui.allocate_ui_at_rect(r, |ui| ..)</code></td><td><code>ui.scope_builder(UiBuilder::new().max_rect(r), |ui| ..)</code></td></tr>
+<tr><td><code>egui::show_tooltip_at_pointer(ctx, layer, id, |ui| ..)</code></td><td><code>egui::Tooltip::always_open(ctx.clone(), layer, id, egui::PopupAnchor::Pointer).show(|ui| ..)</code>. It returns <code>Option&lt;InnerResponse&lt;R&gt;&gt;</code>: <code>.map(|r| r.inner)</code> for 0.30’s <code>Option&lt;R&gt;</code></td></tr>
+<tr><td><code>ScrollArea::vertical().drag_to_scroll(false)</code></td><td><code>.scroll_source(ScrollSource { drag: DragScroll::Never, ..Default::default() })</code> (both in <code>egui::scroll_area</code>)</td></tr>
+<tr><td><code>TextEdit::multiline(&amp;mut s).frame(false)</code></td><td><code>.frame(Frame::NONE.inner_margin(Margin::symmetric(4, 2)))</code>. A frame of the game’s own replaces the text edit’s margin, so give it 0.30’s: <code>Margin::symmetric(4, 2)</code>, or what the game passed to <code>.margin(..)</code></td></tr>
+<tr><td><code>sense.click</code>, <code>sense.drag</code>, <code>sense.focusable</code> (fields)</td><td><code>sense.senses_click()</code>, <code>sense.senses_drag()</code>, <code>sense.is_focusable()</code>: <code>Sense</code> is bit flags</td></tr>
+<tr><td><code>response.fake_primary_click</code></td><td><code>response.flags.contains(egui::response::Flags::FAKE_PRIMARY_CLICKED)</code> (both are <code>#[doc(hidden)]</code>)</td></tr>
+<tr><td><code>d.insert_temp(id, value)</code> returns <code>()</code></td><td>it returns a <code>RawKey</code>, so a <code>match</code> arm or closure that ends in it ends in <code>;</code>: <code>Some(h) =&gt; { d.insert_temp(id, h); }</code></td></tr>
+<tr><td><code>.id_source(..)</code>, <code>ComboBox::from_id_source(..)</code></td><td><code>.id_salt(..)</code>, <code>ComboBox::from_id_salt(..)</code></td></tr>
+<tr><td><code>ui.close_menu()</code></td><td><code>ui.close()</code></td></tr>
+<tr><td><code>egui::menu::bar(ui, ..)</code></td><td><code>egui::MenuBar::new().ui(ui, ..)</code></td></tr>
+<tr><td><code>egui_wgpu::Renderer::new(device, format, depth, samples, dithering)</code></td><td><code>Renderer::new(device, format, egui_wgpu::RendererOptions { depth_stencil_format, msaa_samples, dithering, ..Default::default() })</code></td></tr>
+<tr><td><code>for (id, delta) in &amp;textures_delta.set</code></td><td><code>for (id, deltas) in &amp;textures_delta.set { for delta in deltas { .. } }</code>: a list a texture</td></tr>
+<tr><td>egui-snarl’s <code>show_input</code> / <code>show_output</code> return <code>PinInfo</code></td><td>they return <code>impl SnarlPin</code> (<code>PinInfo</code> is one)</td></tr>
+<tr><td>egui_plot 0.30’s <code>Line::new(points)</code>, <code>Points::new(points)</code>, <code>HLine::new(y)</code>, <code>VLine::new(x)</code>, <code>BarChart::new(bars)</code>, <code>BoxPlot::new(boxes)</code></td><td>egui_plot 0.37’s take a name first: <code>Line::new("close", points)</code>, <code>HLine::new("", y)</code>, and so on for every plot item. The name labels the item in a legend and seeds its <code>Id</code>, by which the legend hides it</td></tr>
+</tbody>
+</table>
+</div>
+<p>A value computed as an <code>f32</code> casts: <code>blur: (r * 3.0) as u8</code>, <code>right: bar as i8</code>. <code>as</code> saturates, so a margin past 127 or a radius past 255 clamps. rustc names these mismatches (<code>expected `u8`, found floating-point number</code>), and an <code>[0.0, 4.0].into()</code> offset reads <code>the trait bound `[i8; 2]: From&lt;[{float}; 2]&gt;` is not satisfied</code>.</p>
+<p><strong>Companion crates.</strong> A crate built on egui names the egui it takes, and one that names another links a second egui, whose types don’t line up with Flint’s. egui’s own crates share its number: egui-wgpu, egui-winit, egui_extras, egui_glow and eframe are 0.36.2. The rest number their own: egui_plot 0.37.0 is the release on egui 0.36 (egui_plot 0.36 is on egui 0.35, and 0.38 on 0.37), and egui-snarl’s is 0.12.0. The <code>egui</code> line in a crate’s <code>Cargo.toml</code> on crates.io says which.</p>
+<p>Four changes in behaviour:</p>
+<ul>
+<li><strong>Modifier keys are keys.</strong> egui-winit 0.36 sends <code>egui::Key::ShiftLeft</code>, <code>ControlRight</code> and the rest as key presses. A game that reads <code>ctx.input(|i| i.events)</code> sees them; <code>i.modifiers</code> still holds the state.</li>
+<li><strong>A translucent colour blends in display space.</strong> Since egui 0.31, <code>Color32::from_rgba_unmultiplied</code> and <code>from_white_alpha</code> premultiply the display values. egui 0.30 premultiplied in linear light, so a 50% white over black drew 188 there and draws 128 now. A game’s own egui UI takes 0.36’s blend, and since #958 so do scripts; to keep a light colour as it looked, raise its alpha to alpha^(1/2.2) (<a href="#hud-colours">HUD colours</a>).</li>
+<li><strong>A <code>Frame</code> with a stroke is two stroke widths bigger.</strong> Since egui 0.31 a <code>Frame</code> lays out <code>content + inner_margin + 2 × stroke.width + outer_margin</code>, with its content one stroke width further in. egui 0.30 laid out <code>content + inner_margin + outer_margin</code> and drew the stroke outside that, over whatever was next to it. The stroke still sits one margin out from the content; what grew is the space laid out around it, which now holds the stroke. Measured on 100 × 20 of content with an 8 px margin and a 1 px stroke: 0.30 lays out 116 × 36, 0.36 lays out 118 × 38, and both paint 118 × 38. <code>Frame::group</code>, <code>window</code>, <code>menu</code> and <code>popup</code> take the style’s 1 px stroke, so egui’s groups, windows and menus grow by 2 px too. A game that fits a framed panel to a width (<code>ui.set_width(width - 24.0)</code> inside a 12 px margin) gets a panel 2 px wider: The Capitol’s guild panel measures 522 px where it measured 520. To get 0.30’s layout back, take the stroke off the outer margin, <code>.outer_margin(Margin::same(-1))</code> for a 1 px stroke on a frame with no outer margin: it lays out, places its content and paints exactly as 0.30 did. Or take <code>2.0 * stroke.width</code> off the width the content sets.</li>
+<li><strong>A <code>ScrollArea</code> scrolls by dragging its content only on a touch screen.</strong> egui 0.30 dragged it with the mouse too. 0.36’s default <code>ScrollSource</code> drags once egui has seen a touch (<code>DragScroll::OnTouch</code>); <code>.scroll_source(ScrollSource::ALL)</code> is 0.30’s.</li>
+</ul>
+<h4 id="tests"><a class="header" href="#tests">Tests</a></h4>
+<p>A test that runs egui frames runs them through <code>flint_debug_ui::run_headless_frame(ctx, input, |ui| ..)</code>, not a plain <code>ctx.run_ui</code>. Nothing uploads a test’s textures, and egui 0.36 asserts, in a debug build, when a frame’s output is dropped with texture updates in it. A context’s first frame always uploads the font atlas, so a test that drops a plain <code>run_ui</code>’s output, <code>let _ =</code> included, panics (the count is how many updates were left):</p>
+<pre><code class="language-text">Dropped TexturesDelta with 1 unapplied deltas. Deltas need to be handled. If you want to drop this intentionally call `clear` before dropping.
+</code></pre>
+<p>It compiles, so <code>cargo check --all-targets</code> passes and only <code>cargo test</code> finds it: 115 of The Capitol’s 560 tests panicked. <code>run_headless_frame</code> runs <code>run_ui</code>, clears the texture updates and returns the rest of the output as it was. A game whose tests call it names flint-debug-ui as a dev-dependency, beside the engine crates it already has (the path is from the crate’s folder):</p>
+<pre><code class="language-toml">[dev-dependencies]
+flint-debug-ui = { path = "engine/crates/flint-debug-ui" }
+</code></pre>
+<p>Without it, clear them yourself: <code>ctx.run_ui(input, ..).textures_delta.clear()</code>.</p>
+<h4 id="hud-colours"><a class="header" href="#hud-colours">HUD colours</a></h4>
+<p>What scripts draw takes egui 0.36’s blend (<a href="https://github.com/chrischaps/Flint/issues/958">#958</a>): <code>draw_*</code> colours, text halos (<code>stroke</code> and <code>glow</code>), world text and HUD sprites. One frame now has one blend, the same as Flint’s editors, debug panels and a game’s <code>PlayerExtension</code> egui UI. Until #958, scripts kept egui 0.30’s.</p>
+<p><strong>What changes.</strong> egui 0.30 premultiplied a colour in linear light, which made a translucent light colour brighter than its alpha said. Now the alpha is used as written:</p>
+<ul>
+<li><strong>A light colour over a darker ground draws darker.</strong> That covers glows, halos, white text and hints, and highlights. A 50% white over black drew 188 and now draws 128, and a 0.3 cyan stroke turns a duller blue.</li>
+<li><strong>A dark colour is unchanged.</strong> A black panel at 0.6, or a drop shadow, draws the same bytes, because 0.30’s brightening only ever added the colour’s own light.</li>
+<li><strong>Opaque colours are unchanged.</strong> A glow at 0.9 changes only slightly.</li>
+</ul>
+<p><strong>Getting a light colour’s old look back: raise its alpha to alpha^(1/2.2).</strong> egui 0.30 drew about <code>alpha^(1/2.2) × colour</code>, so this restores what the colour adds to the frame. The ground behind it shows a little less (<code>1 − alpha^(1/2.2)</code> in place of <code>1 − alpha</code>). Over black that difference is nothing, and over a dark ground it is a level or two.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>old alpha</th><th>0.1</th><th>0.2</th><th>0.25</th><th>0.3</th><th>0.4</th><th>0.5</th><th>0.6</th><th>0.7</th><th>0.75</th><th>0.8</th><th>0.9</th></tr>
+</thead>
+<tbody>
+<tr><td>new alpha</td><td>0.35</td><td>0.48</td><td>0.53</td><td>0.58</td><td>0.66</td><td>0.73</td><td>0.79</td><td>0.85</td><td>0.88</td><td>0.90</td><td>0.95</td></tr>
+</tbody>
+</table>
+</div>
+<p>Measured in the player (<code>--pixels-per-point 1</code>, a sweep of new alphas in steps of 0.01, picking the closest to each old swatch):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>colour over ground</th><th>old alpha</th><th>was</th><th>now, same alpha</th><th>closest new alpha</th><th>at alpha^(1/2.2)</th></tr>
+</thead>
+<tbody>
+<tr><td>white over black</td><td>0.25 / 0.5 / 0.75</td><td>136 / 187 / 224</td><td>63 / 127 / 191</td><td>0.53 / 0.73 / 0.88</td><td>135 / 186 / 224</td></tr>
+<tr><td>cyan <code>[0.25, 0.85, 1]</code> over navy <code>[0.05, 0.04, 0.1]</code></td><td>0.25 / 0.5 / 0.75</td><td><code>(38, 122, 155)</code> / <code>(50, 163, 200)</code> / <code>(57, 193, 230)</code></td><td><code>(25, 61, 82)</code> / <code>(37, 113, 140)</code> / <code>(50, 165, 197)</code></td><td>0.56 / 0.76 / 0.89</td><td><code>(39, 119, 147)</code> / <code>(49, 161, 193)</code> / <code>(56, 191, 227)</code></td></tr>
+<tr><td>black over white</td><td>0.25 / 0.5 / 0.75</td><td>192 / 128 / 64</td><td>192 / 128 / 64</td><td>unchanged</td><td></td></tr>
+<tr><td>orange <code>[1, 0.55, 0.15]</code> over 50% grey</td><td>0.25 / 0.5 / 0.75</td><td><code>(232, 168, 111)</code> / <code>(251, 165, 89)</code> / <code>(255, 155, 64)</code></td><td><code>(159, 131, 105)</code> / <code>(191, 134, 83)</code> / <code>(223, 137, 60)</code></td><td>0.82 / 0.97 / 1.0, still off</td><td><code>(195, 134, 80)</code> / <code>(220, 136, 62)</code> / <code>(239, 138, 48)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The last row is the limit. Over a ground about as bright as the colour, egui 0.30 drew brighter than the colour itself: the orange’s green is 140, and a 50% orange over grey drew 165. No alpha gets that back. Brighten the colour, or accept the change.</p>
+<p>The engine’s own colours were retuned this way: the <code>.style.toml</code> default <code>glow_color</code> is <code>[1, 1, 1, 0.73]</code> (it was 0.5), and <code>flint init</code>’s HUD hints and crosshair moved by the table.</p>
+<h4 id="hud-outlines"><a class="header" href="#hud-outlines">HUD outlines</a></h4>
+<p><code>draw_rect_outline</code> strokes outside its rect, as it did on egui 0.30, and so do a UI document’s <code>rect</code> outlines and <code>border_width</code> (<a href="https://github.com/chrischaps/Flint/issues/989">#989</a>): a 4 px outline on a 100 × 40 box at (10, 10) covers (6, 6) to (114, 54), the same pixels as a wgpu 23 build. From the port (#945) until #989 the stroke was centred on the edge, half of it inside the box. A HUD tuned before the port needs nothing. One tuned in between that should keep its look: move each outline in by half its thickness and make it one thickness smaller.</p>
+<h3 id="wgpu-23-to-30"><a class="header" href="#wgpu-23-to-30">wgpu 23 to 30</a></h3>
+<p>For a game’s own style, renderer or window code. Most are renames the compiler names:</p>
+<ul>
+<li><strong>Pipelines:</strong> <code>depth_write_enabled: Some(true)</code> and <code>depth_compare: Some(..)</code>; <code>multiview_mask: None</code> in place of <code>multiview: None</code>; <code>immediate_size: 0</code> in place of <code>push_constant_ranges: &amp;[]</code>.</li>
+<li><strong>Optional entries:</strong> a pipeline layout’s <code>bind_group_layouts: &amp;[Some(&amp;layout)]</code>, and a vertex state’s <code>buffers: &amp;[Some(layout)]</code>.</li>
+<li><strong>Passes:</strong> each colour attachment has <code>depth_slice: None</code>, and each render pass descriptor has <code>multiview_mask: None</code>.</li>
+<li><strong>Copies:</strong> the deprecated names are gone: <code>TexelCopyBufferLayout</code> for <code>ImageDataLayout</code>, <code>TexelCopyTextureInfo</code> for <code>ImageCopyTexture</code>, <code>TexelCopyBufferInfo</code> for <code>ImageCopyBuffer</code>.</li>
+<li><strong>Samplers:</strong> <code>mipmap_filter: wgpu::MipmapFilterMode::Linear</code>.</li>
+<li><strong>Waiting:</strong> <code>flint_render::wait_for_gpu(&amp;device)</code> for <code>device.poll(Maintain::Wait)</code>, and <code>device.poll(wgpu::PollType::Poll)</code> for <code>Maintain::Poll</code>. Both return a <code>Result</code>. wgpu 23 gave up on a wait after 60 s; wgpu 30 waits as long as it takes. <code>wait_for_gpu</code> waits at most <code>FLINT_GPU_WAIT_TIMEOUT</code> seconds when that is set, and panics when it runs out, which turns a hung GPU in a test run into an error. Flint’s own crates refuse <code>PollType::wait_indefinitely()</code> through clippy for that reason.</li>
+<li><strong>Handles are <code>Clone</code>:</strong> every wgpu type has been <code>Clone</code> since wgpu 24 (an <code>Arc</code> inside), so a <code>Queue</code> or <code>Device</code> can be kept in a struct.</li>
+<li><strong>Reading back:</strong> <code>slice.get_mapped_range()</code> returns a <code>Result</code>.</li>
+<li><strong>Devices:</strong> <code>request_device(&amp;desc)</code> takes no trace path; finish a <code>DeviceDescriptor</code> with <code>..Default::default()</code>. <code>InstanceDescriptor</code> has no <code>Default</code>: start from <code>InstanceDescriptor::new_without_display_handle()</code>.</li>
+<li><strong>Surfaces:</strong> <code>SurfaceConfiguration</code> has <code>color_space</code> (<code>SurfaceColorSpace::Auto</code> is the sRGB every earlier wgpu chose). <code>get_current_texture()</code> returns a <code>CurrentSurfaceTexture</code> enum; take frames with <code>flint_render::AcquireFrame</code> (<code>surface.acquire()</code>), which returns a <code>Result</code> with <code>flint_render::SurfaceError</code>. It has no <code>OutOfMemory</code>, because wgpu 30 has none: drop that arm. Show a frame with <code>queue.present(frame)</code>.</li>
+<li><strong>Error scopes:</strong> <code>push_error_scope</code> returns a guard that pops the scope when it drops. Bind it and <code>.pop()</code> it; an unbound <code>device.push_error_scope(..);</code> catches nothing.</li>
+<li><strong>Shader modules:</strong> make modules from your own WGSL through <code>flint_render::TrustedShader</code> (<code>device.create_trusted_shader_module(desc)</code>, or <code>stylize::kit::shader</code>), as Flint’s do.</li>
+</ul>
+<h3 id="wgsl"><a class="header" href="#wgsl">WGSL</a></h3>
+<ul>
+<li><strong><code>@interpolate(flat)</code> on integer inter-stage I/O.</strong> naga 30 refuses an integer vertex output or fragment input without it (<code>@interpolate(flat) must be explicitly specified for integer I/O</code>). Vertex inputs and render targets don’t need it.</li>
+<li><strong>Half floats in a validator of your own.</strong> <code>pack2x16float</code>, <code>unpack2x16float</code> and <code>quantizeToF16</code> need <code>naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32</code> in a hand-built <code>naga::valid::Validator</code>. wgpu grants it from <code>DownlevelFlags::SHADER_F16_IN_F32</code>, which every backend has except Vulkan on Mesa’s llvmpipe without <code>SHADER_F16</code>. Flint’s validators grant it.</li>
+</ul>
+<h4 id="nagas-wording"><a class="header" href="#nagas-wording">naga’s wording</a></h4>
+<p>naga 30 rewords its errors: backticks where 23 had single quotes (<code>no definition in scope for identifier: `glow` </code>), and double quotes for a token it found (<code>expected `;`, found "let"</code>). Code that matches the text of a naga error stops matching. Go by its structure instead: <code>ParseError::labels()</code> gives the spans, and for an unknown identifier the first label’s span is the identifier itself. Flint’s style hints read it that way now, so the <code>[images.&lt;name&gt;]</code> hint appears under naga 30 and in the browser’s own compiler alike:</p>
+<pre><code class="language-text">error: styles\darkroom.wgsl:14:37: no definition in scope for identifier: `flint_image_tiled_canvas`
+    14 |     let paper = mix(vec3&lt;f32&gt;(1.0), flint_image_tiled_canvas(paper_uv).rgb, params.paper_strength);
+    hint: an image is declared as [images.&lt;name&gt;] or an option with kind = "image"; this style's images: grade, paper
+</code></pre>
+<h3 id="flints-shaders-are-trusted-code"><a class="header" href="#flints-shaders-are-trusted-code">Flint’s shaders are trusted code</a></h3>
+<p>wgpu 25 and later bound every shader loop by default, which made ASCII 2.6 times slower on the GPU. Flint builds its own WGSL with loop bounding off, through <code>TrustedShader</code> (#945), after checking that each of its loops ends. <code>stylize::kit::shader</code> is public and goes the same way, so <strong>a game’s own Rust style built on the kit is trusted code too.</strong> Its loops must end: a loop that never does hangs the GPU until the driver resets it. A loop counted to a constant, or to a value the CPU clamps, is safe. A bound a scene can push past <code>i32::MAX</code> with <code>&lt;=</code> is not, which is why Kuwahara’s <code>radius</code> is capped at 32.</p>
+<p>Set <code>FLINT_SHADER_CHECKS=all</code> to turn loop bounding back on for every built-in module: for an A/B, or as the first test when a GPU hangs. User styles (<code>.shader.toml</code>) are not trusted. They keep wgpu’s checks and Flint’s own loop guard (<a href="../concepts/stylize-passes.html">Stylize Passes</a>).</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../guides/building-a-game-project.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../guides/android.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../guides/building-a-game-project.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../guides/android.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-c2a407aa.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["SceneDocument"],"type":["DirtyField"]};
+window.SIDEBAR_ITEMS = {"enum":["FieldHome"],"struct":["SceneDocument"],"type":["DirtyField"]};

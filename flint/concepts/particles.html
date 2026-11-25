@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="particles"><a class="header" href="#particles">Particles</a></h1>
-<p>Flint’s particle system (<code>flint-particles</code>) provides GPU-instanced visual effects: fire, smoke, sparks, rain, dust, magic — any effect made of hundreds or thousands of small, short-lived elements. Since ADR 0068 it has two authoring paths, a deterministic simulation that headless renders can step, and its own editor.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>: every game has it. Its particle system is grouped in the engine’s manifest as the package it becomes in a later phase, with no switch yet (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>Flint’s particle system (<code>flint-particles</code>) provides GPU-instanced visual effects: fire, smoke, sparks, rain, dust, magic — any effect made of hundreds or thousands of small, short-lived elements. Since <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0068-particle-effect-assets-and-deterministic-sim.md">ADR 0068</a> it has two authoring paths, a deterministic simulation that headless renders can step, and its own editor.</p>
 <p><img src="../images/particles-campfire-scene.png" alt="Campfire effect: flames, embers, puffs and smoke from one asset"></p>
 <h2 id="two-ways-to-author"><a class="header" href="#two-ways-to-author">Two Ways to Author</a></h2>
 <div class="table-wrapper">
@@ -188,7 +191,7 @@
 <tr><th></th><th>Inline <code>particle_emitter</code></th><th>Effect asset + <code>particle_effect</code></th></tr>
 </thead>
 <tbody>
-<tr><td>Where it lives</td><td>On a scene entity</td><td><code>particles/&lt;name&gt;.particles.toml</code> next to the scene (or one level up)</td></tr>
+<tr><td>Where it lives</td><td>On a scene entity</td><td><code>particles/&lt;name&gt;.particles.toml</code> beside the scene, beside any directory above it up to the project root, or in the engine: <a href="assets.html#where-the-engine-looks-for-a-file">the one search rule</a></td></tr>
 <tr><td>Emitters</td><td>One</td><td>Any number, simulated together</td></tr>
 <tr><td>Curves, forces, bursts timeline, sub-emitters</td><td>No (start/end values only)</td><td>Yes</td></tr>
 <tr><td>Reuse</td><td>Copy the block</td><td>Reference by name from any scene; <code>play_effect</code> from scripts</td></tr>
@@ -221,7 +224,7 @@ shape = "sphere"
 shape_radius = 0.15
 </code></pre>
 <h3 id="effect-asset"><a class="header" href="#effect-asset">Effect asset</a></h3>
-<p><code>demo/particles/campfire.particles.toml</code>, trimmed:</p>
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/particles/campfire.particles.toml"><code>flint-examples/particles/campfire.particles.toml</code></a>, trimmed:</p>
 <pre><code class="language-toml">name = "campfire"
 seed = 7
 
@@ -269,7 +272,8 @@ position = [0, 0.15, 0]
 [entities.fire.particle_effect]
 effect = "campfire"
 </code></pre>
-<p>Unknown keys in an asset are a load error (typos fail loudly); inline components stay lenient. A missing <code>name</code> falls back to the file stem.</p>
+<p>Unknown keys in an asset are a load error (typos fail loudly). A missing <code>name</code> falls back to the file stem.</p>
+<p>An inline <code>particle_emitter</code> is held to the same reader by <code>flint validate</code> and <code>flint check</code>: a key the emitter doesn’t read (<code>emision_rate</code>) and a value it can’t use (<code>color = "orange"</code>, a zero <code>lifetime</code>, <code>shape = "donut"</code>) are <code>bad-emitter</code> errors naming the entity and the key, with the nearest key or the forms the value takes as the hint. While the game runs, the same mistakes are a warning naming both, and the emitter is never replaced by a default one: a bad value set at run time leaves it as it was, and one that is bad when the scene loads makes no emitter until the table is fixed. A key it doesn’t read is left out and the rest plays.</p>
 <h2 id="how-it-works"><a class="header" href="#how-it-works">How It Works</a></h2>
 <pre><code>authoring                  simulation (CPU)                     rendering (GPU)
 particle_emitter  ─┐                                          ParticlePipeline
@@ -310,7 +314,7 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 </tbody>
 </table>
 </div>
-<p><code>shape_offset</code> translates the spawn region relative to the emitter. <code>shape_axis_u</code> / <code>shape_axis_v</code> orient a box (ADR 0061): <code>extents.x</code> runs along <code>u</code>, <code>extents.y</code> along <code>v</code>, <code>extents.z</code> along their cross product; zero or parallel axes fall back to axis-aligned.</p>
+<p><code>shape_offset</code> translates the spawn region relative to the emitter. <code>shape_axis_u</code> / <code>shape_axis_v</code> orient a box (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0061-flight-trails-from-script-driven-emitters.md">ADR 0061</a>): <code>extents.x</code> runs along <code>u</code>, <code>extents.y</code> along <code>v</code>, <code>extents.z</code> along their cross product; zero or parallel axes fall back to axis-aligned.</p>
 <p><code>local_axes</code> decides whether <code>direction</code>, <code>shape_offset</code> and the shape axes rotate with the entity’s world rotation (and scale with its scale). Assets default to <code>true</code>; inline components default to <code>false</code> so existing scripts that drive <code>shape_axis_u</code> in world space (the prologue flight trails) keep working.</p>
 <h2 id="motion-and-forces"><a class="header" href="#motion-and-forces">Motion and Forces</a></h2>
 <p>Every particle feels <code>gravity</code> and exponential <code>damping</code> (frame-rate independent). <code>inherit_velocity</code> adds a fraction of the emitter’s own velocity at birth; <code>emission_per_meter</code> spawns particles along the emitter’s path as it moves (trails), and rate emission interpolates spawn positions across the frame so a fast emitter leaves a continuous stream rather than clumps.</p>
@@ -342,7 +346,7 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 <tbody>
 <tr><td><code>blend_mode</code></td><td><code>alpha</code>, <code>additive</code>, <code>premultiplied</code>, <code>multiply</code></td></tr>
 <tr><td><code>sort</code></td><td><code>none</code>, <code>back_to_front</code> (correct alpha), <code>youngest_first</code>, <code>oldest_first</code> — per emitter, using the camera position</td></tr>
-<tr><td><code>texture</code></td><td>Sprite image, searched in <code>particles/</code>, the scene dir, then its parent. Empty draws a procedural soft disc</td></tr>
+<tr><td><code>texture</code></td><td>Sprite image, by file name: <code>particles/&lt;name&gt;</code>, then <code>&lt;name&gt;</code> beside the scene, the same beside each directory above it up to the project root, then the engine’s (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>). Empty draws a procedural soft disc</td></tr>
 <tr><td><code>frames_x</code>, <code>frames_y</code>, <code>animate_frames</code>, <code>frame_rate</code>, <code>random_start_frame</code></td><td>Sprite sheets: frames follow lifetime, or run at <code>frame_rate</code> fps, optionally from a random start frame</td></tr>
 <tr><td><code>stretch</code></td><td>Velocity-aligned billboard stretch in seconds (rain streaks ~0.03)</td></tr>
 <tr><td><code>soft_distance</code>, <code>fade_near</code>, <code>fade_far</code>, <code>lighting</code>, <code>fog</code></td><td>Parsed and saved now; the soft-particle / fade pass is scheduled with the depth-grab work</td></tr>
@@ -360,7 +364,7 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>effect</code></td><td>string</td><td>“”</td><td>Effect name (<code>name</code> field or file stem of a <code>particles/*.particles.toml</code>)</td></tr>
+<tr><td><code>effect</code></td><td>string</td><td>“”</td><td>Effect name (<code>name</code> field or file stem of a <code>particles/*.particles.toml</code>). Every effect file the scene can see is loaded, a nearer one hiding a farther one of the same name; a name that matches none is a warning listing each path tried. <code>flint asset where particles &lt;name&gt; --scene &lt;scene&gt;</code> shows the search</td></tr>
 <tr><td><code>playing</code> / <code>autoplay</code></td><td>bool</td><td>false / true</td><td>Playback state; <code>start_emitter</code> / <code>stop_emitter</code> toggle <code>playing</code></td></tr>
 <tr><td><code>scale</code></td><td>f32</td><td>1.0</td><td>Multiplies size, speed and shape distances</td></tr>
 <tr><td><code>emission_scale</code></td><td>f32</td><td>1.0</td><td>Multiplies every emitter’s rate</td></tr>
@@ -375,6 +379,14 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
+<tr><td><code>name</code></td><td>string</td><td>unset</td><td>The emitter’s name</td></tr>
+<tr><td><code>lifetime</code>, <code>speed</code></td><td>any</td><td>unset</td><td>A number or <code>[min, max]</code> (<a href="#ranges-and-curves">Ranges and Curves</a>); each wins over its legacy <code>_min</code> / <code>_max</code> pair</td></tr>
+<tr><td><code>size</code>, <code>color</code>, <code>alpha</code>, <code>speed_curve</code></td><td>any</td><td>unset</td><td>Curves over life; <code>size</code> and <code>color</code> win over <code>size_start</code> / <code>size_end</code> and <code>color_start</code> / <code>color_end</code></td></tr>
+<tr><td><code>size_scale</code>, <code>brightness</code></td><td>any</td><td>1</td><td>Per-particle multipliers: a number or <code>[min, max]</code></td></tr>
+<tr><td><code>rotation</code>, <code>angular_velocity</code></td><td>any</td><td>[0, 360] / 0</td><td>Initial rotation and spin, degrees (per second): a number or <code>[min, max]</code></td></tr>
+<tr><td><code>bursts</code>, <code>forces</code></td><td>array of tables</td><td>unset</td><td><a href="#bursts">Bursts</a> and <a href="#motion-and-forces">forces</a>, as in an effect asset</td></tr>
+<tr><td><code>on_death</code>, <code>on_birth</code></td><td>table</td><td>unset</td><td><a href="#sub-emitters">Sub-emitters</a>; <code>trail</code> is reserved</td></tr>
+<tr><td><code>lighting</code> / <code>fog</code></td><td>f32 / bool</td><td>0 / false</td><td>Scene lighting and fog on the particles</td></tr>
 <tr><td><code>emission_rate</code></td><td>f32</td><td>10.0</td><td>Particles per second (0 = burst-only)</td></tr>
 <tr><td><code>emission_per_meter</code></td><td>f32</td><td>0.0</td><td>Particles per metre of emitter travel</td></tr>
 <tr><td><code>burst_count</code></td><td>i32</td><td>0</td><td>Particles fired on play/loop start</td></tr>
@@ -388,8 +400,8 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 <tr><td><code>inherit_velocity</code></td><td>f32</td><td>0.0</td><td>Fraction of emitter velocity added at birth</td></tr>
 <tr><td><code>size_start</code> / <code>size_end</code></td><td>f32</td><td>0.1 / 0.0</td><td>Size at birth / death</td></tr>
 <tr><td><code>color_start</code> / <code>color_end</code></td><td>vec4</td><td>[1,1,1,1] / [1,1,1,0]</td><td>RGBA at birth / death</td></tr>
-<tr><td><code>rotation_min</code> / <code>rotation_max</code></td><td>f32</td><td>0 / 360</td><td>Initial rotation range, degrees</td></tr>
-<tr><td><code>angular_velocity_min</code> / <code>angular_velocity_max</code></td><td>f32</td><td>0 / 0</td><td>Spin range, degrees per second</td></tr>
+<tr><td><code>rotation_min</code> / <code>rotation_max</code></td><td>f32</td><td>unset</td><td>Initial rotation range, degrees; written, they replace <code>rotation</code> (an unwritten one of the pair is 0 / 360)</td></tr>
+<tr><td><code>angular_velocity_min</code> / <code>angular_velocity_max</code></td><td>f32</td><td>unset</td><td>Spin range, degrees per second; written, they replace <code>angular_velocity</code> (an unwritten one is 0)</td></tr>
 <tr><td><code>texture</code></td><td>string</td><td>“”</td><td>Sprite texture (empty = soft disc)</td></tr>
 <tr><td><code>stretch</code></td><td>f32</td><td>0.0</td><td>Velocity-aligned billboard stretch, seconds</td></tr>
 <tr><td><code>frames_x</code> / <code>frames_y</code></td><td>i32</td><td>1 / 1</td><td>Sprite sheet columns / rows</td></tr>
@@ -398,8 +410,8 @@ particle_effect   ─┼─► EffectInstance ─► EmitterState pool ─► on
 <tr><td><code>random_start_frame</code></td><td>bool</td><td>false</td><td>Random starting frame per particle</td></tr>
 <tr><td><code>blend_mode</code></td><td>string</td><td>“alpha”</td><td><code>alpha</code>, <code>additive</code>, <code>premultiplied</code>, <code>multiply</code></td></tr>
 <tr><td><code>sort</code></td><td>string</td><td>“none”</td><td><code>none</code>, <code>back_to_front</code>, <code>youngest_first</code>, <code>oldest_first</code></td></tr>
-<tr><td><code>shape</code></td><td>string</td><td>“point”</td><td><code>point</code>, <code>sphere</code>, <code>cone</code>, <code>box</code></td></tr>
-<tr><td><code>shape_radius</code></td><td>f32</td><td>0.5</td><td>Sphere radius; cone spawn-disc radius</td></tr>
+<tr><td><code>shape</code></td><td>any</td><td>“point”</td><td><code>point</code>, <code>sphere</code>, <code>cone</code>, <code>box</code>, or a <a href="#emission-shapes">shape table</a> <code>{ kind = "cone", .. }</code></td></tr>
+<tr><td><code>shape_radius</code></td><td>f32</td><td>unset</td><td>Sphere radius (0.5 unset); cone spawn-disc radius (a point unset)</td></tr>
 <tr><td><code>shape_angle</code></td><td>f32</td><td>30.0</td><td>Cone half-angle, degrees</td></tr>
 <tr><td><code>shape_extents</code></td><td>vec3</td><td>[0.5,0.5,0.5]</td><td>Box half-extents</td></tr>
 <tr><td><code>shape_offset</code></td><td>vec3</td><td>[0,0,0]</td><td>Spawn-region translation relative to the emitter</td></tr>
@@ -464,7 +476,7 @@ fn on_update() {
 <li><strong><code>ParticleSystem</code></strong> — the <code>RuntimeSystem</code>; <code>step</code>, <code>simulate_to</code>, <code>pack</code></li>
 <li><strong><code>flint-render</code> <code>scene_renderer/particles.rs</code></strong> — the single upload bridge used by the player, viewer, editor and <code>flint render</code>; four blend pipelines over one shared instance buffer</li>
 </ul>
-<p>Deferred by ADR 0068: GPU compute simulation, ribbons/trails (the <code>trail</code> key is reserved), mesh particles, soft particles and distance fade, collision.</p>
+<p>Deferred by <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0068-particle-effect-assets-and-deterministic-sim.md">ADR 0068</a>: GPU compute simulation, ribbons/trails (the <code>trail</code> key is reserved), mesh particles, soft particles and distance fade, collision.</p>
 <h2 id="recipes"><a class="header" href="#recipes">Recipes</a></h2>
 <p>The four editor presets are the maintained recipes: <code>flint edit new.particles.toml --preset fire|smoke|sparks|rain</code> writes one to disk and opens it. The inline equivalents below still work.</p>
 <h3 id="fire"><a class="header" href="#fire">Fire</a></h3>

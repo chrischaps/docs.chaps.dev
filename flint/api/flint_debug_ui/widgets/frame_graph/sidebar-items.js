@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BANDS","COLUMN_POINTS","HITCH_COLOR","MAX_CEILING_MS"],"enum":["Band"],"fn":["band_legend","band_legend_of","hitch_counters"],"struct":["FrameGraph","GraphFrame","GraphLayout","HitchCounters","Placed"]};

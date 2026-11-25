@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["document","emit","failed","json","say","subcommands"],"struct":["Answer","Derived"],"trait":["CliExtension","Report"]};

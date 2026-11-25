@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["BusDecl","DegradedAlternate","Reintegration","Section","SuiteManifest","TempoAnchor"]};
+window.SIDEBAR_ITEMS = {"struct":["BusDecl","DegradedAlternate","Section","SuiteManifest","TempoAnchor"]};

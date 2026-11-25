@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -184,7 +184,8 @@
 <ul>
 <li><strong>Rust</strong> (stable, 1.75+) — install from <a href="https://rustup.rs/">rustup.rs</a></li>
 <li><strong>Git</strong> — for cloning the repository</li>
-<li>A GPU with <strong>Vulkan</strong>, <strong>Metal</strong>, or <strong>DX12</strong> support (for the renderer and viewer)</li>
+<li>A GPU with <strong>Vulkan</strong>, <strong>Metal</strong>, or <strong>DX12</strong> support (for the renderer and viewer), or a software adapter for headless renders (<a href="#to-render-without-a-gpu">below</a>)</li>
+<li>On Linux, a few system packages (<a href="#linux-and-headless-setup">Linux and Headless Setup</a>)</li>
 </ul>
 <h2 id="build-from-source"><a class="header" href="#build-from-source">Build from Source</a></h2>
 <p>Clone the repository and build in release mode:</p>
@@ -193,6 +194,59 @@ cd flint
 cargo build --release
 </code></pre>
 <p>The binary is at <code>target/release/flint</code> (or <code>target/release/flint.exe</code> on Windows).</p>
+<h2 id="linux-and-headless-setup"><a class="header" href="#linux-and-headless-setup">Linux and Headless Setup</a></h2>
+<p>On Linux, a fresh clone needs a few system packages before <code>cargo build</code> gets through, and a machine with no GPU (a container, a CI runner, a cloud agent) needs one more before <code>flint render</code> can draw. This list was checked one package at a time on a stock Ubuntu 24.04 image with no GPU and no <code>/dev/dri</code> (#220).</p>
+<h3 id="to-build"><a class="header" href="#to-build">To build</a></h3>
+<pre><code class="language-bash">sudo apt-get install build-essential pkg-config libasound2-dev libudev-dev
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Package</th><th>Needed by</th><th>Without it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>build-essential</code></td><td><code>cc</code>, for crates with C parts</td><td>no linker or C compiler</td></tr>
+<tr><td><code>pkg-config</code></td><td>the <code>-sys</code> build scripts below, to find their libraries</td><td>both fail</td></tr>
+<tr><td><code>libasound2-dev</code></td><td><code>alsa-sys</code> (audio: kira → cpal → alsa)</td><td><code>failed to run custom build command for alsa-sys</code></td></tr>
+<tr><td><code>libudev-dev</code></td><td><code>libudev-sys</code> (gamepads: gilrs)</td><td><code>failed to run custom build command for libudev-sys</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>With those four, <code>cargo build -p flint-cli</code> finishes. A prebuilt <code>flint</code> on another machine needs only the runtime halves: <code>libasound2t64</code> (<code>libasound2</code> before Ubuntu 24.04) and <code>libudev1</code>, which base images already have. Without the ALSA library the binary doesn’t start: <code>error while loading shared libraries: libasound.so.2</code>.</p>
+<p>The editors’ file dialogs go through the XDG desktop portal over D-Bus, which needs no headers to build, only a portal service at run time.</p>
+<p>Other distributions need the same things under their own names (a C toolchain, pkg-config, the ALSA and libudev development files, Mesa’s Vulkan drivers). Only the Ubuntu list above has been tested.</p>
+<h3 id="to-build-without-the-devices"><a class="header" href="#to-build-without-the-devices">To build without the devices</a></h3>
+<p>A machine that only renders, generates or packs (a CI runner, a cloud agent, a build server) can leave the devices out:</p>
+<pre><code class="language-bash">cargo build -p flint-cli --no-default-features --features packages
+</code></pre>
+<p>Every command is still there. <code>flint render</code>, <code>gen</code>, <code>bundle</code>, <code>validate</code>, <code>music render</code>, <code>query</code> and the rest work exactly as in the full build, and their output is byte for byte the same, but nothing links ALSA or libudev, so a Linux box needs only <code>build-essential</code> and <code>pkg-config</code> from the list above, and about sixty crates (the audio and gamepad backends and the dialogs’ async D-Bus stack) aren’t built at all. <code>packages</code> puts back the engine’s packages, which are default features too: plain <code>--no-default-features</code> leaves out the music, rhythm, living-props and AI crates as well, and their commands then exit 2 naming the package (<a href="../cli-reference/overview.html#which-packages-a-flint-has">Which packages a <code>flint</code> has</a>). What leaves is each device:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Feature</th><th>Off means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>audio</code></td><td><code>flint play</code> runs silent, as on a machine with no sound card (sounds still load, scripts still play them). <code>music calibrate</code> and <code>music chart play</code> won’t start. <code>music render</code> renders offline either way.</td></tr>
+<tr><td><code>gamepad</code></td><td>No pads are seen and a script’s <code>rumble()</code> does nothing; the rumble spike says the build left them out. Keyboard, mouse, touch and <code>--input-script</code> still work.</td></tr>
+<tr><td><code>dialogs</code></td><td>The editors’ Save As, Export and Browse buttons open no dialog and say why on stderr.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Put back any one of them with <code>--features</code>, for example <code>--no-default-features --features packages,audio</code>. <code>bash scripts/headless-check.sh</code> checks that no device crate has crept back into the headless build’s dependency tree, and no package’s crate into the one built with no features at all, and CI builds both on a Linux runner with the ALSA and libudev headers removed. Between none and all, CI’s package matrix (<code>bash scripts/package-check.sh --build</code>) checks <code>flint-player</code> and <code>flint-cli</code> with each package alone and with only the standard ones (<code>procgen</code> and <code>debug-hud</code>), so a package that compiles only beside the others fails there, naming the build.</p>
+<h3 id="to-render-without-a-gpu"><a class="header" href="#to-render-without-a-gpu">To render without a GPU</a></h3>
+<p>wgpu needs a Vulkan driver, and a machine with no GPU has none. Mesa’s lavapipe is a Vulkan driver that runs on the CPU:</p>
+<pre><code class="language-bash">sudo apt-get install mesa-vulkan-drivers   # also pulls in libvulkan1, the Vulkan loader
+flint render --list-gpus
+#   llvmpipe (LLVM 20.1.2, 256 bits) [Cpu, Vulkan]
+</code></pre>
+<p>Without it, <code>--list-gpus</code> lists nothing and <code>flint render</code> stops, and both say what to install:</p>
+<pre><code class="language-text">Error: Failed to create headless render context
+
+Caused by:
+    Failed to get adapter: with no GPU, install a software Vulkan driver (lavapipe): `sudo apt-get install mesa-vulkan-drivers` on Debian/Ubuntu, then `flint render --list-gpus` should list "llvmpipe"
+</code></pre>
+<p>Lavapipe is slow but works: a debug build drew <a href="https://github.com/chrischaps/flint-examples/blob/main/pbr_test.scene.toml"><code>flint-examples/pbr_test.scene.toml</code></a> at 960x540 in about 14 s in that container, and #220’s three ~22k-vertex trees took about 6 s. Debug builds also log <code>InstanceFlags::VALIDATION requested, but unable to find layer: VK_LAYER_KHRONOS_validation</code>; that warning is harmless. Lavapipe’s renders are byte-identical from run to run. Pass <code>--no-grid</code>, though: lavapipe draws the editor grid with stray triangles across the near ground, where a GPU draws clean lines. Without the grid, that frame matched an RTX’s in all but 0.99% of its pixels, and only 4 of those were off by more than 8 levels. Goldens still want a per-adapter variant (<code>.lavapipe.png</code>).</p>
+<p>On Windows the software adapter is WARP, which every Windows ships: <code>WGPU_BACKEND=dx12 WGPU_ADAPTER_NAME="Microsoft Basic Render Driver"</code>. wgpu only offers it on a machine with no GPU, which is how CI runs the GPU tests and render goldens (<a href="../guides/headless-rendering.html#golden-suites">Golden Suites</a>).</p>
 <h2 id="verify-installation"><a class="header" href="#verify-installation">Verify Installation</a></h2>
 <pre><code class="language-bash">cargo run --bin flint -- --version
 </code></pre>
@@ -202,9 +256,27 @@ cargo build --release
 <pre><code class="language-bash">cargo run --bin flint -- &lt;command&gt;
 </code></pre>
 <p>For example:</p>
-<pre><code class="language-bash">cargo run --bin flint -- init my-game
-cargo run --bin flint -- serve demo/showcase.scene.toml --watch
+<pre><code class="language-bash">cargo run --bin flint -- init ../my-game     # a game goes beside the checkout, not inside it
+cargo run --bin flint -- edit flint-examples/showcase.scene.toml --watch
 </code></pre>
+<p><code>cargo run</code> only works inside the checkout, and the program runs in the directory you called it from: <code>flint init my-game</code> would make <code>my-game/</code> inside the engine’s repository. Outside the checkout, in a game’s folder, call the build by its path instead (<code>../flint/target/release/flint check</code>), or install it (<a href="#optional-add-to-path">below</a>). Add <code>--release</code> to <code>cargo run</code> to use the release build rather than compiling a debug one.</p>
+<h2 id="getting-the-examples"><a class="header" href="#getting-the-examples">Getting the Examples</a></h2>
+<p>The example scenes live in their own repository,
+<a href="https://github.com/chrischaps/flint-examples">flint-examples</a>, so a game
+that carries the engine doesn’t carry them. Clone it into the Flint
+checkout, where <code>.gitignore</code> keeps it out of the engine’s tree:</p>
+<pre><code class="language-bash">git clone https://github.com/chrischaps/flint-examples
+cargo run --bin flint -- examples --dir flint-examples          # every example, by topic
+cargo run --bin flint -- play flint-examples/phase4_runtime.scene.toml
+</code></pre>
+<p>Every <code>flint-examples/&lt;path&gt;</code> in this book is a path from there: the
+commands on these pages run from the checkout’s root with the clone in
+place, and each citation links to the file on GitHub.</p>
+<p>flint-examples carries the engine as a squashed subtree at <code>engine/</code>, the
+way a game does, and its <code>flint.toml</code> names that subtree’s schemas. A
+binary built from this checkout reads them too, which is right as long as
+the two engines agree; to run an example against this checkout’s schemas,
+pass <code>--schemas schemas --schemas schemas/examples</code>.</p>
 <h2 id="running-tests"><a class="header" href="#running-tests">Running Tests</a></h2>
 <p>To verify everything is working:</p>
 <pre><code class="language-bash">cargo test
@@ -212,9 +284,11 @@ cargo run --bin flint -- serve demo/showcase.scene.toml --watch
 <p>This runs the full test suite across all crates.</p>
 <h2 id="optional-add-to-path"><a class="header" href="#optional-add-to-path">Optional: Add to PATH</a></h2>
 <p>To use <code>flint</code> directly without <code>cargo run</code>:</p>
-<pre><code class="language-bash">cargo install --path crates/flint-cli
+<pre><code class="language-bash">cargo install --locked --path crates/flint-cli
 </code></pre>
 <p>Or copy the release binary to a directory on your PATH.</p>
+<p>Keep <code>--locked</code>. Unlike <code>cargo build</code>, <code>cargo install</code> ignores <code>Cargo.lock</code> without it and resolves the newest dependency versions allowed, which Flint hasn’t been built with: rhai 1.27, for one, fails to compile <code>flint-script</code> (<code>no method named statements found for enum ScriptFuncPayload</code>). With <code>--locked</code> it warns that a few packages in the lock file (<code>clipboard-win</code>, <code>core2</code>, <code>spin</code>) are yanked, each with <code>help: consider running without --locked</code>: a yanked version still installs from the lock file, so ignore the hint. The install takes about five minutes on a desktop.</p>
+<p><code>cargo install</code> puts a copy in <code>~/.cargo/bin</code>, which rustup already put on your PATH. Run it again after pulling engine changes, or <code>flint</code> stays the version you installed. The copy still knows the checkout it was built from: <code>flint init</code> names that checkout’s schemas by absolute path, so leave the checkout where it is.</p>
 <h2 id="whats-next"><a class="header" href="#whats-next">What’s Next</a></h2>
 <p>With Flint built, follow <a href="first-project.html">Your First Project</a> to create a scene from scratch.</p>
 

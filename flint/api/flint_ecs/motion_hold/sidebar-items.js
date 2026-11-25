@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_RATE","TICK_EARLY"],"fn":["held_rate","held_rates","held_time","post_time","tick"]};

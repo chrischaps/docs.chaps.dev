@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Method"],"fn":["shorten"],"struct":["HttpRequest","HttpResponse","ScriptedTransport","UreqTransport"],"trait":["Transport"]};

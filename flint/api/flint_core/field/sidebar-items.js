@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FIELD_KEYS","KEY_KEYS","SHAPE_KEYS"],"struct":["FieldIssue","FieldKeys","ParamField","SceneField","SceneFields","SceneKey","ZoneOf"],"trait":["Slots"],"type":["PresetFn","SceneZone","Zone"]};

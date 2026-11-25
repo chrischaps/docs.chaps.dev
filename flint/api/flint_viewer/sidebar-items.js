@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["app","panels","picking","projection","spline_editor","undo"]};
+window.SIDEBAR_ITEMS = {"mod":["app","edits","host","panels","picking","projection","spline_editor","undo","watch"]};

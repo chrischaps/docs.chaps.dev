@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CELL_BULGE","CELL_COLOR","CELL_HEIGHT","CELL_ROUGHNESS","MORTAR_COLOR","MORTAR_GROOVE"],"enum":["BulgeFalloff"],"struct":["CellBulgeOp","CellColorOp","CellHeightOp","CellRoughnessOp","MortarColorOp","MortarGrooveOp"]};

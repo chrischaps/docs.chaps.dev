@@ -74,170 +74,496 @@
     <span style="color: #999;">API Reference</span>
 </div>
 
-</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_script\ui/</div>loader.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! TOML loading for .ui.toml layout files and .style.toml style files
-<a href=#2 id=2 data-nosnippet>2</a>
-<a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span><span class="kw">super</span>::element::{Anchor, ElementType, UiElement};
-<a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span><span class="kw">super</span>::style::StyleClass;
-<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">super</span>::tokens::{toml_to_style_value, TokenSet};
-<a href=#6 id=6 data-nosnippet>6</a><span class="kw">use </span>flint_core::vfs;
-<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>std::collections::HashMap;
-<a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>std::path::Path;
-<a href=#9 id=9 data-nosnippet>9</a>
-<a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// Parse a .ui.toml layout file into elements + style path
-<a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">pub fn </span>load_layout(path: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;(Vec&lt;UiElement&gt;, String), String&gt; {
-<a href=#12 id=12 data-nosnippet>12</a>    <span class="kw">let </span>content = vfs::read_to_string(path)
-<a href=#13 id=13 data-nosnippet>13</a>        .map_err(|e| <span class="macro">format!</span>(<span class="string">"Failed to read layout {}: {}"</span>, path.display(), e))<span class="question-mark">?</span>;
-<a href=#14 id=14 data-nosnippet>14</a>
-<a href=#15 id=15 data-nosnippet>15</a>    <span class="kw">let </span>doc: toml::Value = content
-<a href=#16 id=16 data-nosnippet>16</a>        .parse()
-<a href=#17 id=17 data-nosnippet>17</a>        .map_err(|e| <span class="macro">format!</span>(<span class="string">"Failed to parse layout {}: {}"</span>, path.display(), e))<span class="question-mark">?</span>;
-<a href=#18 id=18 data-nosnippet>18</a>
-<a href=#19 id=19 data-nosnippet>19</a>    <span class="kw">let </span>table = doc
-<a href=#20 id=20 data-nosnippet>20</a>        .as_table()
-<a href=#21 id=21 data-nosnippet>21</a>        .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Layout {} is not a TOML table"</span>, path.display()))<span class="question-mark">?</span>;
-<a href=#22 id=22 data-nosnippet>22</a>
-<a href=#23 id=23 data-nosnippet>23</a>    <span class="comment">// Read [ui] section for metadata
-<a href=#24 id=24 data-nosnippet>24</a>    </span><span class="kw">let </span>style_path = table
-<a href=#25 id=25 data-nosnippet>25</a>        .get(<span class="string">"ui"</span>)
-<a href=#26 id=26 data-nosnippet>26</a>        .and_then(|ui| ui.get(<span class="string">"style"</span>))
-<a href=#27 id=27 data-nosnippet>27</a>        .and_then(|v| v.as_str())
-<a href=#28 id=28 data-nosnippet>28</a>        .unwrap_or(<span class="string">""</span>)
-<a href=#29 id=29 data-nosnippet>29</a>        .to_string();
-<a href=#30 id=30 data-nosnippet>30</a>
-<a href=#31 id=31 data-nosnippet>31</a>    <span class="comment">// Read [elements.*] sections
-<a href=#32 id=32 data-nosnippet>32</a>    </span><span class="kw">let </span>elements_table = <span class="kw">match </span>table.get(<span class="string">"elements"</span>) {
-<a href=#33 id=33 data-nosnippet>33</a>        <span class="prelude-val">Some</span>(toml::Value::Table(t)) =&gt; t,
-<a href=#34 id=34 data-nosnippet>34</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>((Vec::new(), style_path)),
-<a href=#35 id=35 data-nosnippet>35</a>    };
-<a href=#36 id=36 data-nosnippet>36</a>
-<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">let </span><span class="kw-2">mut </span>elements = Vec::new();
-<a href=#38 id=38 data-nosnippet>38</a>
-<a href=#39 id=39 data-nosnippet>39</a>    <span class="kw">for </span>(id, value) <span class="kw">in </span>elements_table {
-<a href=#40 id=40 data-nosnippet>40</a>        <span class="kw">let </span>elem_table = <span class="kw">match </span>value.as_table() {
-<a href=#41 id=41 data-nosnippet>41</a>            <span class="prelude-val">Some</span>(t) =&gt; t,
-<a href=#42 id=42 data-nosnippet>42</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">continue</span>,
-<a href=#43 id=43 data-nosnippet>43</a>        };
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_script\ui/</div>loader.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! TOML loading for .ui.toml layout files and .style.toml style files.
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! Both are strict (#731): a `type`, `anchor`, key, parent, class or style
+<a href=#4 id=4 data-nosnippet>4</a>//! property the loader doesn't know is an error naming the file and the
+<a href=#5 id=5 data-nosnippet>5</a>//! element (or class), never a quiet default. Every problem in a file is
+<a href=#6 id=6 data-nosnippet>6</a>//! reported at once. Elements keep the order the file writes them in, which
+<a href=#7 id=7 data-nosnippet>7</a>//! is the order siblings stack and are drawn in.
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">use </span><span class="kw">super</span>::element::{Anchor, Dir, ElementType, StyleValue, UiElement};
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span><span class="kw">super</span>::style::{property_problem, StyleClass, UiState};
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">super</span>::tokens::{toml_to_style_value, TokenSet};
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>flint_core::vfs;
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span>std::collections::HashMap;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span>std::path::Path;
+<a href=#15 id=15 data-nosnippet>15</a>
+<a href=#16 id=16 data-nosnippet>16</a><span class="doccomment">/// Every key an element's table may hold, and which types each is for
+<a href=#17 id=17 data-nosnippet>17</a>/// (`None`: every type).
+<a href=#18 id=18 data-nosnippet>18</a></span><span class="kw">const </span>ELEMENT_KEYS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[ElementType]&gt;)] = <span class="kw-2">&amp;</span>[
+<a href=#19 id=19 data-nosnippet>19</a>    (<span class="string">"type"</span>, <span class="prelude-val">None</span>),
+<a href=#20 id=20 data-nosnippet>20</a>    (<span class="string">"class"</span>, <span class="prelude-val">None</span>),
+<a href=#21 id=21 data-nosnippet>21</a>    (<span class="string">"anchor"</span>, <span class="prelude-val">None</span>),
+<a href=#22 id=22 data-nosnippet>22</a>    (<span class="string">"parent"</span>, <span class="prelude-val">None</span>),
+<a href=#23 id=23 data-nosnippet>23</a>    (<span class="string">"text"</span>, <span class="prelude-val">None</span>),
+<a href=#24 id=24 data-nosnippet>24</a>    (<span class="string">"visible"</span>, <span class="prelude-val">None</span>),
+<a href=#25 id=25 data-nosnippet>25</a>    (<span class="string">"focusable"</span>, <span class="prelude-val">None</span>),
+<a href=#26 id=26 data-nosnippet>26</a>    (<span class="string">"enabled"</span>, <span class="prelude-val">None</span>),
+<a href=#27 id=27 data-nosnippet>27</a>    (<span class="string">"autofocus"</span>, <span class="prelude-val">None</span>),
+<a href=#28 id=28 data-nosnippet>28</a>    (<span class="string">"nav_up"</span>, <span class="prelude-val">None</span>),
+<a href=#29 id=29 data-nosnippet>29</a>    (<span class="string">"nav_down"</span>, <span class="prelude-val">None</span>),
+<a href=#30 id=30 data-nosnippet>30</a>    (<span class="string">"nav_left"</span>, <span class="prelude-val">None</span>),
+<a href=#31 id=31 data-nosnippet>31</a>    (<span class="string">"nav_right"</span>, <span class="prelude-val">None</span>),
+<a href=#32 id=32 data-nosnippet>32</a>    (<span class="string">"src"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::Image])),
+<a href=#33 id=33 data-nosnippet>33</a>    (<span class="string">"value"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::Slider, ElementType::List])),
+<a href=#34 id=34 data-nosnippet>34</a>    (<span class="string">"min"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::Slider])),
+<a href=#35 id=35 data-nosnippet>35</a>    (<span class="string">"max"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::Slider])),
+<a href=#36 id=36 data-nosnippet>36</a>    (<span class="string">"step"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::Slider])),
+<a href=#37 id=37 data-nosnippet>37</a>    (<span class="string">"items"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::List])),
+<a href=#38 id=38 data-nosnippet>38</a>    (<span class="string">"item_class"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::List])),
+<a href=#39 id=39 data-nosnippet>39</a>    (<span class="string">"wrap"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::List])),
+<a href=#40 id=40 data-nosnippet>40</a>    (<span class="string">"scroll"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::List])),
+<a href=#41 id=41 data-nosnippet>41</a>    (<span class="string">"placeholder"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::TextInput])),
+<a href=#42 id=42 data-nosnippet>42</a>    (<span class="string">"max_length"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>[ElementType::TextInput])),
+<a href=#43 id=43 data-nosnippet>43</a>];
 <a href=#44 id=44 data-nosnippet>44</a>
-<a href=#45 id=45 data-nosnippet>45</a>        <span class="kw">let </span>type_str = elem_table
-<a href=#46 id=46 data-nosnippet>46</a>            .get(<span class="string">"type"</span>)
-<a href=#47 id=47 data-nosnippet>47</a>            .and_then(|v| v.as_str())
-<a href=#48 id=48 data-nosnippet>48</a>            .unwrap_or(<span class="string">"panel"</span>);
+<a href=#45 id=45 data-nosnippet>45</a><span class="doccomment">/// The id a list gives the button it makes for its `index`th item.
+<a href=#46 id=46 data-nosnippet>46</a></span><span class="kw">pub fn </span>item_id(list: <span class="kw-2">&amp;</span>str, index: usize) -&gt; String {
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="macro">format!</span>(<span class="string">"{list}.{index}"</span>)
+<a href=#48 id=48 data-nosnippet>48</a>}
 <a href=#49 id=49 data-nosnippet>49</a>
-<a href=#50 id=50 data-nosnippet>50</a>        <span class="kw">let </span>element_type = ElementType::from_str(type_str).unwrap_or(ElementType::Panel);
-<a href=#51 id=51 data-nosnippet>51</a>
-<a href=#52 id=52 data-nosnippet>52</a>        <span class="kw">let </span><span class="kw-2">mut </span>elem = UiElement::new(id.clone(), element_type);
-<a href=#53 id=53 data-nosnippet>53</a>
-<a href=#54 id=54 data-nosnippet>54</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(anchor_str) = elem_table.get(<span class="string">"anchor"</span>).and_then(|v| v.as_str()) {
-<a href=#55 id=55 data-nosnippet>55</a>            elem.anchor = Anchor::from_str(anchor_str).unwrap_or_default();
-<a href=#56 id=56 data-nosnippet>56</a>        }
-<a href=#57 id=57 data-nosnippet>57</a>
-<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(parent) = elem_table.get(<span class="string">"parent"</span>).and_then(|v| v.as_str()) {
-<a href=#59 id=59 data-nosnippet>59</a>            elem.parent_id = <span class="prelude-val">Some</span>(parent.to_string());
-<a href=#60 id=60 data-nosnippet>60</a>        }
-<a href=#61 id=61 data-nosnippet>61</a>
-<a href=#62 id=62 data-nosnippet>62</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(class) = elem_table.get(<span class="string">"class"</span>).and_then(|v| v.as_str()) {
-<a href=#63 id=63 data-nosnippet>63</a>            elem.class = class.to_string();
-<a href=#64 id=64 data-nosnippet>64</a>        }
-<a href=#65 id=65 data-nosnippet>65</a>
-<a href=#66 id=66 data-nosnippet>66</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(text) = elem_table.get(<span class="string">"text"</span>).and_then(|v| v.as_str()) {
-<a href=#67 id=67 data-nosnippet>67</a>            elem.text = text.to_string();
-<a href=#68 id=68 data-nosnippet>68</a>        }
-<a href=#69 id=69 data-nosnippet>69</a>
-<a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(src) = elem_table.get(<span class="string">"src"</span>).and_then(|v| v.as_str()) {
-<a href=#71 id=71 data-nosnippet>71</a>            elem.src = src.to_string();
-<a href=#72 id=72 data-nosnippet>72</a>        }
-<a href=#73 id=73 data-nosnippet>73</a>
-<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(visible) = elem_table.get(<span class="string">"visible"</span>).and_then(|v| v.as_bool()) {
-<a href=#75 id=75 data-nosnippet>75</a>            elem.visible = visible;
-<a href=#76 id=76 data-nosnippet>76</a>        }
-<a href=#77 id=77 data-nosnippet>77</a>
-<a href=#78 id=78 data-nosnippet>78</a>        elements.push(elem);
+<a href=#50 id=50 data-nosnippet>50</a><span class="doccomment">/// A layout's elements, in file order, and the style file it names.
+<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">pub struct </span>Layout {
+<a href=#52 id=52 data-nosnippet>52</a>    <span class="kw">pub </span>elements: Vec&lt;UiElement&gt;,
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">pub </span>style: String,
+<a href=#54 id=54 data-nosnippet>54</a>}
+<a href=#55 id=55 data-nosnippet>55</a>
+<a href=#56 id=56 data-nosnippet>56</a><span class="doccomment">/// Parse a .ui.toml layout file. On any problem, every problem, each a line
+<a href=#57 id=57 data-nosnippet>57</a>/// naming the file and the element.
+<a href=#58 id=58 data-nosnippet>58</a></span><span class="kw">pub fn </span>load_layout(path: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;Layout, Vec&lt;String&gt;&gt; {
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">let </span>shown = path.display().to_string();
+<a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">let </span>content = vfs::read_to_string(path).map_err(|e| <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{shown}: {e}"</span>)])<span class="question-mark">?</span>;
+<a href=#61 id=61 data-nosnippet>61</a>    parse_layout(<span class="kw-2">&amp;</span>content, <span class="kw-2">&amp;</span>shown)
+<a href=#62 id=62 data-nosnippet>62</a>}
+<a href=#63 id=63 data-nosnippet>63</a>
+<a href=#64 id=64 data-nosnippet>64</a><span class="doccomment">/// [`load_layout`] on text already read; `shown` is the name problems give.
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="kw">pub fn </span>parse_layout(content: <span class="kw-2">&amp;</span>str, shown: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;Layout, Vec&lt;String&gt;&gt; {
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="kw">let </span>doc: toml::Table = content
+<a href=#67 id=67 data-nosnippet>67</a>        .parse()
+<a href=#68 id=68 data-nosnippet>68</a>        .map_err(|e| <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{shown}: not TOML: {e}"</span>)])<span class="question-mark">?</span>;
+<a href=#69 id=69 data-nosnippet>69</a>    <span class="kw">let </span>order = element_order(content);
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="kw">let </span><span class="kw-2">mut </span>problems = Vec::new();
+<a href=#71 id=71 data-nosnippet>71</a>    <span class="kw">let </span><span class="kw-2">mut </span>problem = |what: String| problems.push(<span class="macro">format!</span>(<span class="string">"{shown}: {what}"</span>));
+<a href=#72 id=72 data-nosnippet>72</a>
+<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">for </span>key <span class="kw">in </span>doc.keys() {
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">if </span>key != <span class="string">"ui" </span>&amp;&amp; key != <span class="string">"elements" </span>{
+<a href=#75 id=75 data-nosnippet>75</a>            problem(<span class="macro">format!</span>(
+<a href=#76 id=76 data-nosnippet>76</a>                <span class="string">"unknown table `{key}` (a layout has [ui] and [elements.&lt;id&gt;])"
+<a href=#77 id=77 data-nosnippet>77</a>            </span>));
+<a href=#78 id=78 data-nosnippet>78</a>        }
 <a href=#79 id=79 data-nosnippet>79</a>    }
 <a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="comment">// Build parent-child relationships
-<a href=#82 id=82 data-nosnippet>82</a>    </span><span class="kw">let </span>ids: Vec&lt;String&gt; = elements.iter().map(|e| e.id.clone()).collect();
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span>parents: Vec&lt;<span class="prelude-ty">Option</span>&lt;String&gt;&gt; = elements.iter().map(|e| e.parent_id.clone()).collect();
-<a href=#84 id=84 data-nosnippet>84</a>
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">for </span>(i, parent_id) <span class="kw">in </span>parents.iter().enumerate() {
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(pid) = parent_id {
-<a href=#87 id=87 data-nosnippet>87</a>            <span class="comment">// Find parent index and add child
-<a href=#88 id=88 data-nosnippet>88</a>            </span><span class="kw">if let </span><span class="prelude-val">Some</span>(parent_idx) = ids.iter().position(|id| id == pid) {
-<a href=#89 id=89 data-nosnippet>89</a>                <span class="kw">let </span>child_id = ids[i].clone();
-<a href=#90 id=90 data-nosnippet>90</a>                elements[parent_idx].children.push(child_id);
-<a href=#91 id=91 data-nosnippet>91</a>            }
-<a href=#92 id=92 data-nosnippet>92</a>        }
-<a href=#93 id=93 data-nosnippet>93</a>    }
-<a href=#94 id=94 data-nosnippet>94</a>
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="prelude-val">Ok</span>((elements, style_path))
-<a href=#96 id=96 data-nosnippet>96</a>}
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a><span class="doccomment">/// A parsed `.style.toml`: named classes plus the token tables that
-<a href=#99 id=99 data-nosnippet>99</a>/// were used to resolve `"$name"` references inside them.
-<a href=#100 id=100 data-nosnippet>100</a></span><span class="kw">pub struct </span>StyleSheet {
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">pub </span>classes: HashMap&lt;String, StyleClass&gt;,
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">pub </span>tokens: TokenSet,
-<a href=#103 id=103 data-nosnippet>103</a>}
-<a href=#104 id=104 data-nosnippet>104</a>
-<a href=#105 id=105 data-nosnippet>105</a><span class="doccomment">/// Parse a .style.toml file into named style classes.
-<a href=#106 id=106 data-nosnippet>106</a>///
-<a href=#107 id=107 data-nosnippet>107</a>/// `root_dir` is the project root, where a top-level `tokens = "ui/theme.toml"`
-<a href=#108 id=108 data-nosnippet>108</a>/// resolves. String property values starting with `$` are looked up in the
-<a href=#109 id=109 data-nosnippet>109</a>/// local `[tokens]` table and the shared file; unknown tokens warn once and
-<a href=#110 id=110 data-nosnippet>110</a>/// leave the property unset.
-<a href=#111 id=111 data-nosnippet>111</a></span><span class="kw">pub fn </span>load_styles(path: <span class="kw-2">&amp;</span>Path, root_dir: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;StyleSheet, String&gt; {
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">let </span>content = vfs::read_to_string(path)
-<a href=#113 id=113 data-nosnippet>113</a>        .map_err(|e| <span class="macro">format!</span>(<span class="string">"Failed to read style {}: {}"</span>, path.display(), e))<span class="question-mark">?</span>;
-<a href=#114 id=114 data-nosnippet>114</a>
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">let </span>doc: toml::Value = content
-<a href=#116 id=116 data-nosnippet>116</a>        .parse()
-<a href=#117 id=117 data-nosnippet>117</a>        .map_err(|e| <span class="macro">format!</span>(<span class="string">"Failed to parse style {}: {}"</span>, path.display(), e))<span class="question-mark">?</span>;
-<a href=#118 id=118 data-nosnippet>118</a>
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">let </span>table = doc
-<a href=#120 id=120 data-nosnippet>120</a>        .as_table()
-<a href=#121 id=121 data-nosnippet>121</a>        .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Style {} is not a TOML table"</span>, path.display()))<span class="question-mark">?</span>;
-<a href=#122 id=122 data-nosnippet>122</a>
-<a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">let </span>style_dir = path.parent().unwrap_or(root_dir);
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span><span class="kw-2">mut </span>tokens = TokenSet::from_style_table(table, root_dir, style_dir);
-<a href=#125 id=125 data-nosnippet>125</a>
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">let </span>styles_table = <span class="kw">match </span>table.get(<span class="string">"styles"</span>) {
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="prelude-val">Some</span>(toml::Value::Table(t)) =&gt; t,
-<a href=#128 id=128 data-nosnippet>128</a>        <span class="kw">_ </span>=&gt; {
-<a href=#129 id=129 data-nosnippet>129</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(StyleSheet {
-<a href=#130 id=130 data-nosnippet>130</a>                classes: HashMap::new(),
-<a href=#131 id=131 data-nosnippet>131</a>                tokens,
-<a href=#132 id=132 data-nosnippet>132</a>            })
-<a href=#133 id=133 data-nosnippet>133</a>        }
-<a href=#134 id=134 data-nosnippet>134</a>    };
-<a href=#135 id=135 data-nosnippet>135</a>
-<a href=#136 id=136 data-nosnippet>136</a>    <span class="kw">let </span><span class="kw-2">mut </span>classes = HashMap::new();
+<a href=#81 id=81 data-nosnippet>81</a>    <span class="kw">let </span><span class="kw-2">mut </span>style = String::new();
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(ui) = doc.get(<span class="string">"ui"</span>) {
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">match </span>ui.as_table() {
+<a href=#84 id=84 data-nosnippet>84</a>            <span class="prelude-val">Some</span>(ui) =&gt; {
+<a href=#85 id=85 data-nosnippet>85</a>                <span class="kw">for </span>(key, value) <span class="kw">in </span>ui {
+<a href=#86 id=86 data-nosnippet>86</a>                    <span class="kw">match </span>(key.as_str(), value.as_str()) {
+<a href=#87 id=87 data-nosnippet>87</a>                        (<span class="string">"style"</span>, <span class="prelude-val">Some</span>(s)) =&gt; style = s.to_string(),
+<a href=#88 id=88 data-nosnippet>88</a>                        (<span class="string">"style"</span>, <span class="prelude-val">None</span>) =&gt; problem(<span class="string">"[ui] style is a path, a string"</span>.into()),
+<a href=#89 id=89 data-nosnippet>89</a>                        <span class="comment">// A title for the reader; nothing draws it
+<a href=#90 id=90 data-nosnippet>90</a>                        </span>(<span class="string">"name"</span>, <span class="prelude-val">Some</span>(<span class="kw">_</span>)) =&gt; {}
+<a href=#91 id=91 data-nosnippet>91</a>                        (<span class="string">"name"</span>, <span class="prelude-val">None</span>) =&gt; problem(<span class="string">"[ui] name is a string"</span>.into()),
+<a href=#92 id=92 data-nosnippet>92</a>                        <span class="kw">_ </span>=&gt; problem(<span class="macro">format!</span>(
+<a href=#93 id=93 data-nosnippet>93</a>                            <span class="string">"[ui]: unknown key `{key}` (it has `style` and `name`)"
+<a href=#94 id=94 data-nosnippet>94</a>                        </span>)),
+<a href=#95 id=95 data-nosnippet>95</a>                    }
+<a href=#96 id=96 data-nosnippet>96</a>                }
+<a href=#97 id=97 data-nosnippet>97</a>            }
+<a href=#98 id=98 data-nosnippet>98</a>            <span class="prelude-val">None </span>=&gt; problem(<span class="string">"`ui` is a table, [ui]"</span>.into()),
+<a href=#99 id=99 data-nosnippet>99</a>        }
+<a href=#100 id=100 data-nosnippet>100</a>    }
+<a href=#101 id=101 data-nosnippet>101</a>
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">let </span><span class="kw-2">mut </span>elements = Vec::new();
+<a href=#103 id=103 data-nosnippet>103</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(table) = doc.get(<span class="string">"elements"</span>) {
+<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(table) = table.as_table() <span class="kw">else </span>{
+<a href=#105 id=105 data-nosnippet>105</a>            problem(<span class="string">"`elements` is a table of elements, [elements.&lt;id&gt;]"</span>.into());
+<a href=#106 id=106 data-nosnippet>106</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(problems);
+<a href=#107 id=107 data-nosnippet>107</a>        };
+<a href=#108 id=108 data-nosnippet>108</a>        <span class="kw">let </span><span class="kw-2">mut </span>ids: Vec&lt;<span class="kw-2">&amp;</span>String&gt; = table.keys().collect();
+<a href=#109 id=109 data-nosnippet>109</a>        ids.sort_by_key(|id| order.iter().position(|o| o == <span class="kw-2">*</span>id).unwrap_or(usize::MAX));
+<a href=#110 id=110 data-nosnippet>110</a>        <span class="kw">for </span>id <span class="kw">in </span>ids {
+<a href=#111 id=111 data-nosnippet>111</a>            <span class="kw">match </span>table[id].as_table() {
+<a href=#112 id=112 data-nosnippet>112</a>                <span class="prelude-val">Some</span>(t) =&gt; <span class="kw">match </span>parse_element(id, t) {
+<a href=#113 id=113 data-nosnippet>113</a>                    <span class="prelude-val">Ok</span>(elem) =&gt; elements.push(elem),
+<a href=#114 id=114 data-nosnippet>114</a>                    <span class="prelude-val">Err</span>(errs) =&gt; {
+<a href=#115 id=115 data-nosnippet>115</a>                        <span class="kw">for </span>e <span class="kw">in </span>errs {
+<a href=#116 id=116 data-nosnippet>116</a>                            problem(<span class="macro">format!</span>(<span class="string">"element `{id}`: {e}"</span>));
+<a href=#117 id=117 data-nosnippet>117</a>                        }
+<a href=#118 id=118 data-nosnippet>118</a>                    }
+<a href=#119 id=119 data-nosnippet>119</a>                },
+<a href=#120 id=120 data-nosnippet>120</a>                <span class="prelude-val">None </span>=&gt; problem(<span class="macro">format!</span>(<span class="string">"element `{id}` is not a table"</span>)),
+<a href=#121 id=121 data-nosnippet>121</a>            }
+<a href=#122 id=122 data-nosnippet>122</a>        }
+<a href=#123 id=123 data-nosnippet>123</a>    }
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="comment">// A list's items become its buttons, in the element order right after
+<a href=#126 id=126 data-nosnippet>126</a>    // the list, so they stack and draw ahead of children written later
+<a href=#127 id=127 data-nosnippet>127</a>    </span><span class="kw">let </span>elements_written = std::mem::take(<span class="kw-2">&amp;mut </span>elements);
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">for </span>elem <span class="kw">in </span>elements_written {
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">let </span>items = (elem.element_type == ElementType::List).then(|| list_items(<span class="kw-2">&amp;</span>elem));
+<a href=#130 id=130 data-nosnippet>130</a>        elements.push(elem);
+<a href=#131 id=131 data-nosnippet>131</a>        elements.extend(items.into_iter().flatten());
+<a href=#132 id=132 data-nosnippet>132</a>    }
+<a href=#133 id=133 data-nosnippet>133</a>
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="kw">for </span>e <span class="kw">in </span>link(<span class="kw-2">&amp;mut </span>elements) {
+<a href=#135 id=135 data-nosnippet>135</a>        problem(e);
+<a href=#136 id=136 data-nosnippet>136</a>    }
 <a href=#137 id=137 data-nosnippet>137</a>
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>styles_table {
-<a href=#139 id=139 data-nosnippet>139</a>        <span class="kw">let </span>props_table = <span class="kw">match </span>value.as_table() {
-<a href=#140 id=140 data-nosnippet>140</a>            <span class="prelude-val">Some</span>(t) =&gt; t,
-<a href=#141 id=141 data-nosnippet>141</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">continue</span>,
-<a href=#142 id=142 data-nosnippet>142</a>        };
-<a href=#143 id=143 data-nosnippet>143</a>
-<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">let </span><span class="kw-2">mut </span>properties = HashMap::new();
-<a href=#145 id=145 data-nosnippet>145</a>
-<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">for </span>(key, val) <span class="kw">in </span>props_table {
-<a href=#147 id=147 data-nosnippet>147</a>            <span class="kw">let </span>resolved = <span class="kw">match </span>val {
-<a href=#148 id=148 data-nosnippet>148</a>                toml::Value::String(s) <span class="kw">if </span>TokenSet::is_reference(s) =&gt; tokens.resolve_style(key, s),
-<a href=#149 id=149 data-nosnippet>149</a>                other =&gt; toml_to_style_value(other),
-<a href=#150 id=150 data-nosnippet>150</a>            };
-<a href=#151 id=151 data-nosnippet>151</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(sv) = resolved {
-<a href=#152 id=152 data-nosnippet>152</a>                properties.insert(key.clone(), sv);
-<a href=#153 id=153 data-nosnippet>153</a>            }
-<a href=#154 id=154 data-nosnippet>154</a>        }
-<a href=#155 id=155 data-nosnippet>155</a>
-<a href=#156 id=156 data-nosnippet>156</a>        classes.insert(
-<a href=#157 id=157 data-nosnippet>157</a>            name.clone(),
-<a href=#158 id=158 data-nosnippet>158</a>            StyleClass {
-<a href=#159 id=159 data-nosnippet>159</a>                name: name.clone(),
-<a href=#160 id=160 data-nosnippet>160</a>                properties,
-<a href=#161 id=161 data-nosnippet>161</a>            },
-<a href=#162 id=162 data-nosnippet>162</a>        );
-<a href=#163 id=163 data-nosnippet>163</a>    }
-<a href=#164 id=164 data-nosnippet>164</a>
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="prelude-val">Ok</span>(StyleSheet { classes, tokens })
-<a href=#166 id=166 data-nosnippet>166</a>}
+<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">if </span>problems.is_empty() {
+<a href=#139 id=139 data-nosnippet>139</a>        <span class="prelude-val">Ok</span>(Layout { elements, style })
+<a href=#140 id=140 data-nosnippet>140</a>    } <span class="kw">else </span>{
+<a href=#141 id=141 data-nosnippet>141</a>        <span class="prelude-val">Err</span>(problems)
+<a href=#142 id=142 data-nosnippet>142</a>    }
+<a href=#143 id=143 data-nosnippet>143</a>}
+<a href=#144 id=144 data-nosnippet>144</a>
+<a href=#145 id=145 data-nosnippet>145</a><span class="doccomment">/// The buttons a list makes for its items.
+<a href=#146 id=146 data-nosnippet>146</a></span><span class="kw">pub fn </span>list_items(list: <span class="kw-2">&amp;</span>UiElement) -&gt; Vec&lt;UiElement&gt; {
+<a href=#147 id=147 data-nosnippet>147</a>    list.items
+<a href=#148 id=148 data-nosnippet>148</a>        .iter()
+<a href=#149 id=149 data-nosnippet>149</a>        .enumerate()
+<a href=#150 id=150 data-nosnippet>150</a>        .map(|(i, text)| {
+<a href=#151 id=151 data-nosnippet>151</a>            <span class="kw">let </span><span class="kw-2">mut </span>item = UiElement::new(item_id(<span class="kw-2">&amp;</span>list.id, i), ElementType::Button);
+<a href=#152 id=152 data-nosnippet>152</a>            item.class = list.item_class.clone();
+<a href=#153 id=153 data-nosnippet>153</a>            item.text = text.clone();
+<a href=#154 id=154 data-nosnippet>154</a>            item.parent_id = <span class="prelude-val">Some</span>(list.id.clone());
+<a href=#155 id=155 data-nosnippet>155</a>            item.made_by_list = <span class="bool-val">true</span>;
+<a href=#156 id=156 data-nosnippet>156</a>            item
+<a href=#157 id=157 data-nosnippet>157</a>        })
+<a href=#158 id=158 data-nosnippet>158</a>        .collect()
+<a href=#159 id=159 data-nosnippet>159</a>}
+<a href=#160 id=160 data-nosnippet>160</a>
+<a href=#161 id=161 data-nosnippet>161</a><span class="doccomment">/// Rebuild every element's `children` from the parents, in element order,
+<a href=#162 id=162 data-nosnippet>162</a>/// and say what doesn't hold: a parent or `nav_*` no element has, or a
+<a href=#163 id=163 data-nosnippet>163</a>/// parent cycle.
+<a href=#164 id=164 data-nosnippet>164</a></span><span class="kw">pub fn </span>link(elements: <span class="kw-2">&amp;mut </span>[UiElement]) -&gt; Vec&lt;String&gt; {
+<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span><span class="kw-2">mut </span>problems = Vec::new();
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">let </span>index: HashMap&lt;String, usize&gt; = elements
+<a href=#167 id=167 data-nosnippet>167</a>        .iter()
+<a href=#168 id=168 data-nosnippet>168</a>        .enumerate()
+<a href=#169 id=169 data-nosnippet>169</a>        .map(|(i, e)| (e.id.clone(), i))
+<a href=#170 id=170 data-nosnippet>170</a>        .collect();
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">for </span>e <span class="kw">in </span>elements.iter_mut() {
+<a href=#172 id=172 data-nosnippet>172</a>        e.children.clear();
+<a href=#173 id=173 data-nosnippet>173</a>    }
+<a href=#174 id=174 data-nosnippet>174</a>    <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..elements.len() {
+<a href=#175 id=175 data-nosnippet>175</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(pid) = elements[i].parent_id.clone() {
+<a href=#176 id=176 data-nosnippet>176</a>            <span class="kw">match </span>index.get(<span class="kw-2">&amp;</span>pid) {
+<a href=#177 id=177 data-nosnippet>177</a>                <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>p) <span class="kw">if </span>p == i =&gt; {
+<a href=#178 id=178 data-nosnippet>178</a>                    problems.push(<span class="macro">format!</span>(<span class="string">"element `{pid}` is its own parent"</span>));
+<a href=#179 id=179 data-nosnippet>179</a>                }
+<a href=#180 id=180 data-nosnippet>180</a>                <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>p) =&gt; {
+<a href=#181 id=181 data-nosnippet>181</a>                    <span class="kw">let </span>child = elements[i].id.clone();
+<a href=#182 id=182 data-nosnippet>182</a>                    elements[p].children.push(child);
+<a href=#183 id=183 data-nosnippet>183</a>                }
+<a href=#184 id=184 data-nosnippet>184</a>                <span class="prelude-val">None </span>=&gt; problems.push(<span class="macro">format!</span>(
+<a href=#185 id=185 data-nosnippet>185</a>                    <span class="string">"element `{}`: parent `{pid}` is no element in this layout"</span>,
+<a href=#186 id=186 data-nosnippet>186</a>                    elements[i].id
+<a href=#187 id=187 data-nosnippet>187</a>                )),
+<a href=#188 id=188 data-nosnippet>188</a>            }
+<a href=#189 id=189 data-nosnippet>189</a>        }
+<a href=#190 id=190 data-nosnippet>190</a>        <span class="kw">for </span>(dir, target) <span class="kw">in </span><span class="kw-2">&amp;</span>elements[i].nav {
+<a href=#191 id=191 data-nosnippet>191</a>            <span class="kw">if </span>!index.contains_key(target) {
+<a href=#192 id=192 data-nosnippet>192</a>                problems.push(<span class="macro">format!</span>(
+<a href=#193 id=193 data-nosnippet>193</a>                    <span class="string">"element `{}`: {} `{target}` is no element in this layout"</span>,
+<a href=#194 id=194 data-nosnippet>194</a>                    elements[i].id,
+<a href=#195 id=195 data-nosnippet>195</a>                    dir.key()
+<a href=#196 id=196 data-nosnippet>196</a>                ));
+<a href=#197 id=197 data-nosnippet>197</a>            }
+<a href=#198 id=198 data-nosnippet>198</a>        }
+<a href=#199 id=199 data-nosnippet>199</a>    }
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="comment">// A cycle never reaches a root
+<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="kw">for </span>start <span class="kw">in </span><span class="number">0</span>..elements.len() {
+<a href=#202 id=202 data-nosnippet>202</a>        <span class="kw">let </span><span class="kw-2">mut </span>at = start;
+<a href=#203 id=203 data-nosnippet>203</a>        <span class="kw">for _ in </span><span class="number">0</span>..=elements.len() {
+<a href=#204 id=204 data-nosnippet>204</a>            <span class="kw">match </span>elements[at].parent_id.as_ref().and_then(|p| index.get(p)) {
+<a href=#205 id=205 data-nosnippet>205</a>                <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>p) =&gt; at = p,
+<a href=#206 id=206 data-nosnippet>206</a>                <span class="prelude-val">None </span>=&gt; <span class="kw">break</span>,
+<a href=#207 id=207 data-nosnippet>207</a>            }
+<a href=#208 id=208 data-nosnippet>208</a>            <span class="kw">if </span>at == start {
+<a href=#209 id=209 data-nosnippet>209</a>                problems.push(<span class="macro">format!</span>(
+<a href=#210 id=210 data-nosnippet>210</a>                    <span class="string">"element `{}`: its parents go round in a circle"</span>,
+<a href=#211 id=211 data-nosnippet>211</a>                    elements[start].id
+<a href=#212 id=212 data-nosnippet>212</a>                ));
+<a href=#213 id=213 data-nosnippet>213</a>                <span class="kw">break</span>;
+<a href=#214 id=214 data-nosnippet>214</a>            }
+<a href=#215 id=215 data-nosnippet>215</a>        }
+<a href=#216 id=216 data-nosnippet>216</a>    }
+<a href=#217 id=217 data-nosnippet>217</a>    problems
+<a href=#218 id=218 data-nosnippet>218</a>}
+<a href=#219 id=219 data-nosnippet>219</a>
+<a href=#220 id=220 data-nosnippet>220</a><span class="doccomment">/// The ids under `[elements]` in the order the file writes them, header
+<a href=#221 id=221 data-nosnippet>221</a>/// tables (`[elements.title]`) and inline ones (`title = { .. }`) alike.
+<a href=#222 id=222 data-nosnippet>222</a>/// `toml::Table` sorts its keys, so the order comes from `toml_edit`.
+<a href=#223 id=223 data-nosnippet>223</a></span><span class="kw">fn </span>element_order(content: <span class="kw-2">&amp;</span>str) -&gt; Vec&lt;String&gt; {
+<a href=#224 id=224 data-nosnippet>224</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(doc) = content.parse::&lt;toml_edit::DocumentMut&gt;() <span class="kw">else </span>{
+<a href=#225 id=225 data-nosnippet>225</a>        <span class="kw">return </span>Vec::new();
+<a href=#226 id=226 data-nosnippet>226</a>    };
+<a href=#227 id=227 data-nosnippet>227</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(elements) = doc.get(<span class="string">"elements"</span>).and_then(|e| e.as_table_like()) <span class="kw">else </span>{
+<a href=#228 id=228 data-nosnippet>228</a>        <span class="kw">return </span>Vec::new();
+<a href=#229 id=229 data-nosnippet>229</a>    };
+<a href=#230 id=230 data-nosnippet>230</a>    <span class="kw">let </span><span class="kw-2">mut </span>ids: Vec&lt;(usize, usize, String)&gt; = elements
+<a href=#231 id=231 data-nosnippet>231</a>        .iter()
+<a href=#232 id=232 data-nosnippet>232</a>        .enumerate()
+<a href=#233 id=233 data-nosnippet>233</a>        .map(|(i, (id, item))| {
+<a href=#234 id=234 data-nosnippet>234</a>            <span class="kw">let </span>at = item
+<a href=#235 id=235 data-nosnippet>235</a>                .as_table()
+<a href=#236 id=236 data-nosnippet>236</a>                .and_then(|t| t.position())
+<a href=#237 id=237 data-nosnippet>237</a>                .unwrap_or(usize::MAX);
+<a href=#238 id=238 data-nosnippet>238</a>            (at, i, id.to_string())
+<a href=#239 id=239 data-nosnippet>239</a>        })
+<a href=#240 id=240 data-nosnippet>240</a>        .collect();
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="comment">// A header table's place in the document, else where its key sits
+<a href=#242 id=242 data-nosnippet>242</a>    </span>ids.sort_by_key(|(at, i, <span class="kw">_</span>)| (<span class="kw-2">*</span>at, <span class="kw-2">*</span>i));
+<a href=#243 id=243 data-nosnippet>243</a>    ids.into_iter().map(|(<span class="kw">_</span>, <span class="kw">_</span>, id)| id).collect()
+<a href=#244 id=244 data-nosnippet>244</a>}
+<a href=#245 id=245 data-nosnippet>245</a>
+<a href=#246 id=246 data-nosnippet>246</a><span class="kw">fn </span>parse_element(id: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::Table) -&gt; <span class="prelude-ty">Result</span>&lt;UiElement, Vec&lt;String&gt;&gt; {
+<a href=#247 id=247 data-nosnippet>247</a>    <span class="kw">let </span><span class="kw-2">mut </span>problems = Vec::new();
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">let </span>element_type = <span class="kw">match </span>t.get(<span class="string">"type"</span>) {
+<a href=#249 id=249 data-nosnippet>249</a>        <span class="prelude-val">None </span>=&gt; ElementType::Panel,
+<a href=#250 id=250 data-nosnippet>250</a>        <span class="prelude-val">Some</span>(toml::Value::String(s)) =&gt; <span class="kw">match </span>ElementType::from_str(s) {
+<a href=#251 id=251 data-nosnippet>251</a>            <span class="prelude-val">Some</span>(ty) =&gt; ty,
+<a href=#252 id=252 data-nosnippet>252</a>            <span class="prelude-val">None </span>=&gt; {
+<a href=#253 id=253 data-nosnippet>253</a>                problems.push(<span class="macro">format!</span>(
+<a href=#254 id=254 data-nosnippet>254</a>                    <span class="string">"unknown type `{s}` (types: {})"</span>,
+<a href=#255 id=255 data-nosnippet>255</a>                    ElementType::NAMES.join(<span class="string">", "</span>)
+<a href=#256 id=256 data-nosnippet>256</a>                ));
+<a href=#257 id=257 data-nosnippet>257</a>                ElementType::Panel
+<a href=#258 id=258 data-nosnippet>258</a>            }
+<a href=#259 id=259 data-nosnippet>259</a>        },
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="prelude-val">Some</span>(other) =&gt; {
+<a href=#261 id=261 data-nosnippet>261</a>            problems.push(<span class="macro">format!</span>(<span class="string">"`type` is a string, not {other}"</span>));
+<a href=#262 id=262 data-nosnippet>262</a>            ElementType::Panel
+<a href=#263 id=263 data-nosnippet>263</a>        }
+<a href=#264 id=264 data-nosnippet>264</a>    };
+<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">let </span>type_name = ElementType::NAMES
+<a href=#266 id=266 data-nosnippet>266</a>        .iter()
+<a href=#267 id=267 data-nosnippet>267</a>        .find(|n| ElementType::from_str(n) == <span class="prelude-val">Some</span>(element_type))
+<a href=#268 id=268 data-nosnippet>268</a>        .copied()
+<a href=#269 id=269 data-nosnippet>269</a>        .unwrap_or(<span class="string">"panel"</span>);
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">let </span><span class="kw-2">mut </span>elem = UiElement::new(id.to_string(), element_type);
+<a href=#271 id=271 data-nosnippet>271</a>
+<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">for </span>(key, value) <span class="kw">in </span>t {
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, types)) = ELEMENT_KEYS.iter().find(|(k, <span class="kw">_</span>)| k == key) <span class="kw">else </span>{
+<a href=#274 id=274 data-nosnippet>274</a>            <span class="kw">let </span>keys: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = ELEMENT_KEYS.iter().map(|(k, <span class="kw">_</span>)| <span class="kw-2">*</span>k).collect();
+<a href=#275 id=275 data-nosnippet>275</a>            problems.push(<span class="macro">format!</span>(<span class="string">"unknown key `{key}` (keys: {})"</span>, keys.join(<span class="string">", "</span>)));
+<a href=#276 id=276 data-nosnippet>276</a>            <span class="kw">continue</span>;
+<a href=#277 id=277 data-nosnippet>277</a>        };
+<a href=#278 id=278 data-nosnippet>278</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(types) = types {
+<a href=#279 id=279 data-nosnippet>279</a>            <span class="kw">if </span>!types.contains(<span class="kw-2">&amp;</span>element_type) {
+<a href=#280 id=280 data-nosnippet>280</a>                problems.push(<span class="macro">format!</span>(<span class="string">"`{key}` is not a {type_name}'s key"</span>));
+<a href=#281 id=281 data-nosnippet>281</a>                <span class="kw">continue</span>;
+<a href=#282 id=282 data-nosnippet>282</a>            }
+<a href=#283 id=283 data-nosnippet>283</a>        }
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="kw">let </span>wrong = |want: <span class="kw-2">&amp;</span>str| <span class="macro">format!</span>(<span class="string">"`{key}` is {want}, not {value}"</span>);
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">match </span>key.as_str() {
+<a href=#286 id=286 data-nosnippet>286</a>            <span class="string">"type" </span>=&gt; {}
+<a href=#287 id=287 data-nosnippet>287</a>            <span class="string">"anchor" </span>=&gt; <span class="kw">match </span>value.as_str() {
+<a href=#288 id=288 data-nosnippet>288</a>                <span class="prelude-val">Some</span>(s) =&gt; <span class="kw">match </span>Anchor::from_str(s) {
+<a href=#289 id=289 data-nosnippet>289</a>                    <span class="prelude-val">Some</span>(a) =&gt; {
+<a href=#290 id=290 data-nosnippet>290</a>                        elem.anchor = a;
+<a href=#291 id=291 data-nosnippet>291</a>                        elem.anchored = <span class="bool-val">true</span>;
+<a href=#292 id=292 data-nosnippet>292</a>                    }
+<a href=#293 id=293 data-nosnippet>293</a>                    <span class="prelude-val">None </span>=&gt; problems.push(<span class="macro">format!</span>(
+<a href=#294 id=294 data-nosnippet>294</a>                        <span class="string">"unknown anchor `{s}` (anchors: {})"</span>,
+<a href=#295 id=295 data-nosnippet>295</a>                        Anchor::NAMES.join(<span class="string">", "</span>)
+<a href=#296 id=296 data-nosnippet>296</a>                    )),
+<a href=#297 id=297 data-nosnippet>297</a>                },
+<a href=#298 id=298 data-nosnippet>298</a>                <span class="prelude-val">None </span>=&gt; problems.push(wrong(<span class="string">"a string"</span>)),
+<a href=#299 id=299 data-nosnippet>299</a>            },
+<a href=#300 id=300 data-nosnippet>300</a>            <span class="string">"parent" </span>| <span class="string">"class" </span>| <span class="string">"text" </span>| <span class="string">"src" </span>| <span class="string">"item_class" </span>| <span class="string">"placeholder" </span>| <span class="string">"nav_up"
+<a href=#301 id=301 data-nosnippet>301</a>            </span>| <span class="string">"nav_down" </span>| <span class="string">"nav_left" </span>| <span class="string">"nav_right" </span>=&gt; <span class="kw">match </span>value.as_str() {
+<a href=#302 id=302 data-nosnippet>302</a>                <span class="prelude-val">Some</span>(s) =&gt; {
+<a href=#303 id=303 data-nosnippet>303</a>                    <span class="kw">let </span>s = s.to_string();
+<a href=#304 id=304 data-nosnippet>304</a>                    <span class="kw">match </span>key.as_str() {
+<a href=#305 id=305 data-nosnippet>305</a>                        <span class="string">"parent" </span>=&gt; elem.parent_id = <span class="prelude-val">Some</span>(s),
+<a href=#306 id=306 data-nosnippet>306</a>                        <span class="string">"class" </span>=&gt; elem.class = s,
+<a href=#307 id=307 data-nosnippet>307</a>                        <span class="string">"text" </span>=&gt; elem.text = s,
+<a href=#308 id=308 data-nosnippet>308</a>                        <span class="string">"src" </span>=&gt; elem.src = s,
+<a href=#309 id=309 data-nosnippet>309</a>                        <span class="string">"item_class" </span>=&gt; elem.item_class = s,
+<a href=#310 id=310 data-nosnippet>310</a>                        <span class="string">"placeholder" </span>=&gt; elem.placeholder = s,
+<a href=#311 id=311 data-nosnippet>311</a>                        nav =&gt; {
+<a href=#312 id=312 data-nosnippet>312</a>                            <span class="kw">let </span>dir = Dir::ALL.into_iter().find(|d| d.key() == nav).unwrap();
+<a href=#313 id=313 data-nosnippet>313</a>                            elem.nav.insert(dir, s);
+<a href=#314 id=314 data-nosnippet>314</a>                        }
+<a href=#315 id=315 data-nosnippet>315</a>                    }
+<a href=#316 id=316 data-nosnippet>316</a>                }
+<a href=#317 id=317 data-nosnippet>317</a>                <span class="prelude-val">None </span>=&gt; problems.push(wrong(<span class="string">"a string"</span>)),
+<a href=#318 id=318 data-nosnippet>318</a>            },
+<a href=#319 id=319 data-nosnippet>319</a>            <span class="string">"visible" </span>| <span class="string">"focusable" </span>| <span class="string">"enabled" </span>| <span class="string">"autofocus" </span>| <span class="string">"wrap" </span>| <span class="string">"scroll" </span>=&gt; {
+<a href=#320 id=320 data-nosnippet>320</a>                <span class="kw">match </span>value.as_bool() {
+<a href=#321 id=321 data-nosnippet>321</a>                    <span class="prelude-val">Some</span>(b) =&gt; <span class="kw">match </span>key.as_str() {
+<a href=#322 id=322 data-nosnippet>322</a>                        <span class="string">"visible" </span>=&gt; elem.visible = b,
+<a href=#323 id=323 data-nosnippet>323</a>                        <span class="string">"focusable" </span>=&gt; elem.focusable = b,
+<a href=#324 id=324 data-nosnippet>324</a>                        <span class="string">"enabled" </span>=&gt; elem.enabled = b,
+<a href=#325 id=325 data-nosnippet>325</a>                        <span class="string">"autofocus" </span>=&gt; elem.autofocus = b,
+<a href=#326 id=326 data-nosnippet>326</a>                        <span class="string">"scroll" </span>=&gt; elem.scroll = b,
+<a href=#327 id=327 data-nosnippet>327</a>                        <span class="kw">_ </span>=&gt; elem.wrap = b,
+<a href=#328 id=328 data-nosnippet>328</a>                    },
+<a href=#329 id=329 data-nosnippet>329</a>                    <span class="prelude-val">None </span>=&gt; problems.push(wrong(<span class="string">"true or false"</span>)),
+<a href=#330 id=330 data-nosnippet>330</a>                }
+<a href=#331 id=331 data-nosnippet>331</a>            }
+<a href=#332 id=332 data-nosnippet>332</a>            <span class="string">"value" </span>| <span class="string">"min" </span>| <span class="string">"max" </span>| <span class="string">"step" </span>=&gt; <span class="kw">match </span>flint_core::toml_util::toml_f32(value) {
+<a href=#333 id=333 data-nosnippet>333</a>                <span class="prelude-val">Some</span>(v) =&gt; <span class="kw">match </span>key.as_str() {
+<a href=#334 id=334 data-nosnippet>334</a>                    <span class="string">"value" </span>=&gt; elem.value = v,
+<a href=#335 id=335 data-nosnippet>335</a>                    <span class="string">"min" </span>=&gt; elem.min = v,
+<a href=#336 id=336 data-nosnippet>336</a>                    <span class="string">"max" </span>=&gt; elem.max = v,
+<a href=#337 id=337 data-nosnippet>337</a>                    <span class="kw">_ </span>=&gt; elem.step = v,
+<a href=#338 id=338 data-nosnippet>338</a>                },
+<a href=#339 id=339 data-nosnippet>339</a>                <span class="prelude-val">None </span>=&gt; problems.push(wrong(<span class="string">"a number"</span>)),
+<a href=#340 id=340 data-nosnippet>340</a>            },
+<a href=#341 id=341 data-nosnippet>341</a>            <span class="string">"max_length" </span>=&gt; <span class="kw">match </span>value.as_integer() {
+<a href=#342 id=342 data-nosnippet>342</a>                <span class="prelude-val">Some</span>(n) <span class="kw">if </span>n &gt;= <span class="number">0 </span>=&gt; elem.max_length = n <span class="kw">as </span>usize,
+<a href=#343 id=343 data-nosnippet>343</a>                <span class="kw">_ </span>=&gt; problems.push(wrong(<span class="string">"a whole number, 0 or more"</span>)),
+<a href=#344 id=344 data-nosnippet>344</a>            },
+<a href=#345 id=345 data-nosnippet>345</a>            <span class="string">"items" </span>=&gt; <span class="kw">match </span>value.as_array() {
+<a href=#346 id=346 data-nosnippet>346</a>                <span class="prelude-val">Some</span>(items) =&gt; {
+<a href=#347 id=347 data-nosnippet>347</a>                    <span class="kw">for </span>item <span class="kw">in </span>items {
+<a href=#348 id=348 data-nosnippet>348</a>                        <span class="kw">match </span>item.as_str() {
+<a href=#349 id=349 data-nosnippet>349</a>                            <span class="prelude-val">Some</span>(s) =&gt; elem.items.push(s.to_string()),
+<a href=#350 id=350 data-nosnippet>350</a>                            <span class="prelude-val">None </span>=&gt; problems.push(<span class="macro">format!</span>(<span class="string">"`items` are strings, not {item}"</span>)),
+<a href=#351 id=351 data-nosnippet>351</a>                        }
+<a href=#352 id=352 data-nosnippet>352</a>                    }
+<a href=#353 id=353 data-nosnippet>353</a>                }
+<a href=#354 id=354 data-nosnippet>354</a>                <span class="prelude-val">None </span>=&gt; problems.push(wrong(<span class="string">"an array of strings"</span>)),
+<a href=#355 id=355 data-nosnippet>355</a>            },
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="kw">_ </span>=&gt; <span class="macro">unreachable!</span>(<span class="string">"every ELEMENT_KEYS key has an arm"</span>),
+<a href=#357 id=357 data-nosnippet>357</a>        }
+<a href=#358 id=358 data-nosnippet>358</a>    }
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="kw">if </span>element_type == ElementType::Slider &amp;&amp; elem.max &lt;= elem.min {
+<a href=#360 id=360 data-nosnippet>360</a>        problems.push(<span class="macro">format!</span>(
+<a href=#361 id=361 data-nosnippet>361</a>            <span class="string">"`max` ({}) is not above `min` ({})"</span>,
+<a href=#362 id=362 data-nosnippet>362</a>            elem.max, elem.min
+<a href=#363 id=363 data-nosnippet>363</a>        ));
+<a href=#364 id=364 data-nosnippet>364</a>    }
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="kw">if </span>element_type == ElementType::TextInput {
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="comment">// The caret starts after the text it was written with
+<a href=#367 id=367 data-nosnippet>367</a>        </span>elem.caret = elem.text.chars().count();
+<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">if </span>elem.max_length &gt; <span class="number">0 </span>&amp;&amp; elem.caret &gt; elem.max_length {
+<a href=#369 id=369 data-nosnippet>369</a>            problems.push(<span class="macro">format!</span>(
+<a href=#370 id=370 data-nosnippet>370</a>                <span class="string">"`text` is {} characters, over `max_length` ({})"</span>,
+<a href=#371 id=371 data-nosnippet>371</a>                elem.caret, elem.max_length
+<a href=#372 id=372 data-nosnippet>372</a>            ));
+<a href=#373 id=373 data-nosnippet>373</a>        }
+<a href=#374 id=374 data-nosnippet>374</a>    }
+<a href=#375 id=375 data-nosnippet>375</a>    <span class="kw">if </span>problems.is_empty() {
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="prelude-val">Ok</span>(elem)
+<a href=#377 id=377 data-nosnippet>377</a>    } <span class="kw">else </span>{
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="prelude-val">Err</span>(problems)
+<a href=#379 id=379 data-nosnippet>379</a>    }
+<a href=#380 id=380 data-nosnippet>380</a>}
+<a href=#381 id=381 data-nosnippet>381</a>
+<a href=#382 id=382 data-nosnippet>382</a><span class="doccomment">/// A parsed `.style.toml`: named classes plus the token tables that
+<a href=#383 id=383 data-nosnippet>383</a>/// were used to resolve `"$name"` references inside them.
+<a href=#384 id=384 data-nosnippet>384</a></span><span class="kw">pub struct </span>StyleSheet {
+<a href=#385 id=385 data-nosnippet>385</a>    <span class="kw">pub </span>classes: HashMap&lt;String, StyleClass&gt;,
+<a href=#386 id=386 data-nosnippet>386</a>    <span class="kw">pub </span>tokens: TokenSet,
+<a href=#387 id=387 data-nosnippet>387</a>}
+<a href=#388 id=388 data-nosnippet>388</a>
+<a href=#389 id=389 data-nosnippet>389</a><span class="doccomment">/// Parse a .style.toml file into named style classes.
+<a href=#390 id=390 data-nosnippet>390</a>///
+<a href=#391 id=391 data-nosnippet>391</a>/// `root_dir` is the project root, where a top-level `tokens = "ui/theme.toml"`
+<a href=#392 id=392 data-nosnippet>392</a>/// resolves. String property values starting with `$` are looked up in the
+<a href=#393 id=393 data-nosnippet>393</a>/// local `[tokens]` table and the shared file; unknown tokens warn once and
+<a href=#394 id=394 data-nosnippet>394</a>/// leave the property unset. A class's sub-table named for a state
+<a href=#395 id=395 data-nosnippet>395</a>/// (`[styles.button.focus]`, `pressed`, `disabled`) goes over it in that
+<a href=#396 id=396 data-nosnippet>396</a>/// state. An unknown property, or a value of the wrong shape for one, is a
+<a href=#397 id=397 data-nosnippet>397</a>/// problem naming the file and the class.
+<a href=#398 id=398 data-nosnippet>398</a></span><span class="kw">pub fn </span>load_styles(path: <span class="kw-2">&amp;</span>Path, root_dir: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;StyleSheet, Vec&lt;String&gt;&gt; {
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">let </span>shown = path.display().to_string();
+<a href=#400 id=400 data-nosnippet>400</a>    <span class="kw">let </span>content = vfs::read_to_string(path).map_err(|e| <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{shown}: {e}"</span>)])<span class="question-mark">?</span>;
+<a href=#401 id=401 data-nosnippet>401</a>    <span class="kw">let </span>table: toml::Table = content
+<a href=#402 id=402 data-nosnippet>402</a>        .parse()
+<a href=#403 id=403 data-nosnippet>403</a>        .map_err(|e| <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{shown}: not TOML: {e}"</span>)])<span class="question-mark">?</span>;
+<a href=#404 id=404 data-nosnippet>404</a>
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">let </span>style_dir = path.parent().unwrap_or(root_dir);
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span><span class="kw-2">mut </span>tokens = TokenSet::from_style_table(<span class="kw-2">&amp;</span>table, root_dir, style_dir);
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">let </span><span class="kw-2">mut </span>problems = Vec::new();
+<a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">let </span><span class="kw-2">mut </span>classes = HashMap::new();
+<a href=#409 id=409 data-nosnippet>409</a>
+<a href=#410 id=410 data-nosnippet>410</a>    <span class="kw">let </span>styles_table = <span class="kw">match </span>table.get(<span class="string">"styles"</span>) {
+<a href=#411 id=411 data-nosnippet>411</a>        <span class="prelude-val">Some</span>(toml::Value::Table(t)) =&gt; t.clone(),
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
+<a href=#413 id=413 data-nosnippet>413</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="macro">vec!</span>[<span class="macro">format!</span>(
+<a href=#414 id=414 data-nosnippet>414</a>                <span class="string">"{shown}: `styles` is a table of classes, [styles.&lt;name&gt;]"
+<a href=#415 id=415 data-nosnippet>415</a>            </span>)])
+<a href=#416 id=416 data-nosnippet>416</a>        }
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="prelude-val">None </span>=&gt; toml::Table::new(),
+<a href=#418 id=418 data-nosnippet>418</a>    };
+<a href=#419 id=419 data-nosnippet>419</a>
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span><span class="kw-2">&amp;</span>styles_table {
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(props_table) = value.as_table() <span class="kw">else </span>{
+<a href=#422 id=422 data-nosnippet>422</a>            problems.push(<span class="macro">format!</span>(<span class="string">"{shown}: class `{name}` is not a table"</span>));
+<a href=#423 id=423 data-nosnippet>423</a>            <span class="kw">continue</span>;
+<a href=#424 id=424 data-nosnippet>424</a>        };
+<a href=#425 id=425 data-nosnippet>425</a>        <span class="kw">let </span><span class="kw-2">mut </span>class = StyleClass {
+<a href=#426 id=426 data-nosnippet>426</a>            name: name.clone(),
+<a href=#427 id=427 data-nosnippet>427</a>            properties: HashMap::new(),
+<a href=#428 id=428 data-nosnippet>428</a>            states: HashMap::new(),
+<a href=#429 id=429 data-nosnippet>429</a>        };
+<a href=#430 id=430 data-nosnippet>430</a>        <span class="kw">for </span>(key, val) <span class="kw">in </span>props_table {
+<a href=#431 id=431 data-nosnippet>431</a>            <span class="kw">if let </span>(<span class="prelude-val">Some</span>(state), <span class="prelude-val">Some</span>(state_table)) = (UiState::from_name(key), val.as_table()) {
+<a href=#432 id=432 data-nosnippet>432</a>                <span class="kw">let </span><span class="kw-2">mut </span>props = HashMap::new();
+<a href=#433 id=433 data-nosnippet>433</a>                <span class="kw">for </span>(k, v) <span class="kw">in </span>state_table {
+<a href=#434 id=434 data-nosnippet>434</a>                    <span class="kw">let </span>at = <span class="macro">format!</span>(<span class="string">"class `{name}`, {key}"</span>);
+<a href=#435 id=435 data-nosnippet>435</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(sv) = style_value(<span class="kw-2">&amp;mut </span>tokens, k, v, <span class="kw-2">&amp;</span>at, <span class="kw-2">&amp;</span>shown, <span class="kw-2">&amp;mut </span>problems) {
+<a href=#436 id=436 data-nosnippet>436</a>                        props.insert(k.clone(), sv);
+<a href=#437 id=437 data-nosnippet>437</a>                    }
+<a href=#438 id=438 data-nosnippet>438</a>                }
+<a href=#439 id=439 data-nosnippet>439</a>                class.states.insert(state, props);
+<a href=#440 id=440 data-nosnippet>440</a>                <span class="kw">continue</span>;
+<a href=#441 id=441 data-nosnippet>441</a>            }
+<a href=#442 id=442 data-nosnippet>442</a>            <span class="kw">let </span>at = <span class="macro">format!</span>(<span class="string">"class `{name}`"</span>);
+<a href=#443 id=443 data-nosnippet>443</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(sv) = style_value(<span class="kw-2">&amp;mut </span>tokens, key, val, <span class="kw-2">&amp;</span>at, <span class="kw-2">&amp;</span>shown, <span class="kw-2">&amp;mut </span>problems) {
+<a href=#444 id=444 data-nosnippet>444</a>                class.properties.insert(key.clone(), sv);
+<a href=#445 id=445 data-nosnippet>445</a>            }
+<a href=#446 id=446 data-nosnippet>446</a>        }
+<a href=#447 id=447 data-nosnippet>447</a>        classes.insert(name.clone(), class);
+<a href=#448 id=448 data-nosnippet>448</a>    }
+<a href=#449 id=449 data-nosnippet>449</a>
+<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">if </span>problems.is_empty() {
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="prelude-val">Ok</span>(StyleSheet { classes, tokens })
+<a href=#452 id=452 data-nosnippet>452</a>    } <span class="kw">else </span>{
+<a href=#453 id=453 data-nosnippet>453</a>        <span class="prelude-val">Err</span>(problems)
+<a href=#454 id=454 data-nosnippet>454</a>    }
+<a href=#455 id=455 data-nosnippet>455</a>}
+<a href=#456 id=456 data-nosnippet>456</a>
+<a href=#457 id=457 data-nosnippet>457</a><span class="doccomment">/// One property's value, or a problem: a token resolves (an unknown one
+<a href=#458 id=458 data-nosnippet>458</a>/// warns and leaves the property unset, as it always has), anything else is
+<a href=#459 id=459 data-nosnippet>459</a>/// held to the property's shape.
+<a href=#460 id=460 data-nosnippet>460</a></span><span class="kw">fn </span>style_value(
+<a href=#461 id=461 data-nosnippet>461</a>    tokens: <span class="kw-2">&amp;mut </span>TokenSet,
+<a href=#462 id=462 data-nosnippet>462</a>    key: <span class="kw-2">&amp;</span>str,
+<a href=#463 id=463 data-nosnippet>463</a>    val: <span class="kw-2">&amp;</span>toml::Value,
+<a href=#464 id=464 data-nosnippet>464</a>    at: <span class="kw-2">&amp;</span>str,
+<a href=#465 id=465 data-nosnippet>465</a>    shown: <span class="kw-2">&amp;</span>str,
+<a href=#466 id=466 data-nosnippet>466</a>    problems: <span class="kw-2">&amp;mut </span>Vec&lt;String&gt;,
+<a href=#467 id=467 data-nosnippet>467</a>) -&gt; <span class="prelude-ty">Option</span>&lt;StyleValue&gt; {
+<a href=#468 id=468 data-nosnippet>468</a>    <span class="kw">let </span>resolved = <span class="kw">match </span>val {
+<a href=#469 id=469 data-nosnippet>469</a>        toml::Value::String(s) <span class="kw">if </span>TokenSet::is_reference(s) =&gt; {
+<a href=#470 id=470 data-nosnippet>470</a>            <span class="kw">if </span>!<span class="kw">super</span>::style::is_known_property(key) {
+<a href=#471 id=471 data-nosnippet>471</a>                <span class="prelude-val">None
+<a href=#472 id=472 data-nosnippet>472</a>            </span>} <span class="kw">else </span>{
+<a href=#473 id=473 data-nosnippet>473</a>                <span class="kw">return </span>tokens.resolve_style(key, s);
+<a href=#474 id=474 data-nosnippet>474</a>            }
+<a href=#475 id=475 data-nosnippet>475</a>        }
+<a href=#476 id=476 data-nosnippet>476</a>        other =&gt; toml_to_style_value(other),
+<a href=#477 id=477 data-nosnippet>477</a>    };
+<a href=#478 id=478 data-nosnippet>478</a>    <span class="kw">let </span>problem = <span class="kw">match </span><span class="kw-2">&amp;</span>resolved {
+<a href=#479 id=479 data-nosnippet>479</a>        <span class="prelude-val">Some</span>(sv) =&gt; property_problem(key, sv),
+<a href=#480 id=480 data-nosnippet>480</a>        <span class="prelude-val">None </span><span class="kw">if </span>!<span class="kw">super</span>::style::is_known_property(key) =&gt; {
+<a href=#481 id=481 data-nosnippet>481</a>            property_problem(key, <span class="kw-2">&amp;</span>StyleValue::Bool(<span class="bool-val">false</span>))
+<a href=#482 id=482 data-nosnippet>482</a>        }
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(<span class="macro">format!</span>(<span class="string">"`{key}` can't be {val}"</span>)),
+<a href=#484 id=484 data-nosnippet>484</a>    };
+<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">match </span>problem {
+<a href=#486 id=486 data-nosnippet>486</a>        <span class="prelude-val">Some</span>(p) =&gt; {
+<a href=#487 id=487 data-nosnippet>487</a>            problems.push(<span class="macro">format!</span>(<span class="string">"{shown}: {at}: {p}"</span>));
+<a href=#488 id=488 data-nosnippet>488</a>            <span class="prelude-val">None
+<a href=#489 id=489 data-nosnippet>489</a>        </span>}
+<a href=#490 id=490 data-nosnippet>490</a>        <span class="prelude-val">None </span>=&gt; resolved,
+<a href=#491 id=491 data-nosnippet>491</a>    }
+<a href=#492 id=492 data-nosnippet>492</a>}
 </code></pre></div></section></main></body></html>

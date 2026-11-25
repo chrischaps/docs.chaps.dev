@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["KNOWN_PROPERTIES"],"enum":["LayoutFlow","TextAlign"],"fn":["apply_property","is_known_property"],"struct":["ResolvedStyle","StyleClass"]};
+window.SIDEBAR_ITEMS = {"constant":["KNOWN_PROPERTIES"],"enum":["LayoutFlow","TextAlign","UiState"],"fn":["apply_property","is_known_property","property_problem"],"struct":["ResolvedStyle","States","StyleClass"]};

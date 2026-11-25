@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SHAKE_DEGREES_PER_METRE"],"fn":["noise","shot_at"],"struct":["CameraRig","HandHeld","Jitter","Shot","ViewShake"]};

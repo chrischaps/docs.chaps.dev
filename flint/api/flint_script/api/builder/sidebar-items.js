@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["INT_COPY_MIN_NUMS"],"enum":["ArgFail","Conv"],"fn":["color_from_hex"],"mod":["kind"],"struct":["Any","ArrayKind","Bool","Call","Color","Entity","FnKind","Func","Int","MapKind","MaybeEntity","Module","Num","ScriptApi","Str"],"trait":["Kind","Kinds","PureKind","PureKinds","Push","ScriptReturn","TypedKinds"],"type":["CallError","CallResult"]};

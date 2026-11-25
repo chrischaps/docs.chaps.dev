@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["config_dir","exists","read","remove","storage_key","write"]};
+window.SIDEBAR_ITEMS = {"fn":["backup_path","config_dir","exists","list","read","remove","set_aside","storage_key","write"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["EDIT_LOG"],"fn":["append_log","commit_log_lines","edit_log_path","log_lines","post_process_changes","scene_in_log"],"struct":["FieldChange","FieldEdits","PostChange","SavePlan"],"type":["FieldKey"]};

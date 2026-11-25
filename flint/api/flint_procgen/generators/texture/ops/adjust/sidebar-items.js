@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BRIGHTNESS_CONTRAST","CLAMP","GAMMA","HSV_ADJUST","INVERT"],"struct":["BrightnessContrastOp","ClampOp","GammaOp","HsvAdjustOp","InvertOp"]};

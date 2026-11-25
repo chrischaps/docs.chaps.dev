@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PANEL_FIELD_KEYS","PANEL_KEYS"],"enum":["PanelRole","PanelValue"],"fn":["number_of","panel_of","words_of"],"struct":["PanelProblem","PanelRow","PanelSpec"]};

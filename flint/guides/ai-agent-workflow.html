@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -180,6 +180,7 @@
                     <main>
                         <h1 id="ai-agent-workflow"><a class="header" href="#ai-agent-workflow">AI Agent Workflow</a></h1>
 <p>This guide covers how AI coding agents interact with Flint to build game scenes programmatically. It describes the agent interaction loop, error handling patterns, and best practices.</p>
+<p>Every command below that doesn’t open a window takes <code>--json</code>: one JSON document on stdout and everything else on stderr, exit 1 on a failure with the report or an <code>error</code> document still on stdout (<a href="../cli-reference/overview.html#machine-readable-output">Machine-readable output</a>). Read an answer from that document rather than from the text, which is written for a person and changes.</p>
 <h2 id="the-agent-interaction-loop"><a class="header" href="#the-agent-interaction-loop">The Agent Interaction Loop</a></h2>
 <p>An agent building a scene follows a create-validate-query-render cycle:</p>
 <pre><code>┌──────────────────────────────────────────────────┐
@@ -196,8 +197,8 @@
 </code></pre>
 <h3 id="step-1-discover-available-schemas"><a class="header" href="#step-1-discover-available-schemas">Step 1: Discover Available Schemas</a></h3>
 <p>Before creating entities, the agent learns what’s available:</p>
-<pre><code class="language-bash"># List available archetypes
-flint schema --list-archetypes --schemas schemas
+<pre><code class="language-bash"># List every component and archetype (--json for data)
+flint schema --list --schemas schemas
 
 # Inspect a specific archetype
 flint schema player --schemas schemas
@@ -292,6 +293,7 @@ flint render levels/dungeon.scene.toml --look ascii_noir --no-grid \
     --sweep ascii.brightness=0,0.15,0.3,0.45 -o noir-brightness.png
 </code></pre>
 <p>Read the sheet, pick a value, and write it into the scene’s <code>[post_process.styles.&lt;name&gt;]</code> table, or into a <code>styles/&lt;name&gt;.look.toml</code> of the game’s own. Then sweep the next key. To compare whole looks, use <code>--sweep look=a,b,c</code>. Each look’s <code>tune</code> list names the sweeps worth running first. <a href="../concepts/stylize-passes.html#looks-and-sweeps">Looks and sweeps</a> covers the format and how to choose a cell size and ramp.</p>
+<p>Read numbers rather than guess. <code>--report sheet.json</code> gives each column’s luminance, near-black and near-white shares, edge density and ASCII ramp histogram. With a target picture, <code>--reference ref.png</code> scores each column’s distance to it. <code>--ai-refine</code> then runs the loop for you: it proposes edits, renders them, keeps whatever lowers the distance, and writes a refined <code>.look.toml</code> with a log. Every call is metered, and <code>--ai-provider mock</code> costs nothing. See <a href="../concepts/stylize-passes.html#measuring-and-refining-a-look">Measuring and refining a look</a>.</p>
 <h2 id="ai-asset-generation"><a class="header" href="#ai-asset-generation">AI Asset Generation</a></h2>
 <p>Agents can generate assets alongside scene construction:</p>
 <pre><code class="language-bash"># Generate textures for the scene
@@ -375,6 +377,7 @@ echo "Scene built successfully. Preview: preview.png"
 </code></pre>
 <h2 id="best-practices"><a class="header" href="#best-practices">Best Practices</a></h2>
 <ul>
+<li><strong>Run <code>flint check</code> before playing or rendering</strong> — it lists every problem of the project in one run, with the file, entity and field of each, as JSON with <code>--json</code>: schemas, entity references, missing assets and files (with the paths tried), styles, constraints</li>
 <li><strong>Always validate after creating entities</strong> — catch problems early</li>
 <li><strong>Use JSON output</strong> — easier to parse than text</li>
 <li><strong>Use <code>--dry-run</code> before <code>--fix</code></strong> — preview changes before applying</li>
@@ -394,7 +397,7 @@ echo "Scene built successfully. Preview: preview.png"
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../guides/stylized-rendering.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../guides/filming-a-showcase.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -408,7 +411,7 @@ echo "Scene built successfully. Preview: preview.png"
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../guides/stylized-rendering.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../guides/filming-a-showcase.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

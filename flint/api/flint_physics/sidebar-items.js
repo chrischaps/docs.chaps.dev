@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["ColliderExtents"],"mod":["character","sync","world"],"struct":["EntityRaycastHit","MoveCharacterResult","PhysicsSystem"]};
+window.SIDEBAR_ITEMS = {"enum":["ColliderExtents"],"mod":["character","layers","nav","sync","world"],"struct":["ColliderMesh","EntityRaycastHit","MoveCharacterResult","PhysicsSystem","StaticHeightfield"]};

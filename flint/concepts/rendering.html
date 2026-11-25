@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="rendering"><a class="header" href="#rendering">Rendering</a></h1>
-<p>Flint uses wgpu 23 for cross-platform GPU rendering, providing physically-based rendering (PBR) with a Cook-Torrance BRDF, cascaded shadow mapping, optional 4x MSAA, and full glTF mesh support.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>Flint uses wgpu 30 for cross-platform GPU rendering, providing physically-based rendering (PBR) with a Cook-Torrance BRDF, cascaded shadow mapping, optional 4x MSAA, and full glTF mesh support.</p>
 <h2 id="pbr-shading"><a class="header" href="#pbr-shading">PBR Shading</a></h2>
 <p>The renderer implements a metallic-roughness PBR workflow based on the Cook-Torrance specular BRDF:</p>
 <ul>
@@ -192,7 +195,7 @@
 <p>Diffuse shading is Lambert by default, but the scene can blend toward Oren-Nayar, soften the terminator with diffuse wrap, and add a Charlie-sheen rim through the <code>[environment]</code> block. Those levers, the light component, and area lights are documented on the <a href="lighting.html">Lighting</a> page.</p>
 <h2 id="shadow-mapping"><a class="header" href="#shadow-mapping">Shadow Mapping</a></h2>
 <p>Directional lights cast shadows via cascaded shadow maps. Multiple shadow cascades cover different distance ranges from the camera, giving high-resolution shadows close up and broader coverage at distance. A directional light with a non-zero <code>angular_size</code> gets contact-hardening PCSS shadows instead of the fixed PCF kernel.</p>
-<p>Shadows are toggled at runtime from the Rendering &amp; Effects menu (<strong>F4</strong>), which also offers the shadow-map resolution (512 to 4096). Headlessly, use <code>--no-shadows</code> and <code>--shadow-resolution</code>. One entity stops casting with <code>material.cast_shadows = false</code>. See <a href="lighting.html#shadows">Lighting</a> for details.</p>
+<p>Shadows are toggled at runtime from the Rendering &amp; Effects menu (<strong>F4</strong>), which also offers the shadow-map resolution (512 to 4096). Headlessly, use <code>--no-shadows</code> and <code>--shadow-resolution</code>. One entity stops casting with <code>material.cast_shadows = false</code>, a scene with <code>[environment] shadows = false</code>, and a sun of intensity 0 draws no shadow pass. <code>material.unlit = true</code> draws a mesh without lighting. See <a href="lighting.html#shadows">Lighting</a> for details.</p>
 <h2 id="camera-modes"><a class="header" href="#camera-modes">Camera Modes</a></h2>
 <p>The renderer supports two camera modes that share the same view/projection math:</p>
 <div class="table-wrapper">
@@ -208,13 +211,13 @@
 </div>
 <p>The camera mode is determined by the entry point: <code>edit</code> uses orbit, <code>play</code> uses first-person. Both produce the same view and projection matrices. A scene’s <code>[camera]</code> block seeds the orbit camera in the viewer and the framing in <code>flint render</code>; in the viewer, <strong>Space</strong> returns to that authored framing.</p>
 <h3 id="world-lines"><a class="header" href="#world-lines">World lines</a></h3>
-<p><code>SceneRenderer::set_world_lines(Vec&lt;WorldLine&gt;, pixels_per_point)</code> gives the renderer segments to draw in every following frame, until they’re replaced. Each <code>flint_core::world_line::WorldLine</code> has two world points, a display-space RGBA colour and a width in logical points. The player sets them each frame from the scripts’ <code>draw_world_line</code> calls.</p>
-<p>They’re drawn after the composite and FXAA, straight onto the final target, before the HUD. Each segment is projected with the frame’s own camera and cut at the near plane. It’s expanded on the CPU into a screen-space quad of the requested width, with a one-pixel feather that the fragment shader fades. That’s the anti-aliasing, since the pass comes after MSAA and FXAA. The pass tests against the frame’s resolved single-sample depth (<code>LessEqual</code>) and doesn’t write depth. Each end is pulled toward the eye by 0.2% of its distance (<code>world_line_pipeline::DEPTH_SLACK</code>), so a line lying on a surface doesn’t fight it for depth. The colours are display-space, like the HUD’s, and they’re linearised when the target is sRGB, so a ring keeps the colour it had as a HUD line. The pipeline is built on the first frame that has lines, and its vertex buffer grows to fit the busiest frame. A renderer without the HDR chain and with MSAA has no resolved depth, so it skips the pass.</p>
+<p>A frame’s <code>FrameInputs::world_lines</code> are the segments the renderer draws that frame (a frame that passes none draws none), at the frame’s <code>pixels_per_point</code>. Each <code>flint_core::world_line::WorldLine</code> has two world points, a display-space RGBA colour and a width in logical points. The player passes the scripts’ <code>draw_world_line</code> calls each frame.</p>
+<p>They’re drawn after the composite and FXAA, straight onto the final target, before the HUD. Each segment is projected with the frame’s own camera and cut at the near plane. It’s expanded on the CPU into a screen-space quad of the requested width, with a one-pixel feather that the fragment shader fades. That’s the anti-aliasing, since the pass comes after MSAA and FXAA. The pass tests against the frame’s resolved single-sample depth (<code>LessEqual</code>) and doesn’t write depth. Each end is pulled toward the eye by 0.2% of its distance (<code>flint_render::WORLD_LINE_DEPTH_SLACK</code>), so a line lying on a surface doesn’t fight it for depth. The colours are display-space, like the HUD’s, and they’re linearised when the target is sRGB, so a ring keeps the colour it had as a HUD line. The pipeline is built on the first frame that has lines, and its vertex buffer grows to fit the busiest frame. A renderer without the HDR chain and with MSAA has no resolved depth, so it skips the pass.</p>
 <h3 id="world-text"><a class="header" href="#world-text">World text</a></h3>
-<p>World text (<code>draw_world_text</code>, ADR 0104) is the player’s, not the renderer’s, because it’s egui’s text. Inside the HUD’s egui pass the player lays each label out with egui’s fonts, so the glyphs it needs go up with that pass’s font atlas. After the pass it tessellates each label on its own and moves the vertices into clip space. A billboard keeps its screen layout at its anchor’s depth, with the anchor snapped to a whole pixel. Text on a plane is laid in the plane and projected corner by corner, with its true <code>w</code>, so its glyphs are sampled in perspective. The labels are drawn onto the HUD’s target before the HUD, in one pass against the context’s depth view (<code>LessEqual</code>, no depth write), with egui’s blend and colour maths and its font atlas’s bind group. Its pipeline’s texture layout has the same entries as egui-wgpu’s, and wgpu pools layouts by their entries, so egui’s bind groups fit it. <code>SceneRenderer::frame_depth_ready()</code> says whether the depth view holds the frame’s depth once <code>render</code> returns. It doesn’t with MSAA and no HDR chain, and then world text isn’t drawn.</p>
+<p>World text (<code>draw_world_text</code>, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0104-depth-tested-world-text.md">ADR 0104</a>) is the player’s, not the renderer’s, because it’s egui’s text. Inside the HUD’s egui pass the player lays each label out with egui’s fonts, so the glyphs it needs go up with that pass’s font atlas. After the pass it tessellates each label on its own and moves the vertices into clip space. A billboard keeps its screen layout at its anchor’s depth, with the anchor snapped to a whole pixel. Text on a plane is laid in the plane and projected corner by corner, with its true <code>w</code>, so its glyphs are sampled in perspective. The labels are drawn onto the HUD’s target before the HUD, in one pass against the context’s depth view (<code>LessEqual</code>, no depth write), with egui’s blend and colour maths and its font atlas’s bind group. Its pipeline’s texture layout has the same entries as egui-wgpu’s, and wgpu pools layouts by their entries, so egui’s bind groups fit it. <code>SceneRenderer::frame_depth_ready()</code> says whether the depth view holds the frame’s depth once <code>render</code> returns. It doesn’t with MSAA and no HDR chain, and then world text isn’t drawn.</p>
 <h3 id="picking-the-ground"><a class="header" href="#picking-the-ground">Picking the ground</a></h3>
 <p><code>Camera::screen_to_ground(x, y, width, height, plane_y)</code> returns the <code>[x, z]</code> point on the plane <code>y = plane_y</code> under a screen point, or <code>None</code> where the view doesn’t reach it. Screen points start at the top-left with y down. Any unit works as long as the cursor and the viewport size use the same one, so logical points or physical pixels both give the right answer on a HiDPI display. Scripts get the same function as <code>screen_to_ground(x, y, plane_y)</code>.</p>
-<p>To pick what’s drawn rather than the ground, a wall or a roof, make it a ray target (see <a href="#runtime-meshes">Runtime meshes</a>) and use <code>screen_to_mesh(x, y)</code> (ADR 0105).</p>
+<p>To pick what’s drawn rather than the ground, a wall or a roof, make it a ray target (see <a href="#runtime-meshes">Runtime meshes</a>) and use <code>screen_to_mesh(x, y)</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0105-rays-against-drawn-meshes.md">ADR 0105</a>).</p>
 <p>It is built on <code>Camera::unproject_ray(ndc_x, ndc_y)</code>. That returns a ray whose origin is on the near plane, so the same code serves perspective cameras (rays fan out from the eye) and orthographic ones (parallel rays). It honours <code>ndc_offset</code>. The arithmetic is in <code>flint_core::projection</code> and runs in <code>f64</code>, because an <code>f32</code> inverse of a projection whose far plane is thousands of times its near plane would let distant hits drift off the cursor.</p>
 <p>A camera looking straight down has no defined “right” (<code>forward × up</code> is zero). In that case the view basis puts north (-Z) at the top of the screen and east (+X) on the right, like a map. Without that fallback the view matrix collapses and nothing renders.</p>
 <h2 id="gltf-mesh-rendering"><a class="header" href="#gltf-mesh-rendering">glTF Mesh Rendering</a></h2>
@@ -222,8 +225,9 @@
 <h3 id="recolouring-a-model-per-entity"><a class="header" href="#recolouring-a-model-per-entity">Recolouring a model per entity</a></h3>
 <p>Two ECS components tint an imported model without touching the GLB:</p>
 <ul>
-<li><code>material.base_color_r/g/b[/a]</code> on the entity (or its direct parent) replaces the base colour of <strong>every</strong> primitive the entity draws. Scripts write it with <code>set_material_color</code>.</li>
-<li><code>material_overrides</code> maps glTF <strong>material names</strong> to colours: <code>Frame = [0.9, 0.3, 0.1]</code>, <code>Capsule = [0.2, 0.6, 1.0, 0.5]</code>. The renderer looks it up on the drawn entity and then on each ancestor, so a single component on a model’s root entity recolours the matching materials on all of its expanded child nodes, including meshes that mix several materials. A three-component value keeps the material’s own alpha. It takes precedence over <code>material.base_color_*</code> for the named material. Scripts write it with <code>set_material_override(id, name, r, g, b, a)</code>.</li>
+<li><code>material.color = [r, g, b]</code> or <code>[r, g, b, a]</code>, the same key that colours a box drawn from bounds, replaces the base colour of <strong>every</strong> primitive the entity draws. A texture is still multiplied in. Expanded child nodes take their model root’s <code>color</code>. A model under a bounds-drawn parent does not take that parent’s box colour.</li>
+<li><code>material.base_color_r/g/b[/a]</code> on the entity (or its direct parent) does the same, and wins over <code>color</code>. Scripts write it with <code>set_material_color</code>, so a script can recolour a model whatever its scene gave it.</li>
+<li><code>material_overrides</code> maps glTF <strong>material names</strong> to colours: <code>Frame = [0.9, 0.3, 0.1]</code>, <code>Capsule = [0.2, 0.6, 1.0, 0.5]</code>. The renderer looks it up on the drawn entity and then on each ancestor, so a single component on a model’s root entity recolours the matching materials on all of its expanded child nodes, including meshes that mix several materials. A three-component value keeps the material’s own alpha. It takes precedence over <code>material.base_color_*</code> for the named material. Scripts write it with <code>set_material_override(id, name, r, g, b, a)</code>. A value can also be a table that recolours the material’s glow: see <a href="#recolouring-an-imported-models-glow">Recolouring an imported model’s glow</a>.</li>
 </ul>
 <p>Both are re-read whenever the renderer re-extracts the world (every frame in the player), so colour changes are live. A vertex-coloured mesh ignores both: tint it with <code>material.vertex_tint_*</code> (<a href="#tinting-vertex-colours-per-entity">Tinting vertex colours per entity</a>).</p>
 <h3 id="runtime-meshes"><a class="header" href="#runtime-meshes">Runtime meshes</a></h3>
@@ -251,7 +255,7 @@ runtime = true
 </li>
 </ul>
 <p><strong>Vertex colours.</strong> <code>ImportedMaterial::vertex_colored(name)</code> makes a material that takes its colour from each vertex. One mesh can then carry many colours without one material per colour. Vertex colours are <strong>linear</strong>, so convert sRGB values such as hex codes with <code>flint_render::srgb_to_linear</code>, or they wash out.</p>
-<p><strong>Ray targets.</strong> A runtime mesh can also be something rays meet (ADR 0105), so a game describes a building once, to draw it, and a camera keeping out of walls or a click picking a roof meets the same triangles. <code>SceneRenderer::set_ray_mesh(name, Some(mesh))</code> hands over a <code>flint_core::ray_mesh::RayMesh</code> built from the positions and indices the mesh was uploaded with: its triangles under a bounding volume hierarchy, kept on the CPU. Each <code>update_from_world</code> then places it, for every entity drawing the mesh, at that entity’s world matrix, in a new <code>RayScene</code>, which <code>SceneRenderer::ray_scene()</code> hands out. Uploading the mesh again or removing it stops it being a target, so set it after each upload. A player extension does both at once with <code>ExtensionGpu::upload_mesh_with(.., MeshOptions { ray_target: true })</code>.</p>
+<p><strong>Ray targets.</strong> A runtime mesh can also be something rays meet (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0105-rays-against-drawn-meshes.md">ADR 0105</a>), so a game describes a building once, to draw it, and a camera keeping out of walls or a click picking a roof meets the same triangles. <code>SceneRenderer::set_ray_mesh(name, Some(mesh))</code> hands over a <code>flint_geometry::ray_mesh::RayMesh</code> built from the positions and indices the mesh was uploaded with: its triangles under a bounding volume hierarchy, kept on the CPU. Each frame’s <code>prepare</code> then places it, for every entity drawing the mesh, at that entity’s world matrix, in a new <code>RayScene</code>, which <code>SceneRenderer::ray_scene()</code> hands out. Uploading the mesh again or removing it stops it being a target, so set it after each upload. A player extension does both at once with <code>ExtensionGpu::upload_mesh_with(.., MeshOptions { ray_target: true })</code>.</p>
 <p>The scene is made while the frame’s draws are gathered, before culling, so a target off screen or behind the camera is still met, and the player hands it to scripts after each update: a ray cast during a frame meets things where the last frame drew them. <code>RayScene::cast(origin, dir, max)</code> and <code>segment(from, to)</code> answer with a <code>RayHit</code>: the entity, the distance in world units, the point, the normal (turned to face the ray’s origin) and the triangle’s index in the mesh’s <code>indices</code>. Triangles are two-sided, so a ray from inside a box meets its far wall. The scene tests each placed mesh’s world box and casts into the mesh’s own space, so a scale or a turn on the entity is honoured; it walks the placed meshes one by one, so make targets of what rays need to meet (the buildings, not the lamps on them), and merge many small meshes into a few.</p>
 <p><strong>Culling.</strong> Every static mesh has a local bounding box, which the renderer computes from its vertices at upload. Each frame, opaque and transparent mesh draws whose world box is outside the camera frustum are skipped. Each shadow cascade skips the draws outside its own frustum as well. The F2 stats overlay shows the main-view count as <code>Entities: N (M culled)</code>, and <code>RenderStats::culled_draws</code> holds the same number. Skinned meshes, wireframes and <code>bounds</code> boxes are never culled. Large meshes are hard to cull, so split a sprawling mesh into sectors if most of it is usually off screen.</p>
 <h3 id="levels-of-detail-and-draw-distance"><a class="header" href="#levels-of-detail-and-draw-distance">Levels of detail and draw distance</a></h3>
@@ -260,9 +264,10 @@ runtime = true
                            "ref_min": [-90, -2, -90], "ref_max": [90, 30, 90] } }
 </code></pre>
 <p>Every key is optional. The primitive draws while the camera’s distance to the box <code>ref_min..ref_max</code> (model space; the primitive’s own bounds when absent) is in <code>near..far</code> and under <code>draw_distance</code>. Give every level of a group the same box and bands that meet (<code>0..70</code>, <code>70..160</code>, <code>160..</code>): the distance is then the same number for all of them, so exactly one level draws at any distance and the levels hand over together. Measured to the nearest point of a region’s box, a level switches only once every part of the region is that far away. The choice is made per camera, before the shadow pass, so a far region’s shadow is cast by its simple level too.</p>
+<p>A file whose root mesh nodes are named <code>LOD_0</code>, <code>LOD_1</code>, … in order (two or more, as <code>flint gen</code> writes a spec with <code>[[lod]]</code> tables) is a chain of levels too, and gets bands at import when none of its meshes names one (<code>flint_import::band_lod_chain</code>, #193). Every level shares the union of their bounds as its box; <code>LOD_0</code> hands over at 8 times that box’s radius (half its diagonal), and each later switch is the square root of the two levels’ triangle ratio further out (at least 1.5 times the last), where the simpler level puts as many triangles on each pixel as the one before it did. The generated oak, 7.7 x 7.2 x 8.6 m capped at 9,000, 2,200 and 500 triangles, switches at 54 m and 114 m (<code>flint render</code> and the player print the switches as <code>LOD chain: 3 levels, switching at 54.4, 114.1 m</code>). An authored <code>flint_lod</code> anywhere in the chain leaves it as authored.</p>
 <p>Keep a model’s levels as primitives of <strong>one mesh on one node</strong>. A GLB with several mesh nodes is expanded into a child entity per node, and each entity costs extraction work every frame, drawn or not.</p>
 <p>An entity’s <code>lod</code> component caps a whole model: <code>draw_distance = 300</code> stops drawing it (and its shadow) when the camera is 300 m from its bounds. It applies to a multi-node model’s nodes too.</p>
-<p>Two runtime scales serve quality settings: the <strong>LOD scale</strong> multiplies every <code>near</code>/<code>far</code>, so 0.5 drops models to their simpler levels at half the distance, and the <strong>draw-distance scale</strong> multiplies every <code>draw_distance</code>. Scripts call <code>set_lod_scale(s)</code> and <code>set_draw_distance_scale(s)</code> (applied after the frame’s scripts, kept across scenes) and read them with <code>lod_scale()</code> and <code>draw_distance_scale()</code>; Rust calls <code>SceneRenderer::set_lod_settings</code>. They start at 1, or at <code>FLINT_LOD_SCALE</code> and <code>FLINT_DRAW_DISTANCE_SCALE</code>, and are clamped to 0.05 and up. <code>FLINT_LOD_SCALE=1000</code> holds every model at its first level, for comparisons. <code>RenderStats::lod_culled_draws</code> counts the draws set aside by level or distance (they’re also in <code>culled_draws</code>), and <code>--exit-after</code> prints it.</p>
+<p>Two runtime scales serve quality settings: the <strong>LOD scale</strong> multiplies every <code>near</code>/<code>far</code>, so 0.5 drops models to their simpler levels at half the distance, and the <strong>draw-distance scale</strong> multiplies every <code>draw_distance</code>. They are the <a href="quality-settings.html">quality settings</a>’ <code>lod_scale</code> and <code>draw_distance_scale</code>, so <code>--quality lod_scale=0.5,draw_distance_scale=2</code>, the web page’s <code>?quality=</code> and a script’s <code>set_quality(#{ lod_scale: 0.5 })</code> set them like any other key. Scripts also call <code>set_lod_scale(s)</code> and <code>set_draw_distance_scale(s)</code> (applied after the frame’s scripts, kept across scenes) and read them with <code>get_lod_scale()</code> and <code>get_draw_distance_scale()</code>; Rust calls <code>SceneRenderer::set_lod_settings</code>. They start at 1, or at their aliases <code>FLINT_LOD_SCALE</code> and <code>FLINT_DRAW_DISTANCE_SCALE</code> when <code>--quality</code> doesn’t give them, and are clamped to 0.05 and up. <code>FLINT_LOD_SCALE=1000</code> holds every model at its first level, for comparisons. <code>RenderStats::lod_culled_draws</code> counts the draws set aside by level or distance (they’re also in <code>culled_draws</code>), and <code>--exit-after</code> prints it.</p>
 <h2 id="skinned-mesh-pipeline"><a class="header" href="#skinned-mesh-pipeline">Skinned Mesh Pipeline</a></h2>
 <p>For skeletal animation, the renderer provides a separate GPU pipeline that applies bone matrix skinning in the vertex shader. This avoids the 32-byte overhead of bone data on static geometry.</p>
 <p><strong>How it works:</strong></p>
@@ -312,7 +317,7 @@ fullbright = true
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>texture</code></td><td>string</td><td><code>""</code></td><td>Sprite sheet texture name (from <code>sprites/</code> directory)</td></tr>
+<tr><td><code>texture</code></td><td>string</td><td><code>""</code></td><td>Sprite sheet texture, found as a <a href="assets.html#where-the-engine-looks-for-a-file">texture</a> is: beside the scene or in <code>textures/</code>, then the same up to the project root</td></tr>
 <tr><td><code>width</code></td><td>f32</td><td><code>1.0</code></td><td>World-space width of the quad</td></tr>
 <tr><td><code>height</code></td><td>f32</td><td><code>1.0</code></td><td>World-space height of the quad</td></tr>
 <tr><td><code>frame</code></td><td>i32</td><td><code>0</code></td><td>Current frame index in the sprite sheet</td></tr>
@@ -327,16 +332,28 @@ fullbright = true
 <h3 id="design-decisions"><a class="header" href="#design-decisions">Design Decisions</a></h3>
 <p>Billboard sprites use a <strong>separate pipeline</strong> rather than extending the PBR pipeline. This keeps the PBR shaders clean and allows sprites to opt out of lighting entirely (<code>fullbright = true</code>). The <code>discard</code>-based alpha approach is simple and avoids the significant complexity of order-independent transparency, at the cost of no partial transparency (pixels are either fully opaque or fully transparent).</p>
 <h2 id="msaa"><a class="header" href="#msaa">MSAA</a></h2>
-<p>Every scene pipeline (PBR, skinned, sky, skybox, ocean, terrain, grass, particles, billboards, 2D sprites) takes a sample count, so the scene passes can run at 4x MSAA (ADR 0058). Post-processing, shadow and blit passes stay single-sample, and depth-reading effects consume a sample-0 depth resolve. Enable it with <code>flint render --msaa 4</code> or <code>flint-player --msaa 4</code>; the default is 1 so headless pixel gates stay single-sample.</p>
+<p>Every scene pipeline (PBR, skinned, sky, skybox, ocean, terrain, grass, particles, billboards, 2D sprites) takes a sample count, so the scene passes can run at 4x MSAA (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0058-opt-in-4x-msaa-for-scene-passes.md">ADR 0058</a>). Post-processing, shadow and blit passes stay single-sample, and depth-reading effects consume a sample-0 depth resolve. Enable it with <code>flint render --msaa 4</code> or <code>flint-player --msaa 4</code>; the default is 1 so headless pixel gates stay single-sample.</p>
 <h2 id="post-processing"><a class="header" href="#post-processing">Post-Processing</a></h2>
-<p>The renderer includes an HDR post-processing pipeline that applies bloom, SSAO, fog, volumetric light, depth of field, Kuwahara, color grade, film grain, tonemapping, vignette, FXAA and render modes as fullscreen passes. See <a href="post-processing.html">Post-Processing</a> for full details.</p>
+<p>The renderer includes an HDR post-processing pipeline that applies bloom, SSAO, fog, volumetric light, depth of field, Kuwahara, contour lines, color grade, film grain, tonemapping, vignette, FXAA and render modes as fullscreen passes. See <a href="post-processing.html">Post-Processing</a> for full details.</p>
 <p>When post-processing is active, all scene pipelines render to an <code>Rgba16Float</code> HDR intermediate buffer. A composite fullscreen pass then applies exposure, ACES tonemapping and the rest of the chain to produce the final sRGB output.</p>
-<p>Configure post-processing per-scene via the <code>[post_process]</code> TOML block, override with <code>flint render</code> flags (<code>--no-postprocess</code>, <code>--bloom-intensity</code>, <code>--exposure</code>, <code>--dof</code>, <code>--grade-gain</code>, and the rest of the set listed on the post-processing page), or tune it live from the F4 menu.</p>
+<p>Configure post-processing per-scene via the <code>[post_process]</code> TOML block, override any key headlessly with <code>flint render --set post.&lt;key&gt;=&lt;value&gt;</code> (<code>--set post.exposure=1.5</code>; <code>flint render --list-effects</code> lists the keys) or <code>--no-postprocess</code>, or tune it live from the F4 menu.</p>
 <h2 id="pbr-materials"><a class="header" href="#pbr-materials">PBR Materials</a></h2>
 <p><img src="../images/pbr-materials.png" alt="PBR material showcase — varying roughness and metallic values"></p>
 <p><em>PBR materials with varying roughness and metallic values. Left to right: rough dielectric, smooth dielectric, rough metal, polished metal.</em></p>
+<h3 id="double-sided-materials"><a class="header" href="#double-sided-materials">Double-sided materials</a></h3>
+<p>A glTF material with <code>"doubleSided": true</code> is drawn from both sides (#623). That is what thin cards need: leaves and palm fronds, flat roadside figures, wire strips, a flag, anything modelled as one sheet rather than a closed solid. A material that doesn’t say is single-sided, glTF’s default, and its back faces are culled.</p>
+<p><img src="../images/double-sided-palms.png" alt="Two palms built alike, their fronds single cards seen from below: the left palm’s material is doubleSided"></p>
+<p><em><a href="https://github.com/chrischaps/flint-examples/blob/main/double_sided.scene.toml"><code>flint-examples/double_sided.scene.toml</code></a>: the same palm twice, each frond one strip of cards wound with its face up, seen from under the crowns. The left palm’s frond material is <code>doubleSided</code>, so every underside draws. The right palm’s isn’t, so only the fronds that face the camera are left.</em></p>
+<p>A double-sided material:</p>
+<ul>
+<li><strong>draws with no face culled</strong> in every mode: opaque, alpha-mask and blended (blended ones still draw their back faces before their front faces), static or skinned, with or without shallow wooze;</li>
+<li><strong>lights a back face as the side you see:</strong> its normal is turned toward the viewer, so the underside of a leaf is lit by what is under it and is dark when the sun is above, as a glTF viewer shows it. Normal maps and the shadow lookup’s normal offset use the turned normal too;</li>
+<li><strong>casts shadows from both sides</strong>, so a card shadows the ground whichever way it faces the sun;</li>
+<li><strong>is outlined and styled on both faces</strong>, since the style mask and veil already draw both.</li>
+</ul>
+<p>For a runtime mesh, set <code>ImportedMaterial::double_sided</code>. Single-sided is the cheaper choice for closed solids: culling saves the back half of their fragments. A card generator that writes every card twice, the second copy wound the other way, can write it once with <code>doubleSided</code> instead, at half the triangles. The palms’ models come from <code>tools/test-models/double_sided_palm.py</code>, and the test fixture <code>tests/fixtures/models/DoubleSidedCard.glb</code> from <code>double_sided_card.py</code> beside it.</p>
 <h3 id="emission"><a class="header" href="#emission">Emission</a></h3>
-<p>A material can give off light of its own (ADR 0076): lamps, lit windows, embers, a glowing crown. Emission is added after lighting and before tonemapping, so it doesn’t depend on facing, the sun or the ambient, and with post-processing on, bloom picks up anything brighter than its threshold. It lights only its own surface. To light the things around it, put a point light beside it.</p>
+<p>A material can give off light of its own (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0076-emissive-materials.md">ADR 0076</a>): lamps, lit windows, embers, a glowing crown. Emission is added after lighting and before tonemapping, so it doesn’t depend on facing, the sun or the ambient, and with post-processing on, bloom picks up anything brighter than its threshold. It lights only its own surface. To light the things around it, put a point light beside it.</p>
 <ul>
 <li><strong><code>ImportedMaterial::emissive</code></strong> is the light, as linear RGB. It defaults to zero.</li>
 <li><strong><code>emissive_strength</code></strong> multiplies it, so radiance can go past 1. It defaults to 1.</li>
@@ -366,13 +383,19 @@ fullbright = true
 </table>
 </div>
 <p>Vertex RGB may go past 1 for bright lights. In this mode vertex alpha is no longer opacity, but the entity’s <code>material.opacity</code> still applies. A glowing face keeps its normal, so it can still take a faint specular highlight on top, like lit glass.</p>
+<h4 id="a-glowing-box"><a class="header" href="#a-glowing-box">A glowing box</a></h4>
+<p>An entity drawn from its <code>bounds</code> has no mesh to carry emission, so it takes it from <strong><code>material.emissive</code></strong> (#797): <code>[r, g, b]</code>, linear, added after lighting. Above 1 is what bloom takes up, so a placeholder lamp or a sun marker glows before it has a model. <code>emissive_scale</code> multiplies it, and unset is no light. On a model the key is not read: its emission is the GLB’s, recoloured with <code>material_overrides</code> (below).</p>
+<pre><code class="language-toml">[entities.lamp.material]
+color = [1.0, 0.8, 0.5, 1.0]
+emissive = [9.0, 6.0, 2.5]
+</code></pre>
 <h4 id="changing-the-glow-after-upload"><a class="header" href="#changing-the-glow-after-upload">Changing the glow after upload</a></h4>
-<p>A mesh’s emission is set when it’s uploaded, but an entity can scale it every frame with <strong><code>material.emissive_scale</code></strong> (ADR 0090). It multiplies all of the mesh’s emission: the material’s own <code>emissive</code> and the per-vertex kind. The default is 1, which is the mesh as uploaded. Nothing is re-uploaded, so a city’s worth of windows can come on with the evening as one number per entity.</p>
+<p>A mesh’s emission is set when it’s uploaded, but an entity can scale it every frame with <strong><code>material.emissive_scale</code></strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0090-emission-scale-after-upload.md">ADR 0090</a>). It multiplies all of the mesh’s emission: the material’s own <code>emissive</code> and the per-vertex kind. The default is 1, which is the mesh as uploaded. Nothing is re-uploaded, so a city’s worth of windows can come on with the evening as one number per entity.</p>
 <pre><code class="language-toml">[entities.lamp_post.material]
 emissive_scale = 0.0   # off by day; a script or extension raises it at dusk
 </code></pre>
 <ul>
-<li><strong>Where it applies:</strong> imported and runtime meshes, skinned or not. An entity with no scale of its own takes its parent’s, so a GLB expanded into child nodes dims as one.</li>
+<li><strong>Where it applies:</strong> imported and runtime meshes, skinned or not, and boxes drawn from <code>bounds</code>, whose light is their own <code>material.emissive</code> (below). An entity with no scale of its own takes its parent’s, so a GLB expanded into child nodes dims as one.</li>
 <li><strong>Zero is dark.</strong> At 0, a per-vertex light face goes black, like an unlit bulb. It doesn’t turn back into a lit, see-through surface, and surface vertices are lit as usual. Negative values count as 0.</li>
 <li><strong>Only the strength changes.</strong> To slide a face from lit paint by day to light by night, use <code>glow_surface</code> as well (below). Glass that is lit like any surface and gives off light from its material’s <code>emissive</code> is often enough: at 0 it’s plain glass.</li>
 <li><strong>Cost:</strong> a new scale rebuilds that draw’s small material uniform on the next frame, as a new <code>opacity</code> does. If hundreds of entities glow at once, change the value in steps rather than by a hair every frame.</li>
@@ -384,8 +407,56 @@ emissive_scale = 0.0   # off by day; a script or extension raises it at dusk
 material.insert("emissive_scale".into(), (night * 1.6).into());
 world.set_component(id, "material", material.into())?;
 <span class="boring">}</span></code></pre>
+<h4 id="recolouring-an-imported-models-glow"><a class="header" href="#recolouring-an-imported-models-glow">Recolouring an imported model’s glow</a></h4>
+<p><code>emissive_scale</code> changes how bright a glow is, not its colour. To change the colour of one named glTF material’s light, give its <code>material_overrides</code> entry a table instead of a plain colour (#624):</p>
+<pre><code class="language-toml">[entities.road.material_overrides]
+Paint = [0.05, 0.05, 0.06]                                   # a base colour, as before
+Neon  = { emissive = [0.05, 0.95, 1.0], emissive_strength = 6 }
+Sign  = { base_color = [0.1, 0.1, 0.1], emissive = [1.0, 0.2, 0.6] }
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Key</th><th>Replaces</th><th>Default</th></tr>
+</thead>
+<tbody>
+<tr><td><code>base_color</code></td><td>the base colour, exactly as the array form does</td><td>the material’s</td></tr>
+<tr><td><code>emissive</code></td><td>the material’s <code>emissive</code> colour, linear RGB; may pass 1</td><td>the material’s</td></tr>
+<tr><td><code>emissive_strength</code></td><td>its <code>emissive_strength</code> (<code>KHR_materials_emissive_strength</code>), per-vertex light included</td><td>the material’s, 1 if the file has none</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Any material can glow,</strong> even one imported with no emission at all: an emissive colour on a material whose <code>emissive</code> is black lights it.</li>
+<li><strong>An emissive texture keeps its pattern.</strong> The colour multiplies it, as glTF’s <code>emissiveFactor</code> does, so a lantern’s glass keeps its leading and takes the new hue.</li>
+<li><strong>Field by field, nearest first.</strong> Each key is read from the nearest entity that sets it, the drawn entity and then each ancestor, so a model’s root can paint a material and one of its expanded nodes light it.</li>
+<li><strong><code>emissive_scale</code> still applies on top,</strong> so a stage can be a colour from the override and a dimmer from the entity.</li>
+<li><strong>The scene keeps its lighting.</strong> It’s a real emission, through bloom like any other, so nothing has to be painted bright under a flat ambient to look lit.</li>
+<li><strong>Cost:</strong> the same as a new <code>base_color</code> override or <code>emissive_scale</code>: that draw’s small material uniform is rebuilt on the next frame. Nothing is re-imported or re-uploaded.</li>
+</ul>
+<p>From a script:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>set_material_emissive(id, material, r, g, b)</code></td><td>sets <code>emissive</code>, keeping the entry’s strength and base colour</td></tr>
+<tr><td><code>set_material_emissive(id, material, r, g, b, strength)</code></td><td>sets <code>emissive</code> and <code>emissive_strength</code></td></tr>
+<tr><td><code>set_material_override(id, material, r, g, b, a)</code></td><td>sets the base colour, keeping a light set before it</td></tr>
+<tr><td><code>clear_material_override(id, material)</code></td><td>drops the entity’s own entry, light and colour, so the material (or an ancestor’s entry) shows again</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-rhai">fn on_update() {
+    let hue = if total_time() % 5.0 &lt; 2.5 { [0.05, 0.95, 1.0] } else { [1.0, 0.12, 0.75] };
+    set_material_emissive(self_entity(), "Alpha_Joints_MAT.002", hue[0], hue[1], hue[2], 6.0);
+}
+</code></pre>
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/emissive_recolor.scene.toml"><code>flint-examples/emissive_recolor.scene.toml</code></a> is five figures of one skinned GLB, whose joints have no emission of their own, and two lanterns whose glass glows through a texture, all walking one palette a stage every 2.5 s under a moon that still lights them (<code>flint render flint-examples/emissive_recolor.scene.toml --scripts --time 0..10 --fps 12 -o glow.gif</code>).</p>
+<p><img src="../images/emissive-recolor.png" alt="Five figures from one GLB, their joints glowing magenta to cyan along the row, under moonlight"></p>
 <h4 id="lighting-the-glow-as-surface-too"><a class="header" href="#lighting-the-glow-as-surface-too">Lighting the glow as surface too</a></h4>
-<p><strong><code>material.glow_surface</code></strong> (ADR 0096), 0 to 1, says how much of each per-vertex light part is also an ordinary lit surface of its colour. It adds the surface and takes none of the light away, so <code>emissive_scale</code> and <code>glow_surface</code> set a light face’s two halves apart: how much light it gives off, and how much paint the sun and sky can light. The default is 0, the mesh as uploaded. Surface vertices (alpha 1) don’t change, so a mesh can mix plain faces with ones that slide.</p>
+<p><strong><code>material.glow_surface</code></strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0096-glow-surface-after-upload.md">ADR 0096</a>), 0 to 1, says how much of each per-vertex light part is also an ordinary lit surface of its colour. It adds the surface and takes none of the light away, so <code>emissive_scale</code> and <code>glow_surface</code> set a light face’s two halves apart: how much light it gives off, and how much paint the sun and sky can light. The default is 0, the mesh as uploaded. Surface vertices (alpha 1) don’t change, so a mesh can mix plain faces with ones that slide.</p>
 <p>Upload the sliding faces as pure light (alpha 0) at the colour you want, once. Then, every frame:</p>
 <div class="table-wrapper">
 <table>
@@ -401,7 +472,7 @@ world.set_component(id, "material", material.into())?;
 </div>
 <p>A vertex of alpha <code>a</code> is lit as surface by <code>a + (1 − a) × glow_surface</code> of its colour and gives off <code>(1 − a)</code> of it times the strength, as before. It applies wherever per-vertex emission does, skinned or not, with the same inheritance from the parent as <code>emissive_scale</code>, and the same cost when it changes. Values are clamped to 0..1.</p>
 <h4 id="tinting-vertex-colours-per-entity"><a class="header" href="#tinting-vertex-colours-per-entity">Tinting vertex colours per entity</a></h4>
-<p><strong><code>material.vertex_tint_r/g/b</code></strong> (ADR 0102) multiplies every vertex colour of the entity’s meshes, as surface and as per-vertex light alike, every frame. Leave it unset for white, the mesh as uploaded. Set all three or none. An entity with no tint of its own takes its parent’s, as with <code>emissive_scale</code>, and a new tint costs the same. Negative values count as 0, and values over 1 brighten.</p>
+<p><strong><code>material.vertex_tint_r/g/b</code></strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0102-per-entity-vertex-tint.md">ADR 0102</a>) multiplies every vertex colour of the entity’s meshes, as surface and as per-vertex light alike, every frame. Leave it unset for white, the mesh as uploaded. Set all three or none. An entity with no tint of its own takes its parent’s, as with <code>emissive_scale</code>, and a new tint costs the same. Negative values count as 0, and values over 1 brighten.</p>
 <p>It’s separate from <code>material.base_color_*</code>, which a vertex-coloured mesh ignores: many meshes are uploaded with a material colour equal to their vertices’, and multiplying the two would darken them. A glTF’s <code>COLOR_0</code> isn’t read yet (see the roadmap), so nothing imported changes either.</p>
 <p>With the two fields above, a face uploaded once as white light (alpha 0) can move in colour as well as in brightness. A window that’s glass by day and lamp-coloured at night, with surface share <code>S</code> and light <code>R</code>, takes:</p>
 <div class="table-wrapper">
@@ -426,7 +497,7 @@ world.set_component(id, "material", material.into())?;
 </thead>
 <tbody>
 <tr><td><strong>PBR</strong></td><td>(default)</td><td>Standard Cook-Torrance shading</td></tr>
-<tr><td><strong>Wireframe overlay</strong></td><td><code>--wireframe-overlay</code></td><td>Edge lines drawn over solid PBR shading</td></tr>
+<tr><td><strong>Wireframe overlay</strong></td><td><code>wireframe-overlay</code> (or <code>--wireframe-overlay</code>)</td><td>Edge lines drawn over solid PBR shading</td></tr>
 <tr><td><strong>Wireframe</strong></td><td><code>wireframe</code></td><td>Edge lines only, no fill</td></tr>
 <tr><td><strong>Normals</strong></td><td><code>normals</code></td><td>World-space surface normals mapped to RGB</td></tr>
 <tr><td><strong>Depth</strong></td><td><code>depth</code></td><td>Linearized depth as grayscale</td></tr>
@@ -434,6 +505,7 @@ world.set_component(id, "material", material.into())?;
 <tr><td><strong>Unlit</strong></td><td><code>unlit</code></td><td>Albedo color only, no lighting</td></tr>
 <tr><td><strong>Metal/Rough</strong></td><td><code>metalrough</code></td><td>Metallic (red channel) and roughness (green channel)</td></tr>
 <tr><td><strong>Style Mask</strong></td><td><code>style</code></td><td>The entity style mask: each <code>style_mask</code> style in its own hue, unstyled pixels grey (needs post-processing; see <a href="stylize-passes.html#the-entity-style-mask">Stylize Passes</a>)</td></tr>
+<tr><td><strong>Style Edges</strong></td><td><code>edges</code></td><td>The ASCII style’s edges: each edge pixel by its source (depth, crease, styled outline) and each glyph cell’s decision with its edge length (needs post-processing; see <a href="stylize-passes.html#edges">Stylize Passes</a>)</td></tr>
 </tbody>
 </table>
 </div>
@@ -462,7 +534,7 @@ world.set_component(id, "material", material.into())?;
 <pre><code class="language-bash">flint render levels/tavern.scene.toml --output preview.png --width 1920 --height 1080
 </code></pre>
 <h2 id="technology"><a class="header" href="#technology">Technology</a></h2>
-<p>The rendering stack uses winit 0.30’s <code>ApplicationHandler</code> trait pattern (not the older event-loop closure style). wgpu 23 provides the GPU abstraction, selecting the best available backend (Vulkan, Metal, or DX12) at runtime.</p>
+<p>The rendering stack uses winit 0.30’s <code>ApplicationHandler</code> trait pattern (not the older event-loop closure style). wgpu 30 provides the GPU abstraction, selecting the best available backend (Vulkan, Metal, or DX12) at runtime.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="lighting.html">Lighting</a> — the light component, shadows, area lights, and the <code>[environment]</code> shading levers</li>

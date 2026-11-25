@@ -1,0 +1,264 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-script\src\api\data.rs`."><title>data.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_script" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_script\api/</div>data.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! The `data` module: TOML data files a script reads (item tables, level
+<a href=#2 id=2 data-nosnippet>2</a>//! lists), from the project root, parsed once per path and cached for the
+<a href=#3 id=3 data-nosnippet>3</a>//! session. Types are kept exactly: a TOML integer is an int, a float a
+<a href=#4 id=4 data-nosnippet>4</a>//! float. ADR 0116.
+<a href=#5 id=5 data-nosnippet>5</a>
+<a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span><span class="kw">super</span>::builder::kind::{Bool, Map <span class="kw">as </span>MapKind, Str};
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span><span class="kw">super</span>::builder::ScriptApi;
+<a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span><span class="kw">super</span>::convert::toml_to_dynamic;
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span><span class="kw">crate</span>::context::{LogLevel, ScriptCallContext, ScriptCommand};
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span>flint_core::vfs;
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span>rhai::Dynamic;
+<a href=#12 id=12 data-nosnippet>12</a>
+<a href=#13 id=13 data-nosnippet>13</a><span class="doccomment">/// Read and cache a TOML file from the project root, returning the whole
+<a href=#14 id=14 data-nosnippet>14</a>/// document as a map; `()` on failure, which is also logged.
+<a href=#15 id=15 data-nosnippet>15</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>load_data(c: <span class="kw-2">&amp;mut </span>ScriptCallContext, path: <span class="kw-2">&amp;</span>str, reload: bool) -&gt; Dynamic {
+<a href=#16 id=16 data-nosnippet>16</a>    <span class="kw">let </span>full = c.project_root_holding(<span class="string">"load_data"</span>, path).join(path);
+<a href=#17 id=17 data-nosnippet>17</a>    <span class="kw">let </span>key = full.to_string_lossy().to_string();
+<a href=#18 id=18 data-nosnippet>18</a>    <span class="kw">if </span>reload {
+<a href=#19 id=19 data-nosnippet>19</a>        c.data_cache.remove(<span class="kw-2">&amp;</span>key);
+<a href=#20 id=20 data-nosnippet>20</a>    }
+<a href=#21 id=21 data-nosnippet>21</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(v) = c.data_cache.get(<span class="kw-2">&amp;</span>key) {
+<a href=#22 id=22 data-nosnippet>22</a>        <span class="kw">return </span>toml_to_dynamic(v.clone());
+<a href=#23 id=23 data-nosnippet>23</a>    }
+<a href=#24 id=24 data-nosnippet>24</a>    <span class="kw">let </span>parsed = vfs::read_to_string(<span class="kw-2">&amp;</span>full)
+<a href=#25 id=25 data-nosnippet>25</a>        .map_err(|e| e.to_string())
+<a href=#26 id=26 data-nosnippet>26</a>        .and_then(|text| text.parse::&lt;toml::Value&gt;().map_err(|e| e.to_string()));
+<a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">match </span>parsed {
+<a href=#28 id=28 data-nosnippet>28</a>        <span class="prelude-val">Ok</span>(v) =&gt; {
+<a href=#29 id=29 data-nosnippet>29</a>            <span class="kw">let </span>d = toml_to_dynamic(v.clone());
+<a href=#30 id=30 data-nosnippet>30</a>            c.data_cache.insert(key, v);
+<a href=#31 id=31 data-nosnippet>31</a>            d
+<a href=#32 id=32 data-nosnippet>32</a>        }
+<a href=#33 id=33 data-nosnippet>33</a>        <span class="prelude-val">Err</span>(e) =&gt; {
+<a href=#34 id=34 data-nosnippet>34</a>            <span class="kw">let </span>message = <span class="macro">format!</span>(<span class="string">"load_data('{}') failed (resolved to {}): {}"</span>, path, key, e);
+<a href=#35 id=35 data-nosnippet>35</a>            <span class="macro">tracing::warn!</span>(<span class="string">"{}"</span>, message);
+<a href=#36 id=36 data-nosnippet>36</a>            c.commands.push(ScriptCommand::Log {
+<a href=#37 id=37 data-nosnippet>37</a>                level: LogLevel::Warn,
+<a href=#38 id=38 data-nosnippet>38</a>                message,
+<a href=#39 id=39 data-nosnippet>39</a>            });
+<a href=#40 id=40 data-nosnippet>40</a>            Dynamic::UNIT
+<a href=#41 id=41 data-nosnippet>41</a>        }
+<a href=#42 id=42 data-nosnippet>42</a>    }
+<a href=#43 id=43 data-nosnippet>43</a>}
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>register(api: <span class="kw-2">&amp;mut </span>ScriptApi) {
+<a href=#46 id=46 data-nosnippet>46</a>    <span class="kw">let </span><span class="kw-2">mut </span>m = api.module(<span class="string">"data"</span>);
+<a href=#47 id=47 data-nosnippet>47</a>
+<a href=#48 id=48 data-nosnippet>48</a>    m.func(
+<a href=#49 id=49 data-nosnippet>49</a>        <span class="string">"load_data"</span>,
+<a href=#50 id=50 data-nosnippet>50</a>        <span class="string">"A TOML data file from the project root, parsed once and cached for the session."</span>,
+<a href=#51 id=51 data-nosnippet>51</a>    )
+<a href=#52 id=52 data-nosnippet>52</a>    .arg(<span class="string">"path"</span>, Str)
+<a href=#53 id=53 data-nosnippet>53</a>    .returns(
+<a href=#54 id=54 data-nosnippet>54</a>        MapKind,
+<a href=#55 id=55 data-nosnippet>55</a>        <span class="string">"the document as a map; () when it is missing or doesn't parse (logged)"</span>,
+<a href=#56 id=56 data-nosnippet>56</a>    )
+<a href=#57 id=57 data-nosnippet>57</a>    .run(|call, (path,)| load_data(call.ctx(), <span class="kw-2">&amp;</span>path, <span class="bool-val">false</span>));
+<a href=#58 id=58 data-nosnippet>58</a>
+<a href=#59 id=59 data-nosnippet>59</a>    m.func(
+<a href=#60 id=60 data-nosnippet>60</a>        <span class="string">"load_data"</span>,
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="string">"A TOML data file from the project root; reload true reads it again in place of the cached parse."</span>,
+<a href=#62 id=62 data-nosnippet>62</a>    )
+<a href=#63 id=63 data-nosnippet>63</a>    .arg(<span class="string">"path"</span>, Str)
+<a href=#64 id=64 data-nosnippet>64</a>    .arg(<span class="string">"reload"</span>, Bool)
+<a href=#65 id=65 data-nosnippet>65</a>    .returns(
+<a href=#66 id=66 data-nosnippet>66</a>        MapKind,
+<a href=#67 id=67 data-nosnippet>67</a>        <span class="string">"the document as a map; () when it is missing or doesn't parse (logged)"</span>,
+<a href=#68 id=68 data-nosnippet>68</a>    )
+<a href=#69 id=69 data-nosnippet>69</a>    .run(|call, (path, reload)| load_data(call.ctx(), <span class="kw-2">&amp;</span>path, reload));
+<a href=#70 id=70 data-nosnippet>70</a>}
+<a href=#71 id=71 data-nosnippet>71</a>
+<a href=#72 id=72 data-nosnippet>72</a><span class="attr">#[cfg(test)]
+<a href=#73 id=73 data-nosnippet>73</a></span><span class="kw">mod </span>tests {
+<a href=#74 id=74 data-nosnippet>74</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#75 id=75 data-nosnippet>75</a>    <span class="kw">use </span>rhai::{Array, Map};
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">use </span>std::sync::Arc;
+<a href=#77 id=77 data-nosnippet>77</a>
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="doccomment">/// `load_data` and `load_ui` paths are from the project root (ADR
+<a href=#79 id=79 data-nosnippet>79</a>    /// 0114): the same file from a scene in `scenes/` and from one two
+<a href=#80 id=80 data-nosnippet>80</a>    /// folders deep, which used to look under `scenes/`.
+<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="attr">#[test]
+<a href=#82 id=82 data-nosnippet>82</a>    </span><span class="kw">fn </span>test_root_paths_are_from_the_project_root_at_any_depth() {
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">use </span>flint_core::project::Project;
+<a href=#84 id=84 data-nosnippet>84</a>        <span class="kw">use </span>flint_core::vfs::{<span class="self">self</span>, MemorySource};
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="kw">let </span><span class="kw-2">mut </span>files = MemorySource::new();
+<a href=#86 id=86 data-nosnippet>86</a>        files.insert(<span class="string">"game/flint.toml"</span>, <span class="string">"[project]\nid = \"g\"\n"</span>);
+<a href=#87 id=87 data-nosnippet>87</a>        files.insert(<span class="string">"game/data/x.toml"</span>, <span class="string">"n = 7\n"</span>);
+<a href=#88 id=88 data-nosnippet>88</a>        files.insert(<span class="string">"game/scenes/a.scene.toml"</span>, <span class="string">""</span>);
+<a href=#89 id=89 data-nosnippet>89</a>        files.insert(<span class="string">"game/scenes/act1/deep/b.scene.toml"</span>, <span class="string">""</span>);
+<a href=#90 id=90 data-nosnippet>90</a>        <span class="comment">// TEMPORARY (one release): a file only where the root used to be
+<a href=#91 id=91 data-nosnippet>91</a>        // guessed for the deep scene is still read
+<a href=#92 id=92 data-nosnippet>92</a>        </span>files.insert(<span class="string">"game/scenes/act1/data/old.toml"</span>, <span class="string">"n = 3\n"</span>);
+<a href=#93 id=93 data-nosnippet>93</a>        <span class="comment">// No marker: the scene folder's parent, as before
+<a href=#94 id=94 data-nosnippet>94</a>        </span>files.insert(<span class="string">"loose/levels/c.scene.toml"</span>, <span class="string">""</span>);
+<a href=#95 id=95 data-nosnippet>95</a>        files.insert(<span class="string">"loose/data/x.toml"</span>, <span class="string">"n = 9\n"</span>);
+<a href=#96 id=96 data-nosnippet>96</a>        vfs::scoped(Arc::new(files), || {
+<a href=#97 id=97 data-nosnippet>97</a>            <span class="kw">let </span>n = |scene: <span class="kw-2">&amp;</span>str, handed: bool, file: <span class="kw-2">&amp;</span>str| -&gt; <span class="prelude-ty">Option</span>&lt;i64&gt; {
+<a href=#98 id=98 data-nosnippet>98</a>                <span class="kw">let </span><span class="kw-2">mut </span>c = ScriptCallContext::new();
+<a href=#99 id=99 data-nosnippet>99</a>                c.current_scene_path = scene.to_string();
+<a href=#100 id=100 data-nosnippet>100</a>                <span class="comment">// With the project handed in by the host, and found from
+<a href=#101 id=101 data-nosnippet>101</a>                // the scene path when it wasn't
+<a href=#102 id=102 data-nosnippet>102</a>                </span><span class="kw">if </span>handed {
+<a href=#103 id=103 data-nosnippet>103</a>                    c.project = <span class="prelude-val">Some</span>(Project::for_scene(std::path::Path::new(scene)));
+<a href=#104 id=104 data-nosnippet>104</a>                }
+<a href=#105 id=105 data-nosnippet>105</a>                <span class="kw">let </span>d = load_data(<span class="kw-2">&amp;mut </span>c, file, <span class="bool-val">false</span>);
+<a href=#106 id=106 data-nosnippet>106</a>                d.is_map().then(|| d.cast::&lt;Map&gt;()[<span class="string">"n"</span>].as_int().unwrap())
+<a href=#107 id=107 data-nosnippet>107</a>            };
+<a href=#108 id=108 data-nosnippet>108</a>            <span class="kw">for </span>handed <span class="kw">in </span>[<span class="bool-val">true</span>, <span class="bool-val">false</span>] {
+<a href=#109 id=109 data-nosnippet>109</a>                <span class="macro">assert_eq!</span>(
+<a href=#110 id=110 data-nosnippet>110</a>                    n(<span class="string">"game/scenes/a.scene.toml"</span>, handed, <span class="string">"data/x.toml"</span>),
+<a href=#111 id=111 data-nosnippet>111</a>                    <span class="prelude-val">Some</span>(<span class="number">7</span>)
+<a href=#112 id=112 data-nosnippet>112</a>                );
+<a href=#113 id=113 data-nosnippet>113</a>                <span class="macro">assert_eq!</span>(
+<a href=#114 id=114 data-nosnippet>114</a>                    n(<span class="string">"game/scenes/act1/deep/b.scene.toml"</span>, handed, <span class="string">"data/x.toml"</span>),
+<a href=#115 id=115 data-nosnippet>115</a>                    <span class="prelude-val">Some</span>(<span class="number">7</span>)
+<a href=#116 id=116 data-nosnippet>116</a>                );
+<a href=#117 id=117 data-nosnippet>117</a>                <span class="macro">assert_eq!</span>(
+<a href=#118 id=118 data-nosnippet>118</a>                    n(
+<a href=#119 id=119 data-nosnippet>119</a>                        <span class="string">"game/scenes/act1/deep/b.scene.toml"</span>,
+<a href=#120 id=120 data-nosnippet>120</a>                        handed,
+<a href=#121 id=121 data-nosnippet>121</a>                        <span class="string">"data/old.toml"
+<a href=#122 id=122 data-nosnippet>122</a>                    </span>),
+<a href=#123 id=123 data-nosnippet>123</a>                    <span class="prelude-val">Some</span>(<span class="number">3</span>)
+<a href=#124 id=124 data-nosnippet>124</a>                );
+<a href=#125 id=125 data-nosnippet>125</a>                <span class="macro">assert_eq!</span>(n(<span class="string">"game/scenes/a.scene.toml"</span>, handed, <span class="string">"data/old.toml"</span>), <span class="prelude-val">None</span>);
+<a href=#126 id=126 data-nosnippet>126</a>                <span class="macro">assert_eq!</span>(
+<a href=#127 id=127 data-nosnippet>127</a>                    n(<span class="string">"loose/levels/c.scene.toml"</span>, handed, <span class="string">"data/x.toml"</span>),
+<a href=#128 id=128 data-nosnippet>128</a>                    <span class="prelude-val">Some</span>(<span class="number">9</span>)
+<a href=#129 id=129 data-nosnippet>129</a>                );
+<a href=#130 id=130 data-nosnippet>130</a>            }
+<a href=#131 id=131 data-nosnippet>131</a>        });
+<a href=#132 id=132 data-nosnippet>132</a>    }
+<a href=#133 id=133 data-nosnippet>133</a>
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="attr">#[test]
+<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">fn </span>test_load_data_types_cache_and_missing() {
+<a href=#136 id=136 data-nosnippet>136</a>        <span class="kw">let </span>root = std::env::temp_dir().join(<span class="macro">format!</span>(
+<a href=#137 id=137 data-nosnippet>137</a>            <span class="string">"flint_data_test_{}_{}"</span>,
+<a href=#138 id=138 data-nosnippet>138</a>            std::process::id(),
+<a href=#139 id=139 data-nosnippet>139</a>            std::time::SystemTime::now()
+<a href=#140 id=140 data-nosnippet>140</a>                .duration_since(std::time::UNIX_EPOCH)
+<a href=#141 id=141 data-nosnippet>141</a>                .unwrap()
+<a href=#142 id=142 data-nosnippet>142</a>                .as_nanos()
+<a href=#143 id=143 data-nosnippet>143</a>        ));
+<a href=#144 id=144 data-nosnippet>144</a>        std::fs::create_dir_all(root.join(<span class="string">"data"</span>)).unwrap();
+<a href=#145 id=145 data-nosnippet>145</a>        std::fs::create_dir_all(root.join(<span class="string">"scenes"</span>)).unwrap();
+<a href=#146 id=146 data-nosnippet>146</a>        std::fs::write(root.join(<span class="string">"data/x.toml"</span>), <span class="string">"n = 7\nf = 1.5\nb = true\ns = \"hi\"\n[nested]\nk = 2\n[[list]]\nid = \"a\"\n[[list]]\nid = \"b\"\n"</span>).unwrap();
+<a href=#147 id=147 data-nosnippet>147</a>
+<a href=#148 id=148 data-nosnippet>148</a>        <span class="kw">let </span><span class="kw-2">mut </span>c = ScriptCallContext::new();
+<a href=#149 id=149 data-nosnippet>149</a>        c.current_scene_path = root
+<a href=#150 id=150 data-nosnippet>150</a>            .join(<span class="string">"scenes/x.scene.toml"</span>)
+<a href=#151 id=151 data-nosnippet>151</a>            .to_string_lossy()
+<a href=#152 id=152 data-nosnippet>152</a>            .to_string();
+<a href=#153 id=153 data-nosnippet>153</a>
+<a href=#154 id=154 data-nosnippet>154</a>        <span class="kw">let </span>d = load_data(<span class="kw-2">&amp;mut </span>c, <span class="string">"data/x.toml"</span>, <span class="bool-val">false</span>);
+<a href=#155 id=155 data-nosnippet>155</a>        <span class="macro">assert!</span>(d.is_map());
+<a href=#156 id=156 data-nosnippet>156</a>        <span class="kw">let </span>m = d.cast::&lt;Map&gt;();
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="macro">assert!</span>(m[<span class="string">"n"</span>].is_int());
+<a href=#158 id=158 data-nosnippet>158</a>        <span class="macro">assert_eq!</span>(m[<span class="string">"n"</span>].as_int().unwrap(), <span class="number">7</span>);
+<a href=#159 id=159 data-nosnippet>159</a>        <span class="macro">assert!</span>(m[<span class="string">"f"</span>].is_float());
+<a href=#160 id=160 data-nosnippet>160</a>        <span class="macro">assert!</span>(m[<span class="string">"b"</span>].as_bool().unwrap());
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="macro">assert_eq!</span>(m[<span class="string">"s"</span>].clone().into_string().unwrap(), <span class="string">"hi"</span>);
+<a href=#162 id=162 data-nosnippet>162</a>        <span class="macro">assert_eq!</span>(m[<span class="string">"nested"</span>].clone().cast::&lt;Map&gt;()[<span class="string">"k"</span>].as_int().unwrap(), <span class="number">2</span>);
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="macro">assert_eq!</span>(m[<span class="string">"list"</span>].clone().cast::&lt;Array&gt;().len(), <span class="number">2</span>);
+<a href=#164 id=164 data-nosnippet>164</a>        <span class="macro">assert_eq!</span>(c.data_cache.len(), <span class="number">1</span>);
+<a href=#165 id=165 data-nosnippet>165</a>
+<a href=#166 id=166 data-nosnippet>166</a>        <span class="comment">// Cached: the file can change on disk and the same parse comes back
+<a href=#167 id=167 data-nosnippet>167</a>        </span>std::fs::write(root.join(<span class="string">"data/x.toml"</span>), <span class="string">"n = 8\n"</span>).unwrap();
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>d2 = load_data(<span class="kw-2">&amp;mut </span>c, <span class="string">"data/x.toml"</span>, <span class="bool-val">false</span>);
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="macro">assert_eq!</span>(d2.cast::&lt;Map&gt;()[<span class="string">"n"</span>].as_int().unwrap(), <span class="number">7</span>);
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="comment">// ...until a reload is asked for
+<a href=#171 id=171 data-nosnippet>171</a>        </span><span class="kw">let </span>d3 = load_data(<span class="kw-2">&amp;mut </span>c, <span class="string">"data/x.toml"</span>, <span class="bool-val">true</span>);
+<a href=#172 id=172 data-nosnippet>172</a>        <span class="macro">assert_eq!</span>(d3.cast::&lt;Map&gt;()[<span class="string">"n"</span>].as_int().unwrap(), <span class="number">8</span>);
+<a href=#173 id=173 data-nosnippet>173</a>
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="comment">// Missing file: unit, and a warning queued for the game log
+<a href=#175 id=175 data-nosnippet>175</a>        </span><span class="kw">let </span>d4 = load_data(<span class="kw-2">&amp;mut </span>c, <span class="string">"data/missing.toml"</span>, <span class="bool-val">false</span>);
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="macro">assert!</span>(d4.is_unit());
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="macro">assert!</span>(c.commands.iter().any(|cmd| <span class="macro">matches!</span>(
+<a href=#178 id=178 data-nosnippet>178</a>            cmd,
+<a href=#179 id=179 data-nosnippet>179</a>            ScriptCommand::Log {
+<a href=#180 id=180 data-nosnippet>180</a>                level: LogLevel::Warn,
+<a href=#181 id=181 data-nosnippet>181</a>                ..
+<a href=#182 id=182 data-nosnippet>182</a>            }
+<a href=#183 id=183 data-nosnippet>183</a>        )));
+<a href=#184 id=184 data-nosnippet>184</a>
+<a href=#185 id=185 data-nosnippet>185</a>        <span class="kw">let _ </span>= std::fs::remove_dir_all(<span class="kw-2">&amp;</span>root);
+<a href=#186 id=186 data-nosnippet>186</a>    }
+<a href=#187 id=187 data-nosnippet>187</a>}
+</code></pre></div></section></main></body></html>

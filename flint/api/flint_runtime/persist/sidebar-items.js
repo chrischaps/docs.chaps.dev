@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["PersistentStore","SaveDebounce"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_SLOT","MAX_SLOT_NAME","META_KEY"],"enum":["Loaded"],"fn":["check_slot_name"],"struct":["CorruptSave","PersistentStore","SaveDebounce","SaveText"],"trait":["SaveBackend"]};

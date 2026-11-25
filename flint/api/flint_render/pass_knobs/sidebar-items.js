@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ADDS_INTO_ITS_TARGET","DRAWS_OVER_THE_FRAME","KEEPS_HISTORY","MAX_REPEAT"],"struct":["PassKnobs"]};

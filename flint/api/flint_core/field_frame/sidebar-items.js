@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["WAVELENGTH_MIN"],"struct":["BoilFrame","ShallowWoozeDraw"]};

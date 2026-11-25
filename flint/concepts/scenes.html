@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,14 +179,25 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="scenes"><a class="header" href="#scenes">Scenes</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>A scene in Flint is a TOML file that describes a collection of entities and their data. Scenes are the primary unit of content — they’re what you load, save, query, validate, and render.</p>
 <h2 id="file-format"><a class="header" href="#file-format">File Format</a></h2>
-<p>Scene files use the <code>.scene.toml</code> extension and have two sections:</p>
+<p>Scene files use the <code>.scene.toml</code> extension and have three kinds of section:</p>
 <pre><code class="language-toml"># Metadata
 [scene]
 name = "The Rusty Flint Tavern"
 version = "1.0"
 description = "A showcase scene demonstrating Flint engine capabilities"
+
+# Scene-level tables: settings of the scene as a whole
+[camera]
+position = [0, 4, 10]
+target = [0, 1, 0]
+
+[post_process]
+exposure = 1.2
 
 # Entity definitions
 [entities.main_hall]
@@ -203,11 +214,28 @@ archetype = "room"
 <tr><td><code>name</code></td><td>yes</td><td>Human-readable scene name</td></tr>
 <tr><td><code>version</code></td><td>yes</td><td>Format version (currently “1.0”)</td></tr>
 <tr><td><code>description</code></td><td>no</td><td>Optional description</td></tr>
-<tr><td><code>input_config</code></td><td>no</td><td>Path or name of an input config file for this scene (see <a href="physics-and-runtime.html#input-system">Input System</a>)</td></tr>
-<tr><td><code>preload_audio</code></td><td>no</td><td>Default <code>true</code>. When <code>false</code>, the player skips the blanket preload of every file under <code>audio/</code> at scene load, so a scene with a large audio folder starts instantly. Sounds named by <code>audio_source</code> components and music-session stems still load through their own paths; only the convenience preload for script-triggered sounds is skipped (ADR 0066, scene audio preload opt-out). See <a href="audio.html#preloading">Audio</a>.</td></tr>
+<tr><td><code>input_config</code></td><td>no</td><td>Path of an input config file for this scene, from the scene’s directory or any directory above it up to the project root (see <a href="physics-and-runtime.html#input-system">Input System</a>)</td></tr>
+<tr><td><code>preload_audio</code></td><td>no</td><td>Default <code>true</code>. When <code>false</code>, the player skips the blanket preload of every file under <code>audio/</code> at scene load, so a scene with a large audio folder starts instantly. Sounds named by <code>audio_source</code> components and music-session stems still load through their own paths; only the convenience preload for script-triggered sounds is skipped (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0066-scene-audio-preload-opt-out.md">ADR 0066</a>, scene audio preload opt-out). See <a href="audio.html#preloading">Audio</a>.</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="scene-level-tables"><a class="header" href="#scene-level-tables">Scene-level tables</a></h3>
+<p>Every other top-level table is a setting of the scene as a whole. The engine’s are:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Table</th><th>Holds</th><th>More</th></tr>
+</thead>
+<tbody>
+<tr><td><code>[camera]</code></td><td>the starting view: <code>position</code>, <code>target</code>, <code>fov</code>, <code>projection</code>, <code>ortho_height</code>, <code>near</code>, <code>far</code></td><td><code>flint schema camera</code></td></tr>
+<tr><td><code>[environment]</code></td><td><code>skybox</code>, ambient colours, scene-wide shading, <code>shadows</code>, <code>default_lights</code></td><td><a href="lighting.html">Lighting</a></td></tr>
+<tr><td><code>[post_process]</code></td><td>exposure, bloom, SSAO, fog, grading, and the stylize passes under <code>[post_process.styles.&lt;name&gt;]</code></td><td><a href="post-processing.html">Post-Processing</a></td></tr>
+<tr><td><code>[living]</code></td><td>what the scene says about all its living props</td><td><a href="procgen.html">Procedural Generation</a></td></tr>
+<tr><td><code>[wooze]</code></td><td>the wooze field and its <code>[[wooze.zone]]</code> entries</td><td><a href="procgen.html">Procedural Generation</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>Each is declared by a <code>[table.&lt;name&gt;]</code> schema and checked on every load: a key it doesn’t declare warns with the nearest name, and <strong>a top-level table no schema declares warns too</strong> (<code>[enviroment]</code>: did you mean <code>environment</code>?), where it used to be dropped without a word. A game adds tables of its own, such as <code>[weather]</code>, by declaring them in its schema layer; the loader keeps them as written and a player extension reads them. See <a href="schemas.html#scene-level-tables">Schemas: Scene-level tables</a>.</p>
 <h3 id="the-entities-tables"><a class="header" href="#the-entities-tables">The <code>[entities.*]</code> Tables</a></h3>
 <p>Each entity is a table under <code>[entities]</code>, keyed by its unique name:</p>
 <pre><code class="language-toml">[entities.front_door]
@@ -228,6 +256,72 @@ open_angle = 90.0
 <li><code>parent</code> — name of the parent entity (optional)</li>
 </ul>
 <p><strong>Component tables</strong> are nested under the entity. Each component name (e.g., <code>transform</code>, <code>door</code>, <code>bounds</code>) corresponds to a schema in <code>schemas/components/</code>.</p>
+<h3 id="a-key-belongs-to-the-header-above-it"><a class="header" href="#a-key-belongs-to-the-header-above-it">A key belongs to the header above it</a></h3>
+<p>TOML has no indentation and no closing brackets: every key after a <code>[table]</code> header belongs to that table, until the next header. A key meant for the top level, or for an earlier table, has to be written <em>above</em> the first header that would claim it. This is easy to get wrong, because the file still parses:</p>
+<pre><code class="language-toml">[font]
+file = "Tidepool.ttf"
+
+default_ramp = "classic"   # meant for the top level; TOML reads it as font.default_ramp
+</code></pre>
+<p>Move <code>default_ramp</code> above <code>[font]</code>. The same goes for <code>[entities.lamp]</code> followed by a key meant for the lamp’s <code>[entities.lamp.light]</code>: once the <code>light</code> header is written, every key below it is the light’s.</p>
+<p>What a misplaced key costs depends on the file:</p>
+<ul>
+<li><strong>Fixed-shape files say so.</strong> <code>.font.toml</code>, <code>.atlas.toml</code> and <code>fonts/fonts.toml</code> warn about every key they don’t read, naming the key, its table and the likeliest fix (#282):
+<pre><code class="language-text">fonts/hud.font.toml: unknown key `default_ramp` in [font], ignored; it is a top-level key,
+but TOML puts every key after a `[font]` header into that table, so move it above the header
+fonts/hud.font.toml: unknown key `spacng` in [font], ignored; did you mean `spacing`? (expected one of: ...)
+</code></pre>
+A single <code>[font]</code> in <code>fonts.toml</code>, where the format wants <code>[[font]]</code> entries, is called out the same way. Files read with strict parsing, such as <code>*.glyphs.toml</code>, palettes and a procgen spec’s <code>[living]</code> table, refuse an unknown key outright. A loader that reads a new fixed-shape format should describe it with <code>flint_core::toml_util::Shape</code> and log what <code>check_keys</code> returns.</li>
+<li><strong>Scenes are diagnosed.</strong> A component or scene-table field its schema doesn’t declare is an <code>unknown-field</code> warning at load, from <code>flint validate</code> and from <code>flint check</code>, with the nearest name (an error under <code>strict</code>). The exception is a component whose schema declares no fields, which is open. See <a href="schemas.html#scene-diagnostics">Scene Diagnostics</a>.</li>
+</ul>
+<h3 id="transforms"><a class="header" href="#transforms">Transforms</a></h3>
+<p>An entity’s <code>transform</code> places it in its parent’s frame (or the world’s):</p>
+<pre><code class="language-toml">[entities.tile.transform]
+position = [0, 0, -12]            # metres
+rotation = [0, 30, 0]             # Euler degrees (pitch, yaw, roll)
+rotation_quat = [0, 0.26, 0, 0.97] # optional [x, y, z, w]; wins over rotation
+scale = [1, 1, 1]
+shear = { xz = 0.25 }             # optional, see below
+</code></pre>
+<p>The matrix is <code>translate × rotate × shear × scale</code>: a point is scaled,
+then sheared, then rotated, then moved. A child’s world matrix is its
+parent’s times its own, so a child inherits a parent’s shear as it does
+its scale.</p>
+<p><strong>Shear</strong> (#625) is a table of up to six terms, <code>xy</code>, <code>xz</code>, <code>yx</code>, <code>yz</code>,
+<code>zx</code>, <code>zy</code>, where <code>ab</code> is how far <code>a</code> moves per unit of <code>b</code>:</p>
+<pre><code class="language-text">x' = x + xy·y + xz·z
+y' = y + yx·x + yz·z
+z' = z + zx·x + zy·y
+</code></pre>
+<p>A missing term is 0, and an entity without <code>shear</code> draws exactly as it did
+before shear existed. Shear is what a strip of ground needs to follow a
+curve without turning: <code>{ xz = s }</code> slides its far end sideways by <code>s</code>
+metres per metre while its near and far edges stay square to the road, so
+neighbouring strips meet edge to edge however wide they are. Turning
+(yawing) each strip instead swings its far corners through its
+neighbours. <a href="https://github.com/chrischaps/flint-examples/blob/main/shear_road.scene.toml"><code>flint-examples/shear_road.scene.toml</code></a> is a scanline road of 22 such
+tiles, each one entity with <code>{ xz, yz }</code> for the bend and the hill, and
+<a href="https://github.com/chrischaps/flint-examples/blob/main/shear_road_yawed.scene.toml"><code>flint-examples/shear_road_yawed.scene.toml</code></a> is the same road laid with yaw:</p>
+<p><img src="../images/shear-road.png" alt="A sunset road of sheared tiles, curving right then left, edges and lane line continuous"></p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Sheared (one entity a tile)</th><th>Yawed (the old way)</th></tr>
+</thead>
+<tbody>
+<tr><td><img src="../images/shear-road-overhead.png" alt="Overhead: the sheared road and its 120 m wide ground meet without a gap"></td><td><img src="../images/shear-road-yawed-overhead.png" alt="Overhead: the yawed tiles fan apart, sky showing through wedge-shaped gaps"></td></tr>
+</tbody>
+</table>
+</div>
+<p>Normals go through the inverse transpose of the full matrix, so a sheared
+surface is lit as the surface it became, and culling bounds are the
+sheared box’s. Scripts set it with <code>set_shear(id, #{xz: 0.25})</code>, read it
+with <code>get_shear(id)</code> and remove it with <code>clear_shear(id)</code>
+(<code>scripts/shear_road.rhai</code> re-lays the demo road every frame that way).
+Physics has no sheared bodies: a sheared rigidbody or collider warns once
+and is placed by the matrix’s rotation alone, as non-unit scale is.
+Loading warns on an unknown term (<code>xzz</code>) and on a shear that folds space
+flat (<code>xy = yx = 1</code>).</p>
 <h2 id="scene-operations"><a class="header" href="#scene-operations">Scene Operations</a></h2>
 <h3 id="creating-a-scene"><a class="header" href="#creating-a-scene">Creating a Scene</a></h3>
 <pre><code class="language-bash">flint scene create levels/tavern.scene.toml --name "The Tavern"
@@ -242,14 +336,14 @@ open_angle = 90.0
 <p>The <code>flint-scene</code> crate handles serialization. Scenes are loaded into the ECS world as entities with dynamic components, and saved back to TOML with stable ordering.</p>
 <p>When a scene is loaded:</p>
 <ol>
-<li>The TOML is parsed into a scene structure</li>
-<li>Each entity definition creates an ECS entity with a stable <code>EntityId</code></li>
+<li>The TOML is parsed into a scene structure. A file that is not TOML is an error that names the file as well as the line</li>
+<li>Each entity definition creates an ECS entity with a stable <code>EntityId</code>, in name order, so the ids are the same every load</li>
 <li>If the entity names an archetype, the archetype’s <code>defaults</code> are written in first for every component the entity did not author itself</li>
-<li>Each authored component is validated against its component schema. Failures are <strong>warnings, not errors</strong>: the loader logs <code>[scene] entity '&lt;name&gt;' component '&lt;comp&gt;': &lt;reason&gt;</code> through <code>tracing</code> and keeps going. Without a tracing subscriber you will not see them, so a scene that loads is not necessarily a scene that validates. Run <code>flint validate</code> for an authoritative answer.</li>
+<li>Every entity is checked against the schemas in one pass: its archetype, each component and each field (see <a href="schemas.html#scene-diagnostics">Scene Diagnostics</a>). Nothing found here stops the load: the loader logs one summary line and the first five problems through <code>tracing</code>, as warnings, and keeps going. An unknown archetype gives the entity no defaults. A scene that loads is not necessarily a scene that validates: <code>flint validate</code> prints the whole list and fails on an error.</li>
 <li>The authored data is merged field-by-field into whatever the archetype put there (see <a href="schemas.html">Schemas</a>)</li>
-<li>For every component the entity explicitly lists, any field that has a <code>default</code> in its component schema and is still unset is filled in. Defaults are applied only to components the entity wrote a table for, not to archetype-required components it left out entirely, and validation in step 4 ran on the authored data <em>before</em> defaults landed, so a missing required field still warns even though a default will fill it.</li>
+<li>For every component the entity explicitly lists, any field that has a <code>default</code> in its component schema and is still unset is filled in. Defaults are applied only to components the entity wrote a table for, not to archetype-required components it left out entirely. Step 4 knows about them: a <code>required</code> field that an archetype default or the field’s own <code>default</code> will fill is not reported as missing.</li>
 <li>Parent-child relationships are established</li>
-<li>The entity ID counter is adjusted to be above any existing ID (preventing collisions on subsequent creates)</li>
+<li>The world’s id counter is past every entity’s id, so an entity spawned later never collides</li>
 </ol>
 <p>Step 6 is why scripts can read <code>get_field(id, "item", "enabled")</code> and get a bool rather than <code>()</code> even when the scene author never wrote the field.</p>
 <p>When a scene is saved:</p>
@@ -266,6 +360,7 @@ open_angle = 90.0
 <li>The renderer picks up the new state on the next frame</li>
 </ol>
 <p>This approach is simple and correct — there’s no incremental diffing that could get out of sync. For the scene sizes Flint targets, re-parsing is fast enough.</p>
+<p>A user style’s files are the exception (#429). Saving a <code>.wgsl</code> or <code>.shader.toml</code> in a <code>styles/</code> folder the scene searches doesn’t reload the scene: the style rebuilds its shader in place, and only a changed description, whose parameters the scene’s <code>[post_process.styles.&lt;name&gt;]</code> has to be read against again, reloads it (<a href="stylize-passes.html">User-authored styles</a>).</p>
 <h2 id="scene-as-source-of-truth"><a class="header" href="#scene-as-source-of-truth">Scene as Source of Truth</a></h2>
 <p>A key design decision: <strong>the scene file is the source of truth</strong>, not the in-memory state. This means:</p>
 <ul>
@@ -276,7 +371,7 @@ open_angle = 90.0
 </ul>
 <p>The CLI commands (<code>entity create</code>, <code>entity delete</code>) modify the scene file, and the in-memory world loads from that file. The viewer watches the file, not the internal state.</p>
 <h2 id="example-the-showcase-scene"><a class="header" href="#example-the-showcase-scene">Example: The Showcase Scene</a></h2>
-<p>The demo scene <code>demo/showcase.scene.toml</code> demonstrates the full format:</p>
+<p>The demo scene <a href="https://github.com/chrischaps/flint-examples/blob/main/showcase.scene.toml"><code>flint-examples/showcase.scene.toml</code></a> demonstrates the full format:</p>
 <pre><code class="language-toml">[scene]
 name = "The Rusty Flint Tavern"
 version = "1.0"
@@ -330,7 +425,7 @@ position = [-5, 0, 0]
 <h2 id="prefabs"><a class="header" href="#prefabs">Prefabs</a></h2>
 <p>Prefabs are reusable entity group templates that reduce scene file duplication. A prefab defines a set of entities in a <code>.prefab.toml</code> file, and scenes instantiate them with variable substitution and optional overrides.</p>
 <h3 id="defining-a-prefab"><a class="header" href="#defining-a-prefab">Defining a Prefab</a></h3>
-<p>Prefab files live in the <code>prefabs/</code> directory and follow the same entity format as scenes, with a <code>[prefab]</code> metadata header:</p>
+<p>Prefab files live in a <code>prefabs/</code> folder, beside the scene or beside any directory above it up to the project root (the nearest of a name wins; <a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>), and follow the same entity format as scenes, with a <code>[prefab]</code> metadata header. A template that isn’t found fails the load with every path tried.</p>
 <pre><code class="language-toml">[prefab]
 name = "kart"
 description = "Racing kart with body, wheels, and driver"
@@ -378,12 +473,7 @@ position = [3, 0, -5]
 <h3 id="override-deep-merge"><a class="header" href="#override-deep-merge">Override Deep Merge</a></h3>
 <p>Overrides are merged at the field level, not the component level. If a prefab template defines a component with five fields and an override specifies one field, only that one field is replaced — the other four are preserved from the template.</p>
 <h3 id="path-resolution"><a class="header" href="#path-resolution">Path Resolution</a></h3>
-<p>The loader searches for prefab templates in:</p>
-<ol>
-<li><code>&lt;scene_directory&gt;/prefabs/</code></li>
-<li><code>&lt;scene_directory&gt;/../prefabs/</code></li>
-</ol>
-<p>This means a <code>prefabs/</code> directory at the project root is found when loading scenes from <code>scenes/</code>.</p>
+<p>The loader finds a prefab template by <a href="assets.html#where-the-engine-looks-for-a-file">the engine’s one search</a> (kind <code>prefabs</code>): <code>prefabs/</code> beside the scene, then beside each directory above it up to the project root, then the engine’s. A <code>prefabs/</code> directory at the project root is found from a scene at any depth.</p>
 <h3 id="previewing-prefabs"><a class="header" href="#previewing-prefabs">Previewing Prefabs</a></h3>
 <p>Use the CLI to visually inspect a prefab template:</p>
 <pre><code class="language-bash">flint prefab view prefabs/kart.prefab.toml --schemas schemas
@@ -395,24 +485,46 @@ position = [3, 0, -5]
 <pre><code class="language-toml">[entities.track_path]
 
 [entities.track_path.spline]
-source = "oval_plus.spline.toml"
+file = "oval_plus.spline.toml"
 </code></pre>
-<p>The engine loads the <code>.spline.toml</code> file, samples it into a dense point array stored as the <code>spline_data</code> ECS component, and makes it available for script queries via the <a href="scripting.html#spline-api">Spline API</a>.</p>
+<p><code>file</code> is found like any file a scene names: beside the scene, then beside each folder up to the project root. The engine loads the <code>.spline.toml</code> file, samples it into a dense point array stored as the <code>spline_data</code> ECS component, and makes it available for script queries via the <a href="scripting.html#spline-api">Spline API</a>.</p>
 <h3 id="spline-meshes"><a class="header" href="#spline-meshes">Spline Meshes</a></h3>
-<p>The <code>spline_mesh</code> component generates geometry by sweeping a rectangular cross-section along a spline:</p>
+<p>The <code>spline_mesh</code> component generates geometry by sweeping a cross-section along a spline. The simplest is a box, <code>width</code> across and <code>height</code> tall:</p>
 <pre><code class="language-toml">[entities.road_surface]
 
 [entities.road_surface.spline_mesh]
-spline = "track_path"
+spline = "track_path"        # the entity with the `spline`
 width = 12.0
 height = 0.3
-offset_y = -0.15
-
-[entities.road_surface.material]
-base_color = [0.3, 0.3, 0.3]
+offset = [0.0, -0.15]        # [right, up] from the path, in metres
+color = [0.3, 0.3, 0.3, 1.0]
 roughness = 0.8
+texture = "textures/asphalt.png"
+texture_length = 6.0         # metres of road per texture repeat
 </code></pre>
-<p>One spline can feed multiple mesh entities (road surface, walls, guardrails) with different cross-section dimensions and materials.</p>
+<p>Any other shape is a <code>profile</code>: a polygon of <code>[right, up]</code> points in metres, in place of <code>width</code> and <code>height</code>.</p>
+<pre><code class="language-toml">[entities.hand_rail.spline_mesh]
+spline = "track_path"
+profile = [[0.05, 0.0], [0.035, 0.035], [0.0, 0.05], [-0.035, 0.035],
+           [-0.05, 0.0], [-0.035, -0.035], [0.0, -0.05], [0.035, -0.035]]
+smooth = true                # shade it round: a tube
+offset = [-6.5, 0.9]
+color = [0.86, 0.64, 0.3, 1.0]
+metallic = 1.0
+collider = false
+</code></pre>
+<ul>
+<li>A <strong>closed</strong> profile (the default) is a solid. Its faces look outward whichever way round the points are listed, and it is capped where the sweep starts and stops: the ends of an open spline and both sides of every gap. A concave profile (an I-beam, an L) is capped correctly.</li>
+<li><code>profile_closed = false</code> makes it an <strong>open</strong> surface: no closing edge and no caps. It faces to the left of the order the points are listed in, so a road listed from left to right faces up, and a U listed that way faces into its channel.</li>
+<li><code>smooth = true</code> shades it round, each point’s normal the average of its two edges’, with texture u running once around the profile. Flat (the default) gives each edge its own normal, and u runs 0..1 across each face, read upward on a wall so the walls on both sides of a road show their texture standing up.</li>
+</ul>
+<p><img src="../images/sweep-garden.png" alt="flint-examples/sweep_garden.scene.toml: one banked loop with a box path, striped kerbs, a brass tube and an open gutter, climbing to a gap"></p>
+<p>One spline can feed multiple mesh entities (road surface, walls, guardrails) with different cross-sections and colours. The mesh’s look is the component’s own fields (<code>color</code>, <code>stripe_color</code>, <code>metallic</code>, <code>roughness</code>, <code>texture</code>, <code>normal_texture</code>), and it comes with a triangle-mesh collider unless <code>collider = false</code>. <code>chunk_size</code> splits a long sweep into child entities; the texture and the stripes run on across them. <code>flint schema spline_mesh</code> lists every field with its fallback; <code>spline</code> is required, and <code>width</code> and <code>height</code> unless there is a <code>profile</code>. The mesh is built in world space, so leave the entity’s transform at the origin. <a href="https://github.com/chrischaps/flint-examples/blob/main/sweep_garden.scene.toml"><code>flint-examples/sweep_garden.scene.toml</code></a> sweeps six shapes along one loop.</p>
+<p>A spline file with a mistake is named with its line and column, by <code>flint check</code> (<code>bad-spline</code>) and in the warning a render or the player logs:</p>
+<pre><code>splines/ring.spline.toml: 1 error
+  error[bad-spline] 10:1: missing field `position`
+</code></pre>
+<p>To make one model of a swept shape, without a spline file or a collider, use the <a href="procgen.html#sweep_v1"><code>sweep_v1</code></a> procgen generator: it is the same sweep.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="../getting-started/first-scene.html">Your First Scene</a> — hands-on guide to building a scene</li>
@@ -426,7 +538,7 @@ roughness = 0.8
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../concepts/schemas.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../concepts/packages.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -440,7 +552,7 @@ roughness = 0.8
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../concepts/schemas.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../concepts/packages.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="procedural-generation"><a class="header" href="#procedural-generation">Procedural Generation</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>procgen</code>, a standard package: a game has it unless its <code>[packages]</code> sets <code>procgen = false</code>. Living props and the wooze field (<code>living_prop</code>, <code>shallow_wooze</code>, <code>[living]</code>, <code>[wooze]</code> and their script modules) are the <code>living</code> package’s, a feature a game lists as <code>living = "*"</code> (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>The <code>flint-procgen</code> crate produces game-ready assets from small TOML specs: trees as glTF meshes with LOD chains, PBR texture sets from pattern parameters or a node graph, and skinned creatures from a bone hierarchy. Generation is deterministic (same spec, same seed, same bytes), runs from the CLI with <code>flint gen</code>, previews live in <code>flint edit</code>, and resolves on demand inside the player so a scene can reference a spec by name as if it were a file on disk.</p>
 <p>Procgen is the offline, rule-driven half of asset creation; <a href="ai-generation.html">AI asset generation</a> is the other half. They share the content store and the provenance sidecars.</p>
 <h2 id="a-spec"><a class="header" href="#a-spec">A Spec</a></h2>
@@ -228,14 +231,17 @@ target_triangles = 2000
 </tbody>
 </table>
 </div>
-<p>Every generator publishes a JSON Schema for its <code>params</code> table, which is what the previewer uses to build its parameter editor and what <code>flint gen</code> checks a spec against before it runs (<code>flint_procgen::lint_params</code>). A key the generator would silently ignore is a warning: one that isn’t in the schema (usually a typo, so the nearest key is suggested), or one that only applies in another mode. A schema marks those with <code>"x-when": { "pattern": ["voronoi_brick"] }</code> (the texture’s patterns) or <code>"x-when": { "branch_method": ["space_colonization"] }</code> (the tree’s growth methods); the previewer hides such fields and leaves them out when it saves. A key marked <code>"deprecated": true</code> is warned about with its reason. <code>--strict</code> turns these warnings into an error. Every key carries a one-line <code>description</code>, which the previewer shows when you hover the field.</p>
+<p>Every generator publishes a JSON Schema for its <code>params</code> table, which is what the previewer uses to build its parameter editor and what <code>flint gen</code> checks a spec against before it runs (<code>flint_procgen::validate_params</code>, the one validator for specs written by hand and by the AI layer, #718). <code>flint gen --list-generators</code> names every generator a spec may use (its output, revision, how many parameters it takes and whether it can live), and <code>flint gen --describe &lt;generator&gt;</code> prints each parameter’s type, range, default and what it does, grouped by the mode that reads it, and under a key that holds tables, the keys of those tables by their path (<code>limb_chains[].segments[].length</code>, <code>materials.&lt;name&gt;.roughness</code>), marking the ones a table must have; for <code>texture_v1</code> it lists every pipeline op too, with its parameters and the channels it reads and writes. <code>--json</code> gives the schema itself, <code>--markdown</code> the tables of the crate README’s catalog. A value the generator can’t use is an error, and nothing is generated: a wrong type, a number outside its range, a string that isn’t one of the choices or a colour, a required key that’s missing, each named by its path and what it allows. A key the generator would silently ignore is a warning: one that isn’t in the schema (usually a typo, so the nearest key is suggested), or one that only applies in another mode. A schema marks those with <code>"x-when": { "pattern": ["voronoi_brick"] }</code> (the texture’s patterns) or <code>"x-when": { "branch_method": ["space_colonization"] }</code> (the tree’s growth methods); the previewer hides such fields and leaves them out when it saves. A key marked <code>"deprecated": true</code> is warned about with its reason. <code>--strict</code> turns these warnings into an error. Every key carries a one-line <code>description</code>, which the previewer shows when you hover the field.</p>
 <p>The check reaches inside nested tables too. Each <code>[[params.ops]]</code> entry of a texture pipeline is held to its op type’s own schema (<code>flint_procgen::op_schema</code>: the op’s knobs plus <code>type</code>, <code>id</code> and <code>inputs</code>), and so are a <code>color_ramp</code>’s stops and a creature’s <code>[params.materials.&lt;name&gt;]</code> tables. The warning names the key by its path:</p>
 <pre><code>warning: stone_wall.procgen.toml: `mortar_treshold` is not a parameter of this generator (did you mean `mortar_threshold`?)
 warning: stone_wall.procgen.toml: `cell_count` is ignored: it only applies when pattern is "voronoi_brick", and this spec has pattern = "perlin_organic"
 warning: tavern_brick.procgen.toml: `ops[0].colums` is not a parameter of the brick_grid op (did you mean `columns`?)
+error: bad_bricks.procgen.toml: `ops[2].columns` should be an integer in the range [1, inf), not a string
+error: bad_oak.procgen.toml: `leaf_density` = 1.6 is outside the allowed range [0, 1]; the nearest allowed value is 1
 </code></pre>
+<p>The same check runs wherever a spec is read. <code>flint validate</code> and <code>flint check</code> hold every spec a scene’s models and textures are made from to it (<code>spec-param</code>: an error for a value, a warning for an ignored key, on the spec’s file with the parameter’s path as its field), the runtime resolver logs a warning the first time a spec is asked for, and the AI layer’s <code>repair_params</code> fixes what it reports. <code>flint gen</code>, <code>flint check</code> and the resolver all resolve a spec’s <code>generator</code> with <code>GeneratorRegistry::with_built_ins()</code> (the built-ins and <code>mock</code>), so the three accept the same names.</p>
 <h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
-<p>Four commented specs in <code>specs/examples/</code> are the place to start: each opens by saying how its generator thinks, and notes every key that isn’t obvious.</p>
+<p>Six commented specs in <code>specs/examples/</code> are the place to start: each opens by saying how its generator thinks, and notes every key that isn’t obvious.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -243,18 +249,21 @@ warning: tavern_brick.procgen.toml: `ops[0].colums` is not a parameter of the br
 </thead>
 <tbody>
 <tr><td><code>oak_tree</code></td><td>A broad oak, three LODs</td><td><code>tree_v1</code> with the built-in L-system</td></tr>
+<tr><td><code>oak_living</code></td><td>The same oak as a <a href="#living-props">living prop</a></td><td>A <code>[living]</code> table</td></tr>
 <tr><td><code>pine_tree</code></td><td>A Scots pine, three LODs</td><td><code>tree_v1</code> with space colonization in a <code>cone</code> crown</td></tr>
 <tr><td><code>stone_wall</code></td><td>Fieldstone in mortar, three tiling maps</td><td><code>texture_v1</code>, the <code>voronoi_brick</code> pattern</td></tr>
 <tr><td><code>wood_plank</code></td><td>Oak floorboards, three maps</td><td><code>texture_v1</code>, a pipeline of ops</td></tr>
+<tr><td><code>brass_coil</code></td><td>A brass tube coiled up a helix</td><td><code>sweep_v1</code>, a smooth profile on an inline path</td></tr>
 </tbody>
 </table>
 </div>
 <p><img src="../images/procgen-examples.png" alt="The four example specs in one scene: the oak and the pine, the stone wall behind, a deck of the wood planks"></p>
-<p><em>The four examples together, from <code>flint gen</code> and <code>flint render</code>. The trees were generated without their <code>[[lod]]</code> tables, because a GLB’s LOD levels currently all draw at once (<a href="https://github.com/chrischaps/Flint/issues/193">#193</a>).</em></p>
+<p><em>The four examples together, from <code>flint gen</code> and <code>flint render</code>. The trees in this capture were generated without their <code>[[lod]]</code> tables, from before a GLB’s levels were told apart: since <a href="https://github.com/chrischaps/Flint/issues/193">#193</a> a scene that places one draws a single level by distance (see <a href="rendering.html#levels-of-detail-and-draw-distance">Levels of detail</a>).</em></p>
 <p>The crate’s <a href="https://github.com/chrischaps/Flint/blob/main/crates/flint-procgen/README.md">README</a> holds the full parameter catalog, generated from the schemas, and its <a href="https://github.com/chrischaps/Flint/blob/main/crates/flint-procgen/CONTRIBUTING.md">CONTRIBUTING guide</a> builds a new generator from scratch.</p>
+<p>A game can add generators of its own without touching the engine: its binary registers them through a player extension’s <code>register_generators</code>, and its specs then name them like any of the ones below (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0119-game-generators-through-player-extensions.md">ADR 0119</a>; <a href="../guides/player-extensions.html#procgen-generators">Player Extensions: Procgen generators</a>).</p>
 <h2 id="generators"><a class="header" href="#generators">Generators</a></h2>
 <h3 id="tree_v1"><a class="header" href="#tree_v1"><code>tree_v1</code></a></h3>
-<p>Trunk, branches, leaves and bark in one pass. The trunk is a noise-displaced tapered tube (<code>trunk_height</code>, <code>trunk_radius_base</code>, <code>trunk_radius_top</code>, <code>trunk_segments</code>, <code>radial_segments</code>, <code>trunk_curve_noise</code>): it leaves the ground vertically at the origin and sways with a wavelength of about 0.6 of its height, <code>trunk_curve_noise</code> metres at most; a sway that would bend the tube tighter than its radius is scaled down until it fits. Branches come from one of two methods: <code>branch_method = "lsystem"</code> with <code>lsystem_iterations</code> and <code>lsystem_angle_variation</code>, its limbs reaching <code>crown_radius</code> from where they leave the trunk, or <code>"space_colonization"</code>, which grows toward attractor points filling a crown of <code>crown_shape</code> (<code>sphere</code>, <code>ellipsoid</code>, <code>hemisphere</code>, <code>box</code>, or <code>cone</code> for conifers: <code>crown_radius</code> wide at its floor, narrowing to a point <code>crown_radius * crown_height_ratio</code> above it), <code>crown_radius</code> and <code>crown_height_ratio</code>. Either way limbs leave the trunk all the way from <code>branch_start</code> (a fraction of its height, default 0.6) up to the tip: the L-system spreads its scaffold limbs over that stretch, biggest lowest, and space colonization may sprout from any of it, its crown resting on that height. A side limb is at most 0.7 of the trunk’s thickness where it leaves; only the limb carrying on from the tip may match it. Its growth is set by <code>num_attraction_points</code>, <code>influence_distance</code> (how far a point pulls), <code>kill_distance</code> (how close a branch must come to consume it) and <code>step_size</code>. Branch radii follow the pipe model, <code>r_parent^n = sum(r_child^n)</code>, with <code>n = branch_pipe_exponent</code> (2 is da Vinci’s rule; around 3 keeps twigs sturdier). <code>cargo run -p flint-procgen --example colonization_gallery</code> grows one tree per crown shape. With the L-system, <code>lsystem_iterations</code> (the branching depth), <code>branch_angle_min/max</code>, <code>lsystem_angle_variation</code>, <code>branch_length_falloff</code> and <code>branch_radius_falloff</code> shape the hierarchy; with either method <code>branch_radial_segments</code> sets the sides of the thickest limbs. <code>branch_levels</code> is deprecated: nothing ever read it. Segments that carry on from one another are swept as one tube per limb, so bends share a ring and the bark runs unbroken through them; each tip tapers and is capped, thinner limbs get fewer sides (down to three), and the bark map wraps once around a limb’s base with square texels along it, as on the trunk. Leaves are <code>leaf_style = "billboard"</code> quads facing along their branch, or <code>"mesh"</code> diamonds tilted off it, placed <code>leaves_per_tip</code> at a <code>leaf_density</code> fraction of the branch tips plus <code>leaf_along_branch_density</code> along branches deeper than <code>leaf_along_branch_min_depth</code>, with <code>leaf_size</code>, <code>leaf_size_variation</code> and <code>leaf_spread_radius</code>. Each leaf is a two-sided card (a back face with its own normal), so it shows from both sides under back-face culling. Leaves come in <code>leaf_shades</code> shades (default 4, at most 8), each its own material: <code>leaf_color_base</code> tinted by <code>leaf_season</code> (0 the base colour, 0.4 yellow, 0.7 orange, 1.0 red), with the shades spread <code>leaf_season_variation</code> either side of it so a tree turns unevenly, and <code>leaf_color_variation</code> apart in lightness. Every leaf wears one shade. Bark gets a generated normal map (<code>bark_color_base</code>, <code>bark_roughness</code>, <code>bark_normal_strength</code>, <code>bark_normal_resolution</code>): vertical furrows crossed by short horizontal cracks, tiling around the trunk once at the base and repeating up it with square texels. The GLB embeds it as the bark material’s <code>normalTexture</code> (<code>bark_normal</code>). With <code>[[lod]]</code> levels the output is a mesh chain, exported to one GLB: LOD <em>n</em> is the <code>[[lod]]</code> with <code>level = n</code>, reduced from the full tree to its <code>target_triangles</code> (LOD 0 too, when it has an entry; without one it is the full tree). Bark and leaves are reduced apart, each keeping its share of the budget: the bark through quadric edge collapse, the leaves by dropping whole cards evenly through every cluster and growing the survivors to cover the same area. Every level keeps the bark material and the leaf shades.</p>
+<p>Trunk, branches, leaves and bark in one pass. The trunk is a noise-displaced tapered tube (<code>trunk_height</code>, <code>trunk_radius_base</code>, <code>trunk_radius_top</code>, <code>trunk_segments</code>, <code>radial_segments</code>, <code>trunk_curve_noise</code>): it leaves the ground vertically at the origin and sways with a wavelength of about 0.6 of its height, <code>trunk_curve_noise</code> metres at most; a sway that would bend the tube tighter than its radius is scaled down until it fits. Branches come from one of two methods: <code>branch_method = "lsystem"</code> with <code>lsystem_iterations</code> and <code>lsystem_angle_variation</code>, its limbs reaching <code>crown_radius</code> from where they leave the trunk, or <code>"space_colonization"</code>, which grows toward attractor points filling a crown of <code>crown_shape</code> (<code>sphere</code>, <code>ellipsoid</code>, <code>hemisphere</code>, <code>box</code>, or <code>cone</code> for conifers: <code>crown_radius</code> wide at its floor, narrowing to a point <code>crown_radius * crown_height_ratio</code> above it), <code>crown_radius</code> and <code>crown_height_ratio</code>. Either way limbs leave the trunk all the way from <code>branch_start</code> (a fraction of its height, default 0.6) up to the tip: the L-system spreads its scaffold limbs over that stretch, biggest lowest, and space colonization may sprout from any of it, its crown resting on that height. A side limb is at most 0.7 of the trunk’s thickness where it leaves; only the limb carrying on from the tip may match it. Its growth is set by <code>num_attraction_points</code>, <code>influence_distance</code> (how far a point pulls), <code>kill_distance</code> (how close a branch must come to consume it) and <code>step_size</code>. Branch radii follow the pipe model, <code>r_parent^n = sum(r_child^n)</code>, with <code>n = branch_pipe_exponent</code> (2 is da Vinci’s rule; around 3 keeps twigs sturdier). <code>cargo run -p flint-procgen --example colonization_gallery</code> grows one tree per crown shape. With the L-system, <code>lsystem_iterations</code> (the branching depth), <code>branch_angle_min/max</code>, <code>lsystem_angle_variation</code>, <code>branch_length_falloff</code> and <code>branch_radius_falloff</code> shape the hierarchy; with either method <code>branch_radial_segments</code> sets the sides of the thickest limbs. <code>branch_levels</code> is deprecated: nothing ever read it. Segments that carry on from one another are swept as one tube per limb, so bends share a ring and the bark runs unbroken through them; each tip tapers and is capped, thinner limbs get fewer sides (down to three), and the bark map wraps once around a limb’s base with square texels along it, as on the trunk. Leaves are <code>leaf_style = "billboard"</code> quads facing along their branch, or <code>"mesh"</code> diamonds tilted off it, placed <code>leaves_per_tip</code> at a <code>leaf_density</code> fraction of the branch tips plus <code>leaf_along_branch_density</code> along branches deeper than <code>leaf_along_branch_min_depth</code>, with <code>leaf_size</code>, <code>leaf_size_variation</code> and <code>leaf_spread_radius</code>. Each leaf is a two-sided card (a back face with its own normal), so it shows from both sides under back-face culling. Leaves come in <code>leaf_shades</code> shades (default 4, at most 8), each its own material: <code>leaf_color_base</code> tinted by <code>leaf_season</code> (0 the base colour, 0.4 yellow, 0.7 orange, 1.0 red), with the shades spread <code>leaf_season_variation</code> either side of it so a tree turns unevenly, and <code>leaf_color_variation</code> apart in lightness. Every leaf wears one shade. Bark gets a generated normal map (<code>bark_color_base</code>, <code>bark_roughness</code>, <code>bark_normal_strength</code>, <code>bark_normal_resolution</code>): vertical furrows crossed by short horizontal cracks, tiling around the trunk once at the base and repeating up it with square texels. The GLB embeds it as the bark material’s <code>normalTexture</code> (<code>bark_normal</code>). With <code>[[lod]]</code> levels the output is a mesh chain, exported to one GLB: LOD <em>n</em> is the <code>[[lod]]</code> with <code>level = n</code>, reduced from the full tree to its <code>target_triangles</code> (LOD 0 too, when it has an entry; without one it is the full tree). Bark and leaves are reduced apart, each keeping its share of the budget: the bark through quadric edge collapse, the leaves by dropping whole cards evenly through every cluster and growing the survivors to cover the same area. Every level keeps the bark material and the leaf shades. Placed in a scene, the GLB draws one level at a time, by the camera’s distance (<a href="rendering.html#levels-of-detail-and-draw-distance">Levels of detail</a>).</p>
 <h4 id="l-system-grammars"><a class="header" href="#l-system-grammars">L-system grammars</a></h4>
 <p>With <code>branch_method = "lsystem"</code>, the crown can also be written as a grammar in the notation of <em>The Algorithmic Beauty of Plants</em>. Name a built-in one with <code>lsystem_preset</code> (<code>fractal_plant</code>, <code>weed</code>, <code>stochastic_plant</code>, <code>bush</code>), or write your own with <code>lsystem_axiom</code> and <code>lsystem_rules</code>:</p>
 <pre><code class="language-toml">branch_method = "lsystem"
@@ -304,7 +313,7 @@ from_min = 0.0
 from_max = 0.3
 interpolation = "smootherstep"
 </code></pre>
-<p>The op set: <code>brick_grid</code>, <code>voronoi_grid</code>, <code>domain_warp</code>, <code>cell_height</code>, <code>cell_bulge</code>, <code>noise_layer</code>, <code>blend</code>, <code>mortar_groove</code>, <code>cell_color</code>, <code>mortar_color</code>, <code>derive_normal</code>, <code>cell_roughness</code>, <code>math</code>, <code>map_range</code>, <code>color_ramp</code>, <code>checker_texture</code>, <code>gradient_texture</code>, <code>wave_texture</code>, <code>white_noise</code>, <code>voronoi_texture</code>, <code>musgrave_texture</code>, <code>invert</code>, <code>brightness_contrast</code>, <code>hsv_adjust</code>, <code>gamma</code>, <code>clamp</code>, <code>blur</code>, <code>sharpen</code>, <code>edge_detect</code>, <code>edge_erode</code>. Each op has its own parameter schema; the texture pipeline editor exposes them all.</p>
+<p>The op set: <code>brick_grid</code>, <code>voronoi_grid</code>, <code>domain_warp</code>, <code>cell_height</code>, <code>cell_bulge</code>, <code>noise_layer</code>, <code>blend</code>, <code>mortar_groove</code>, <code>cell_color</code>, <code>mortar_color</code>, <code>derive_normal</code>, <code>cell_roughness</code>, <code>math</code>, <code>map_range</code>, <code>color_ramp</code>, <code>checker_texture</code>, <code>gradient_texture</code>, <code>wave_texture</code>, <code>white_noise</code>, <code>voronoi_texture</code>, <code>musgrave_texture</code>, <code>invert</code>, <code>brightness_contrast</code>, <code>hsv_adjust</code>, <code>gamma</code>, <code>clamp</code>, <code>blur</code>, <code>sharpen</code>, <code>edge_detect</code>, <code>edge_erode</code>. Each op is described once, by a descriptor beside its code that names its channels and every key’s default, range and help line; the texture pipeline editor’s panel and tooltips, <code>flint gen</code>’s typo warnings and the parser all read it, so a spec’s wrong type, unknown choice (<code>mode = "addd"</code>) or out-of-range number (<code>columns = 0</code>) is an error naming <code>ops[i].key</code>. Every op’s keys are in the <a href="https://github.com/chrischaps/flint/blob/main/crates/flint-procgen/README.md#texture-op-catalog">flint-procgen README’s op catalog</a>.</p>
 <h3 id="creature_v1"><a class="header" href="#creature_v1"><code>creature_v1</code></a></h3>
 <p>A skinned mesh from a data-driven skeleton. Everything anatomical is in the spec; the generator only knows bones, shapes and chains.</p>
 <ul>
@@ -315,16 +324,540 @@ interpolation = "smootherstep"
 <li><code>symmetry = "bilateral"</code> mirrors across X.</li>
 </ul>
 <p>The output is a skinned GLB with a skeleton the <a href="animation.html">animation</a> system can drive.</p>
+<h3 id="form_v1"><a class="header" href="#form_v1"><code>form_v1</code></a></h3>
+<p>One abstract <a href="#living-props">living</a> form that isn’t a tree: a held flame, a folded ribbon, a standing stone. It was built for the Embodiment project, which needed a silhouette that holds while its details keep shifting, and it’s the second <code>LivingGenerator</code> after <code>tree_v1</code>. Every <code>form_v1</code> spec is living. Example: <code>specs/examples/form_living.procgen.toml</code>.</p>
+<ul>
+<li><strong>The spine.</strong> A smooth curve of <code>segments</code> bones from the base, <code>height</code> long. It can <code>lean</code>, curl through <code>curl_deg</code> toward <code>facing_deg</code> (<code>curl_bias</code> puts the curl toward the tip or the base), and wander on a <code>coil</code>. <code>lift</code> floats the base off the ground. A frame is carried up the spine by parallel transport, so the section never spins where the curve bends.</li>
+<li><strong>The section.</strong> An ellipse swept along the spine. Its radius is <code>radius</code> times the <code>profile</code> (fractions from base to tip, joined smoothly; end on 0 for a point), with <code>round_base</code> and <code>round_tip</code> closing the ends. <code>aspect</code> thins it (0.1 is a ribbon), <code>section_deg</code> turns its broad axis out of the curl’s plane, and <code>twist_turns</code> twists it along the length. The lineage adds slow <code>lobes</code>.</li>
+<li><strong>The cards.</strong> Small two-sided quads on the surface, front and back faces like a tree’s leaf cards, so the jitter layer boils them. <code>card_tilt</code> stands them up toward the tip: flat ones boil inside the outline, upright ones boil its edge. <code>card_aspect</code> below 1 makes short strokes across the surface, <code>card_rise</code> crowds them toward the tip, and <code>card_from</code>/<code>card_to</code> bound them.</li>
+<li><strong>Cards in rows.</strong> <code>card_layout = "rows"</code> writes the cards instead of scattering them: lines <code>row_spacing</code> apart across the broad faces, a card a word, written from the tip down. Each line starts at the left margin as the face is seen from outside and ends where the next word won’t fit, so the right edge is ragged, and every <code>paragraph_lines</code> or so a line stops short and the next begins indented. The last line of all is a paragraph’s last, so the foot of the form is never a flat, full line. <code>card_size</code> is then a stroke’s thickness and <code>card_aspect</code> a typical word’s length over it; <code>word_gap</code> spaces the words and <code>row_margin</code> keeps the lines clear of the edge, so a line is only as wide as the section where it runs and nothing bristles at the outline. <code>row_faces</code> writes the <code>front</code> (the face turned away from <code>facing_deg</code>), the <code>back</code> or <code>both</code>. The cards lie flat, so <code>card_tilt</code> and <code>card_rise</code> don’t apply. <code>row_pace</code> (metres a second, default 0) sets the words drifting along their lines, as text reflows: see <a href="#drifting-rows">Drifting rows</a> under Leaf jitter.</li>
+<li><strong><code>body_opacity</code></strong> fades the body under the cards: 1 is solid, below 1 the body draws translucent after everything opaque, its echoes too, and 0 leaves only the cards, so the form is made of its marks (Flint#575). With rows and a body of 0, a flat form is a page of writing with nothing behind it.</li>
+<li><strong>The poses.</strong> Drawn from a smooth seeded curve along the spine rather than regrown, so the vocabulary is the params’: <code>bend_deg</code> (a slow lean), <code>ripple</code> and <code>ripple_waves</code> (a wave up it), <code>swell</code> (the section breathing), <code>turn_deg</code> (the section turning about the spine, which is what a flat form shows), <code>stretch</code>, and <code>slide</code> (metres along the section’s broad axis, the lines of a page in rows, with <code>slide_reflow</code> the share of it that changes up the form instead of moving it whole). Every term but the slide pivots at the base, so echoes of a bending form fan from its root; a slide moves the form sideways, so an echo can stand beside it (chrischaps/Embodiment#40). A segment’s slide doesn’t carry to its children, so slides that change smoothly up the form shear it without parting it, and <code>variance.keep_size</code> measures the form without them. The slide is drawn after the other terms, so a spec without one poses exactly as before it existed. <code>[living] echo_slide</code> (steps, 0 to 2, default 0) gives the slide to the echoes alone: the prop itself never slides, and an echo’s slide grows with its distance from now, whole at that many steps. Echoes at a spread of 0 then sit on the prop, and wide ones stand beside it, while the prop moves only as its other terms say. <code>flint gen --strip</code> draws it the same way. They’re full size at <code>[living] drift.amplitude = 1</code>, and the drift amplitude and the wooze field’s <code>amplitude</code> scale them together. <code>form_v1</code> reads <code>drift.amplitude</code> only; <code>drift.params</code> names a tree’s params and is ignored.</li>
+<li><strong><code>waves</code></strong> puts the segments in that many depth bands: per-level stagger ripples up the form in that many waves, and <code>[living] variance.steady</code> holds the low bands steadier than the tip.</li>
+</ul>
+<p>The lineage seed fixes everything that makes the form itself: the spine’s facing (within ±15° of <code>facing_deg</code>), the lobes, the coil’s phase and every card. <code>flint gen</code> bakes its skinned rest, as for a living tree.</p>
+<h3 id="terrain_v1"><a class="header" href="#terrain_v1"><code>terrain_v1</code></a></h3>
+<p>A terrain’s heightmap and splat map, from the terrain editor’s recipe (Flint#1168): an image set of a 16-bit greyscale heightmap (<code>&lt;stem&gt;_height.png</code>) and an RGBA8 splat map (<code>&lt;stem&gt;_splat.png</code>), the bytes <code>flint_terrain::bake</code> makes for the terrain editor. Its params are a <code>.terrain.toml</code>’s tables: <code>[params.geometry]</code> (<code>width</code>, <code>depth</code>, <code>height_scale</code>, <code>resolution</code> up to 4096), <code>[[params.height_layers]]</code> tagged by <code>op</code> (<code>noise</code>, <code>flatten</code>, <code>erosion</code>, each closed to its own keys), <code>[[params.splat_rules]]</code> (<code>layer</code> 0 to 3, height band, <code>slope_max</code>, noise), and the terrain component’s <code>textures</code> and <code>grass</code>, which the bake doesn’t read. A <code>.terrain.toml</code> loads as this spec with no conversion; see <a href="terrain.html#generating-terrain-from-a-spec">Terrain</a>. With no height layers the terrain is flat, so <code>flint gen --ai-create ... --ai-provider mock</code> starts from a template of rolling hills over a valley floor.</p>
+<h3 id="sweep_v1"><a class="header" href="#sweep_v1"><code>sweep_v1</code></a></h3>
+<p>A profile swept along a path: a rail, a pipe, a moulding, a gutter, a coil. It is the sweep a scene’s <a href="scenes.html#spline-meshes"><code>spline_mesh</code></a> draws, made into one model for <code>flint gen</code>, the previewer and a scene’s <code>model.asset</code>. Example: <code>specs/examples/brass_coil.procgen.toml</code>.</p>
+<pre><code class="language-toml">generator = "sweep_v1"
+
+[params]
+spacing = 0.04                 # metres between the path's samples
+smooth = true                  # a tube, shaded round
+profile = [[0.04, 0.0], [0.0, 0.04], [-0.04, 0.0], [0.0, -0.04]]
+color = "#c8964a"
+metallic = 1.0
+
+[[params.control_points]]
+position = [0.45, 0.12, 0.0]
+
+[[params.control_points]]
+position = [0.0, 0.165, 0.45]
+</code></pre>
+<ul>
+<li><strong>The path is in the spec.</strong> <code>[[params.control_points]]</code> are written as a <code>.spline.toml</code>’s are (<code>position</code>, <code>twist</code>, <code>gap_after</code>), with <code>closed</code> (default false: a model is more often a run with two ends than a loop) and <code>spacing</code> (default 0.5). The spec’s bytes are then everything the mesh depends on, so the cache can’t hand back a stale mesh after the path changes. To sweep along a spline file, with a collider, use a <code>spline_mesh</code>.</li>
+<li><strong>The profile</strong> is a polygon of <code>[right, up]</code> points, or a box <code>width</code> by <code>height</code> without one, with <code>profile_closed</code>, <code>smooth</code> and <code>offset</code> as on a <code>spline_mesh</code>. An open path is capped at both ends, and a gap on both its sides.</li>
+<li><strong>A spacing that would make more than four million vertices is refused</strong>, naming <code>spacing</code>.</li>
+</ul>
+<p><img src="../images/sweep-coil.png" alt="specs/examples/brass_coil.procgen.toml, generated by flint gen"></p>
 <h2 id="determinism-and-seeds"><a class="header" href="#determinism-and-seeds">Determinism and Seeds</a></h2>
 <p>All randomness flows through a <code>SeededRng</code> forked by name per stage (<code>"pattern"</code>, <code>"pipeline"</code>, and so on), so adding a stage never disturbs the numbers an earlier one draws. A <code>fixed</code> seed reproduces the asset bit for bit; <code>derived</code> hashes a string so a spec can be reseeded by, say, an entity name; <code>random</code> is for variants. <code>flint gen --seed N</code> overrides whatever the spec says, and <code>--batch N --seed-start S</code> writes N sequential-seed variants with the seed inserted into each filename.</p>
 <p>Generators are stateless and <code>Send + Sync</code>; parameters live in the spec and randomness in the RNG.</p>
+<h2 id="living-props"><a class="header" href="#living-props">Living Props</a></h2>
+<p>A living prop keeps drifting between versions of itself and stays recognisably the same thing. Topology can’t be interpolated, so its generator splits it in two with a pair of seeds:</p>
+<ul>
+<li>The <strong>lineage seed</strong> fixes the structure: the trunk, the branch segments with their stable ids and parents, and every leaf card, each bound to its nearest segment. This is the prop’s identity, and for a tree it’s exactly the tree <code>flint gen --seed &lt;lineage&gt;</code> bakes.</li>
+<li>Each <strong>shape seed</strong> gives a pose: a rotation, length scale and radius scale per segment, relative to the structure. A pose regrows only the branches, on the lineage’s trunk, so limbs stay attached and the trunk holds still.</li>
+</ul>
+<p>A generator opts in by implementing <code>LivingGenerator</code> next to <code>Generator</code>:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn structure(&amp;self, spec: &amp;ProcGenSpec, lineage_seed: u64) -&gt; Result&lt;LivingSkeleton&gt;;
+fn rig(&amp;self, spec: &amp;ProcGenSpec, lineage_seed: u64) -&gt; Result&lt;LivingRig&gt;;
+fn full_pose(&amp;self, spec: &amp;ProcGenSpec, skeleton: &amp;LivingSkeleton, shape_seed: u64) -&gt; Result&lt;LivingPose&gt;;
+<span class="boring">}</span></code></pre>
+<p><code>pose</code> is <code>full_pose</code> held to the spec’s variance. <code>LivingSkeleton::posed_segments</code> and <code>posed_leaf_mesh</code> turn a pose back into geometry. By default a <code>tree_v1</code> pose is <strong>regrown</strong>, which only the built-in L-system can do: it grows the same segments in the same order for every seed. Space colonization grows a different structure for each seed, a stochastic text grammar does too, and a fixed grammar grows the same tree for every seed. Those three live by <strong>noise</strong> instead (below), and without <code>pose = "noise"</code> they report themselves unsupported.</p>
+<h4 id="noise-poses"><a class="header" href="#noise-poses">Noise poses</a></h4>
+<p><code>[living] pose = "noise"</code> (#506) keeps the lineage’s own branches and bends them. Each pose turns every segment by smooth 3D noise sampled at its midpoint and seeded by the shape seed: a bend about an axis across the segment, never a twist, and a small change of length. A child starts at its parent’s posed end, so limbs stay attached. Because a pose never grows anything, any branch method can live, and the grove’s oak can too.</p>
+<pre><code class="language-toml">[living]
+lineage_seed = 7
+pose = "noise"                                            # regrow (the default) | noise
+noise = { turn = 12.0, wavelength = 3.0, stretch = 0.08 }  # these are the defaults
+</code></pre>
+<ul>
+<li><code>turn</code> is the degrees a segment turns at one standard deviation of the noise, 0 to 90.</li>
+<li><code>wavelength</code> is the metres between swells, at least 0.05. Well above a limb’s length the whole limb turns together. Near it, the limb bends along its length.</li>
+<li><code>stretch</code> is how much a length can change at one standard deviation, 0 to 0.5. A length stays within half and one and a half of its rest length.</li>
+</ul>
+<p><code>variance</code>, the clock, echoes and jitter work as they do for regrowth. At the oak’s own variance, 12° moves a frame about half as far as regrowth does, and the crown keeps its outline where regrowth reshuffles its limbs. Near 30° it moves as far, but the whole crown leans one way, like a gust.</p>
+<p>A colonized tree’s grown <code>depth</code> counts growth steps along a limb, 31 on the pine. With that depth, per-level stagger spread the pine over five beats and it never held. So a colonization skeleton’s <code>depth</code> is its <strong>branch order</strong>: 1 for a limb off the trunk, plus one at each fork for every child except the one that carries its parent on (the thickest, then the straightest). That gives the pine three levels, so it holds on every beat under per-level stagger, and its variance weights the twigs over the limbs. Leaves are still placed by the grown depth, as <code>flint gen</code> places them. A grammar’s depth is its bracket nesting, which is already a branch order, so it is left as it is.</p>
+<p>A tree with more segments than bones folds its tips into their parents (<a href="#the-skinned-rest-mesh">below</a>). The pine folds 397 of its 640 segments, and the willow 1,137 of its 1,380. <a href="https://github.com/chrischaps/flint-examples/blob/main/noise_trees.scene.toml"><code>flint-examples/noise_trees.scene.toml</code></a> puts the colonized pine (<code>flint-examples/specs/grove_pine.procgen.toml</code>) and the grammar willow (<code>grove_willow</code>) beside the grove’s regrowing oak.</p>
+<p>A spec declares it with a <code>[living]</code> table. Only <code>lineage_seed</code> is required:</p>
+<pre><code class="language-toml">[living]
+lineage_seed = 7          # the prop's identity
+pose_ring = 8             # poses to keep ready, at least 2
+step = 0.5                # seconds between pose targets
+glide = 0.3               # how much of a step is spent easing, 0 (snap) to 1 (never holds)
+stagger = "per_level"     # none | per_level | per_branch
+drift = { amplitude = 0.35, params = ["branch_angle", "lsystem_tropism", "trunk_curve"] }
+jitter = { amplitude = 0.05, targets = ["leaf_cards"], step = 0.125, glide = 0.0 }
+variance = { amount = 0.35, steady = 0.8, keep_size = true }
+echoes = { count = 6, spread = 0.9, alpha = 0.2 }
+</code></pre>
+<p>These are the defaults. <code>pose</code> applies <code>variance</code>. <code>step</code>, <code>glide</code> and <code>stagger</code> drive the contact strip below and the player’s blending, and in a scene with a <a href="#the-wooze-field">wooze field</a> its <code>step</code> and <code>glide</code> take over. <code>jitter</code> drives the leaf cards’ boil, <code>echoes</code> draws the faint copies (<a href="#echoes">below</a>), and <code>drift</code> is checked and carried. The rest arrives through <a href="https://github.com/chrischaps/Flint/issues/206">epic #206</a>.</p>
+<p><code>variance</code> is what keeps the silhouette. A freshly grown pose is a different-looking tree, so each segment is pulled back toward the lineage’s own shape, keeping only this share of its difference:</p>
+<pre><code class="language-text">w = amount × ((1 − steady) + steady × (depth / max_depth)^1.3)
+</code></pre>
+<ul>
+<li><code>amount</code> is how much is left overall.</li>
+<li><code>steady</code> is how much of that is held back from the trunk side: 0 is even, 1 puts it all at the tips.</li>
+<li><code>keep_size</code> then gives every segment’s length one shared scale, so the box around the branches and leaves is as far over on its longest side as it is under on its shortest. One scale keeps the tree’s proportions and its limbs on the trunk, so the sides can’t all match exactly.</li>
+</ul>
+<p>On the example oak at the defaults, first-level limbs turn 4° on average and the twigs 29°, and across an 8-pose ring each pose’s box stays within 3 to 5% of the base on every side (6 to 12% without <code>keep_size</code>, up to 25% at full variance).</p>
+<p><code>variance = { amount = 1, steady = 0, keep_size = false }</code> undoes all of it and gives each pose exactly as its shape seed grew it. Leave <code>keep_size</code> on with <code>amount = 1, steady = 0</code> and you get the same angles at a held size.</p>
+<p>The player keeps both forms of each pose in its rings and holds them again with <code>LivingSkeleton::with_variance</code> when a knob moves, with no regrowing (<a href="../guides/debug-panels.html#living-props-f3">Debug Panels</a>).</p>
+<p><code>flint gen --dry-run</code> refuses a malformed table, naming the bad key, and reports the skeleton’s size. If the spec can’t live, <code>flint gen</code> warns that <code>[living]</code> would be ignored, and <code>--strict</code> makes that an error. A plain <code>flint gen</code> still bakes one still tree from <code>[seed]</code>.</p>
+<h3 id="the-skinned-rest-mesh"><a class="header" href="#the-skinned-rest-mesh">The skinned rest mesh</a></h3>
+<p>Otherwise <code>flint gen</code> writes the lineage’s rest mesh as a skinned GLB. It’s the same geometry as the still tree <code>flint gen --seed &lt;lineage&gt;</code> bakes without a <code>[living]</code> table, plus joints and weights, so it holds still until something poses it. It grows from <code>lineage_seed</code>, so <code>[seed]</code> plays no part, and <code>--seed</code> or <code>--batch</code> pick the lineage instead.</p>
+<ul>
+<li><strong>Bones.</strong> Bone 0, <code>trunk</code>, holds the trunk still. Then each segment gets a bone, <code>seg_0042</code> for segment 42, at its start with +Y along it. The renderer’s limit is 256 bones (<code>MAX_SKINNED_BONES</code>), and the player keeps the last 12 for leaf jitter, so a tree with more than 243 segments folds twigs into their parents’ bones, from the tips in. The next to fold is the one that leaves the shortest run riding its parent’s bone rigidly: its own length plus the longest run already folded into it. A tree that folds a few twigs loses its shortest tips. A colonized pine, whose limbs are long chains of equal steps, loses a step from every twig in turn, not a whole twig at once. Its folded twig ends sit 1.5 cm from their pose on average and 9 cm at worst, on a tree 9 m tall (whole twigs at once: 3.2 and 20 cm). <code>LivingRig::segment_bones</code> says which bone moves a segment.</li>
+<li><strong>Weights.</strong> A ring where a limb carries on from one segment to the next is shared half and half by the two bones, and a limb’s first and last rings belong to their own segment. Rings are single vertices, so a joint can’t tear. A leaf card rides the bone of its segment, whole.</li>
+<li><strong>Poses.</strong> <code>LivingRig::palette</code> turns a pose into bone matrices, ready to upload, and <code>skinned_mesh</code> applies them on the CPU. All of a pose’s scale lives in those matrices: glTF’s parent-child transforms can’t carry a stretch without shearing the children, so the GLB’s skeleton holds none.</li>
+</ul>
+<p>A skinned rest has one level: <code>[[lod]]</code> doesn’t apply, and <code>flint gen --validate</code> warns if it’s over the spec’s level-0 target. Two bones sharing a ring also pinch it when they turn far apart, keeping <code>cos(turn / 2)</code> of its width in the plane of the bend. An undamped pose has joints close to half a turn, and the default <code>variance</code> keeps the oak’s above about 70% of their width. A held pose’s <code>keep_size</code> scale reaches the bones too, so a leaf card stretches with its segment by that much, up to about 10% along it. In a scene, an entity draws this mesh skinned only if it has a <a href="#in-a-scene-the-living_prop-component"><code>living_prop</code></a>; without one, nothing would move its bones, so it draws as the still tree it is.</p>
+<p>To try it, pose a bone by hand:</p>
+<pre><code class="language-bash">flint gen specs/examples/oak_living.procgen.toml -o oak.glb
+flint edit oak.glb --pose-bone seg_0001:0,0,55 --show-skeleton
+</code></pre>
+<h3 id="seeing-it-move-the-contact-strip"><a class="header" href="#seeing-it-move-the-contact-strip">Seeing it move: the contact strip</a></h3>
+<p>Motion can’t be judged from a still, so <code>flint gen --strip</code> renders one prop over time as a labelled sheet, a frame per cell:</p>
+<pre><code class="language-bash">flint gen specs/examples/oak_living.procgen.toml --strip --frames 48 --fps 24 -o strip.png
+# --columns N (default: whatever makes a 4:3 sheet), --cell-size PX (default 240)
+# --dry-run prints the clock and the sheet's size without a GPU
+</code></pre>
+<p><img src="../images/living-strip.png" alt="24 frames of the living oak on one contact sheet, with a bar for each branch level under each frame"></p>
+<p>Each frame evaluates the hold-and-glide clock on the CPU, blends the two poses either side per segment, rebuilds the whole mesh and renders it. With <a href="#echoes">echoes</a> on, which is the default, it instead sends the rest mesh up once and draws each frame from bone palettes, through the same skinned draw as the player, with the prop and each echo a palette of its own. The camera is fixed and frames every frame’s bounds, so what changes between cells is the prop. The same spec gives a byte-identical PNG on the same machine and driver.</p>
+<p>The clock is the design’s warped time, with <code>s</code> for <code>step</code> and <code>g</code> for <code>glide</code>:</p>
+<pre><code class="language-text">t' = floor(t/s) + ease(clamp((frac(t/s) - (1 - g)) / g, 0, 1))
+</code></pre>
+<p><code>ease</code> is smoothstep. The whole part of <code>t'</code> is a pose, and since a pose’s index is its shape seed, the stream of poses has no end. The fraction is how far the prop has blended toward the next. <code>stagger</code> puts each segment’s clock ahead by a phase: 0.15 of a step per branch level for <code>per_level</code>, and an even spread by segment id for <code>per_branch</code>.</p>
+<p>Under each cell are a bar for how far the blend has gone (one per branch level under <code>per_level</code>, trunk side on top), the frame number, <code>t'</code>, and the two poses. So <code>glide = 0</code> shows empty bars and a hard cut on each beat, while <code>glide = 1</code> shows bars that rise steadily and a tree that never stops moving.</p>
+<p><code>-o strip.gif</code> writes the same frames as an animation instead of a sheet, at <code>--fps</code> (up to 50). To see a whole scene over time, or to compare settings at one moment, use <a href="../guides/headless-rendering.html#a-chosen-moment"><code>flint render --time</code> and <code>--sweep</code></a>.</p>
+<p>A strip reads <code>[living]</code> and ignores <code>[seed]</code>, so <code>--seed</code> doesn’t apply, and it takes no run mode that writes something else (<code>--batch</code>, <code>--validate</code>, <code>--register</code>, <code>--format</code>). <code>--strict</code> still refuses unknown params. A spec with no <code>[living]</code> table, or one that can’t live, is an error.</p>
+<p>To look at a lineage’s poses as files, <code>cargo run -p flint-procgen --example living_poses -- specs/examples/oak_living.procgen.toml --out poses</code> writes the skinned mesh, then each pose twice as a GLB: <code>poseN.glb</code> rebuilt from scratch and <code>poseN_skinned.glb</code> moved by its bone matrices. It also prints how far each box moved, how far each level turned and how far the pose deforms the mesh. <code>--amount</code>, <code>--steady</code> and <code>--keep-size</code> override the spec.</p>
+<h3 id="in-a-scene-the-living_prop-component"><a class="header" href="#in-a-scene-the-living_prop-component">In a scene: the <code>living_prop</code> component</a></h3>
+<p>An entity becomes a living prop with a <code>living_prop</code> component, on a model whose asset names a spec with a <code>[living]</code> table:</p>
+<pre><code class="language-toml">[entities.oak_07.transform]
+position = [12.0, 0.0, -4.0]
+
+[entities.oak_07.model]
+asset = "oak_living"
+
+[entities.oak_07.living_prop]
+lineage_seed = 9           # which tree this is. Unset: the spec's lineage_seed
+# pose_ring = 8            # how many poses to keep ready. Unset: the spec's
+# phase_offset = 0.25      # how far into its step cycle it runs, 0 to 1. Unset: from the entity's name
+# stagger = "per_branch"   # none | per_level | per_branch. Unset: the spec's
+</code></pre>
+<p>An entity’s lineage says which tree it is, and its name says which way it moves: its shape seeds come from the name and the step index, never from an entity id or the wall clock. So two props of a lineage are the same tree moving differently, a prop looks the same on every run, and a slow frame can only change when a pose is ready, not which pose it is.</p>
+<p>What a prop costs:</p>
+<ul>
+<li><strong>One mesh a lineage.</strong> The rest mesh goes up once, as <code>&lt;spec&gt;@&lt;lineage&gt;</code> (<code>oak_living@9</code>), through the same path as a skinned GLB. The player rewrites the entity’s <code>model.asset</code> to that name when it loads. It takes the oak about 25 ms to build, in a release build, and there’s no disk tier for it yet.</li>
+<li><strong>One bone buffer a prop.</strong> That’s the prop’s own skeleton instance, and it’s written only on a frame something in it has moved.</li>
+<li><strong>One ring a prop.</strong> Poses are kept a few steps ahead of the prop’s clock, which stops when the game pauses, plus one spare, so that a beat leaves the ring full. A ring is raised to whatever the prop’s stagger can reach.</li>
+</ul>
+<p>At load the player builds every lineage and fills every ring, so the first frame finds them full: 40 oaks on 5 lineages take about 500 ms. <code>--procgen-defer</code> shows a placeholder under each lineage’s name instead and does the same work on the queue, one lineage a frame and then the poses.</p>
+<p>In play, each frame fills the emptiest rings first with whatever the asset queue left of the frame budget (<code>runtime_max_generation_ms_per_frame</code>, 4 ms by default). A pose of the oak takes about 1.2 ms in a release build, and a grove needs <code>props / step</code> of them a second, so 40 oaks at a 0.5 s step need about 1.3 a frame at 60 fps. Poses have their own cache, apart from the meshes: a grove makes 80 a second, and they’d push the meshes out. It keeps 8 MB, so coming back to a scene doesn’t regenerate them. A pose can’t be cut short, so the budget is a soft cap: the fill stops when the slowest recent pose wouldn’t fit, and a pose slower than that still runs over, on a frame or two a minute. A debug build is far slower, so it gets one pose a frame and overruns the budget.</p>
+<p>A prop whose spec can’t live, or whose component has a bad field, stays a still model, with a warning saying why. A catalog entry for the same name wins, as it does anywhere.</p>
+<p><code>--exit-after</code> reports how the rings fared. The numbers below are 40 oaks over 65 s, from <a href="https://github.com/chrischaps/flint-examples/blob/main/living_props.scene.toml"><code>flint-examples/living_props.scene.toml</code></a> with its echoes off:</p>
+<pre><code>[living] 40 props on 5 lineages, 8 poses a ring: 3900 of 3900 frames ended full, never more than 0 short, 0 frames missing a pose in use
+[living] 5200 poses made, 0 from cache, 0 failed: avg 1.30 ms/frame, worst 4.57 ms, budget 4 ms, over it on 1 frames
+[living] blending and upload: avg 0.351 ms/frame, worst 1.03 ms, over 1 ms on 1 frames, 37.7 bone writes a frame, 0 kept their last bones for want of a pose
+[living] 240 skinned draws this frame
+</code></pre>
+<p>Headless <code>flint render</code> draws living props too, at time 0, or at <code>--time T</code> with the same pixels the player draws at T, and <code>--time 0..4</code> gives a sequence (<a href="../guides/headless-rendering.html#a-chosen-moment">Headless Rendering</a>). Scripts don’t run there, so for a grove a script tunes, use <code>flint-player --frame-step</code> with <code>--screenshot-every</code>.</p>
+<h3 id="the-warped-clock"><a class="header" href="#the-warped-clock">The warped clock</a></h3>
+<p>Each frame, every part of every prop reads its own place on the hold-and-glide clock, picks the two poses either side, and blends them per segment: rotation by nlerp the short way round, scales by lerp. <code>LivingRig::palette</code> turns the result into bone matrices, and they go up to the prop’s own bone buffer. It all happens on the CPU, so no new shader is involved, and the strip uses the same blend, so what it shows is what the bones draw.</p>
+<pre><code class="language-text">t' = floor(t / step) + ease(clamp((frac(t / step) - (1 - glide)) / glide, 0, 1))
+</code></pre>
+<ul>
+<li><strong>Glide 0</strong> holds for the whole step and snaps on the beat. Between beats nothing moves and nothing is written.</li>
+<li><strong>Glide 0.3</strong> holds for 70% of the step and eases into the next pose over the rest.</li>
+<li><strong>Glide 1</strong> never holds.</li>
+</ul>
+<p><code>stagger</code> offsets each part’s phase. <code>per_level</code> puts each branch level 15% of a step ahead of the one before it, and <code>per_branch</code> spreads the segments around the cycle by id. <code>none</code> moves the whole prop at once. Each prop also starts at its own phase, from its name, so a grove never moves in step.</p>
+<p>A prop whose pose isn’t ready keeps its last bones for that frame, and the report counts it. That takes a budget running behind, or poses still coming in under <code>--procgen-defer</code>, where a prop can jump once from its rest pose when its ring first fills. The bench below never does it.</p>
+<p>The clock reads <code>step</code> and <code>glide</code> from the spec, or from the <a href="#the-wooze-field">wooze field</a> in a scene that has one. A prop counts its clock in beats and moves it on by <code>dt / step</code> each frame, so a new step changes how fast it runs from here and never where it is.</p>
+<p>A scene’s <code>[living]</code> table says what its props’ shadows follow:</p>
+<pre><code class="language-toml">[living]
+shadows = "blended"   # blended | drift
+echoes = { count = 0 }   # over each spec's, a field at a time: count, spread, alpha
+</code></pre>
+<p>A bad value here gets a warning and means its default. A misspelt key fails the scene’s load.</p>
+<h3 id="leaf-jitter"><a class="header" href="#leaf-jitter">Leaf jitter</a></h3>
+<p>The fast layer boils the leaf cards on a clock of its own, <code>jitter.step</code> and <code>jitter.glide</code>, snapping by default. Its values are pure functions of the prop’s name, the channel and the step, so they cost no generating and come out the same on every run.</p>
+<ul>
+<li><strong>Card rotation.</strong> Each card turns about its own centre and normal, up to 4 radians per unit of <code>amplitude</code> (about 11° either way at the default). A card takes one of 4 channels and a share of its turn from its index, so neighbours don’t turn together. Each channel has three axis bones at the end of the palette, which hold only an offset, and a card’s vertices weight them by <code>n x r</code>, so the turn fits in the skinning sum with no new shader or vertex data. These weights don’t sum to 1, so they go up only to the renderer: the GLB <code>flint gen</code> bakes stays valid glTF.</li>
+<li><strong>Tint.</strong> Each leaf shade moves toward warm or cool, by up to 2 times <code>amplitude</code> (10% at the default). A shade is a sub-mesh with its own draw, so this is per shade and not per card. It takes one of 9 levels, so the whole grove shares a few materials, made once.</li>
+</ul>
+<p><code>amplitude = 0</code>, or leaving <code>leaf_cards</code> out of <code>targets</code>, turns the layer off. It only reaches the player: <code>flint gen --strip</code> draws the slow layer.</p>
+<p><strong>Its pace, live</strong> (Flint#529). <code>jitter_rate</code> runs the boil faster or slower than its spec’s <code>jitter.step</code>, as a multiplier: 2 ticks twice as often, 0.5 half as often, 0 holds every card where it is, up to 8. Each prop’s jitter reads a clock of its own that moves on by the frame’s seconds times its rate, so a new rate changes how fast the clock runs from where it stands and never where it is: no card turns and no shade changes at the moment it’s set, and each channel holds what it shows until its next tick, which comes after the time it had left over the rate. An echo reads that same clock a fixed few of its seconds away, so it stays the same many boil ticks behind at any rate. The pose clock (<code>step</code>, the wooze field’s) doesn’t move with it: a quickened form flickers faster, not wider. It’s a run-time knob like softness: a scene’s <code>[living] jitter_rate</code>, a species’ own, a preset, the F3 panel’s <strong>jitter rate</strong> slider and <code>tune_living(#{ living: #{ jitter_rate: 2.0 } })</code> (or eased, <code>tune_living(map, seconds)</code>) all set it through the same layers, and <code>--report json</code> gives each prop’s with its layer. Unset is 1, and at 1 the jitter clock is the props’ clock to the bit, so a scene that never says it draws as before. <a href="https://github.com/chrischaps/flint-examples/blob/main/living_boil_rate.scene.toml"><code>flint-examples/living_boil_rate.scene.toml</code></a> doubles, halves and eases a held flame’s boil back:</p>
+<pre><code class="language-bash">flint render flint-examples/living_boil_rate.scene.toml --scripts --time 1.5..4.5 --fps 48 -o frames/f-%05d.png
+</code></pre>
+<h3 id="drifting-rows"><a class="header" href="#drifting-rows">Drifting rows</a></h3>
+<p><code>form_v1</code>’s rows can drift (Flint#576). With <code>card_layout = "rows"</code> and a <code>row_pace</code> other than 0, the words travel along their lines at that many metres a second, the way a line reads (below 0, the other way). A word slides out under the right margin, is gone for a word’s length and a gap, and slides back in under the left, so the writing reflows rather than scrolls. Each line keeps its own pace: <code>row_pace_spread</code> (0 to 1, default 0.3) is how far a line’s pace may differ either way, drawn once a line by the lineage, and 0 moves every line together. A short line’s empty end and a paragraph’s indent travel with it, as gaps in the text.</p>
+<p>Each word rides a bone of its own, after the jitter’s, which carries it along its line’s track: the surface sampled across the line, so it keeps to a rounded section. At a margin the bone squashes the word along its line to the part still inside, which for a plain stroke is the same as cutting it off there. A form has 256 bones, so when there are more words than bones left over, a few neighbours on a line share one and travel, turn and slide under the margin together. A drifting word’s boil is a turn of its bone about its middle, so it still boils, as a word and not as a card. <code>row_pace = 0</code> makes no bones, and the form draws exactly as before.</p>
+<p>The words read the prop’s row clock: seconds, moved on each frame by the frame’s time times its <strong>row rate</strong>, so it’s a pure function of the frames played and <code>flint render --time</code> and <code>--frame-step</code> draw the same pixels at the same time on every run. The row rate is a run-time knob like <code>jitter_rate</code>: a scene’s <code>[living] row_rate</code>, a species’ own, a preset, the F3 panel’s <strong>row rate</strong> slider and <code>tune_living(#{ living: #{ row_rate: 2.0 } })</code> (or eased, <code>tune_living(map, seconds)</code>) set it through the same layers, from 0 (held) to 8, unset 1. A new rate changes how fast the words go from where they are, on the frame it’s set, and never moves a word at the change, so a script can run a speaking cadence through the rows by setting rates alone. <code>--report json</code> gives each prop’s <code>row_rate</code> with its layer and its <code>row_time</code>. An echo reads the row clock its offset of pose steps away, so it shows the lines a little before or after now. <a href="https://github.com/chrischaps/flint-examples/blob/main/drifting_page.scene.toml"><code>flint-examples/drifting_page.scene.toml</code></a> is a page made only of its writing; with <code>--scripts</code>, <code>scripts/drifting_page.rhai</code> speaks through it in phrases and pauses:</p>
+<pre><code class="language-bash">flint render flint-examples/drifting_page.scene.toml --time 0..8 -o page.gif
+flint render flint-examples/drifting_page.scene.toml --scripts --time 0..10.3 -o speaking.gif
+</code></pre>
+<h3 id="shadows"><a class="header" href="#shadows">Shadows</a></h3>
+<p>A tree’s shadow follows what’s drawn by default, stagger and leaf jitter included, at no extra cost. Whether a whole shadow boiling reads as life or as noise is a question for each scene, so <code>[living] shadows = "drift"</code> gives the shadow bones of its own: a slower pose at half the speed, with no stagger and no jitter. It adds about 0.05 ms a frame for 40 oaks.</p>
+<h3 id="echoes"><a class="header" href="#echoes">Echoes</a></h3>
+<p>Every living prop draws faint copies of itself in its own colours, each sampled a little before or after now on its clock, so they drift with it. It’s a moving version of Pep Ventosa’s layered tree photographs: one tree, with where it’s just been and where it’s about to go showing softly around its edge.</p>
+<p><img src="../images/living-echoes.png" alt="Two moments of the living oak on a contact sheet, each crown soft at the edge with faint copies of itself"></p>
+<pre><code class="language-toml">[living]
+echoes = { count = 6, spread = 0.9, alpha = 0.2 }   # the default; count = 0 turns them off
+</code></pre>
+<ul>
+<li><strong><code>count</code></strong> copies, up to 16. They come in pairs, one behind now and one ahead. An odd count’s spare is behind.</li>
+<li><strong><code>spread</code></strong> is how far the farthest copy is from now, in steps of the clock, up to 1.82. The pairs bunch toward now: six at 0.9 sit at about ±0.25, ±0.56 and ±0.9.</li>
+<li><strong><code>alpha</code></strong> is the opacity a copy would have at now. Each is drawn at <code>alpha × (1 − |offset| × 0.55)</code>, so at the defaults they run from 0.17 down to 0.10.</li>
+</ul>
+<p>Each echo is the prop’s own blend, at its own place on the clock: every part with its stagger, and every leaf card with its bones and its turn. It keeps the prop’s current tints. Its bones have a buffer of their own, written only on a frame they move. A ring’s window starts as far behind now as the farthest echo, so it spans the same number of poses a little earlier, and echoes make no more poses than the prop would.</p>
+<p>They draw after everything opaque, tree by tree from the back, with each tree’s farthest offset first. They test against depth and don’t write it, so they can’t hide each other and the part of a copy behind its own tree stays hidden. Only front faces are drawn: a two-sided leaf card would otherwise count twice and muddy the crown. They cast no shadow, and debug shading views leave them out.</p>
+<p><strong><code>echo_blend</code></strong>, beside <code>echoes</code> in a spec’s <code>[living]</code> (not a scene’s, and not live), is how the copies meet what’s behind them. <code>"over"</code>, the default, draws each over it at its opacity, so a copy in shadow darkens a lit prop behind it. <code>"lighten"</code> keeps the brighter of the two, channel by channel, with the copy’s colour taken at its opacity: a copy only ever adds light, it can never darken the prop it’s behind, and copies laid over each other don’t add up. It’s for a form drawn light on a dark ground, like Embodiment’s page, whose echoes made a dark crescent over its upper edge (chrischaps/Embodiment#40). Over a bright sky a lightened copy that’s darker than the sky doesn’t show at all.</p>
+<p><strong><code>echo_places</code></strong>, also the spec’s alone, gives the wide end of a spread a few set copies you can count, where a continuous spread blurs one copy into the next (chrischaps/Flint#610, for chrischaps/Embodiment#68):</p>
+<pre><code class="language-toml">[living]
+echo_places = { at = [[-0.25, 0.045, -0.6], [0.25, -0.045, 0.6]], from = 1.3, whole = 1.8 }
+</code></pre>
+<p>Each place is <code>[along, up, steps]</code>: metres along the prop’s place axes, and where on the clock a copy there stands, in steps from now (not 0). <code>form_v1</code>’s axes are along its lines of writing and up the form, segment by segment, so an offset never lifts a mark off the page; a tree’s are the prop’s X and Y. Up to a spread of <code>from</code> the copies are exactly the continuous spread’s. From there to <code>whole</code> copy <code>i</code> moves toward place <code>i % n</code>, eased: its clock toward the place’s steps and itself toward the place’s offset. From <code>whole</code> on, the copies at a place share one offset and one pose, so they’re one copy, and under <code>"lighten"</code> they draw as one. A copy’s opacity is its distance from now’s, as ever, and its share of <code>echo_slide</code>’s slide fades as it reaches its place, so a placed copy holds still instead of smearing along its lines. An offset rides on the segment’s slide, which doesn’t carry to its children. On Embodiment’s page an offset of 1.5 lines up or down puts a copy’s writing between the page’s rows, and 25 cm along the lines stands it clear enough to count.</p>
+<p><code>count = 0</code> costs nothing and draws nothing. Against the build before echoes existed, the bench is pixel for pixel the same, and a strip is byte for byte the same.</p>
+<p>Each echo is another palette and a draw per part, so what count does is worth knowing. 40 oaks, uncapped at 1600 x 900 on an RTX 5070 laptop, two alternating runs of each:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Echoes per tree</th><th>Frame</th><th>Blending and upload</th><th>GPU</th><th>Draws</th><th>Triangles</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>2.0 to 4.1 ms</td><td>0.3 to 0.6 ms</td><td>1.5 ms</td><td>241</td><td>0.5 M</td></tr>
+<tr><td>2</td><td>3.1 to 7.0 ms</td><td>1.0 to 1.7 ms</td><td>1.8 ms</td><td>721</td><td>1.6 M</td></tr>
+<tr><td>4</td><td>4.8 to 7.6 ms</td><td>1.8 to 2.4 ms</td><td>2.2 to 2.5 ms</td><td>1201</td><td>2.6 M</td></tr>
+<tr><td>6</td><td>5.7 to 7.8 ms</td><td>2.3 to 3.0 ms</td><td>2.5 to 3.2 ms</td><td>1681</td><td>3.7 M</td></tr>
+<tr><td>12</td><td>10.9 to 12.5 ms</td><td>4.9 to 5.6 ms</td><td>3.5 to 4.2 ms</td><td>3121</td><td>6.8 M</td></tr>
+</tbody>
+</table>
+</div>
+<p>At the default six, a 60 s run at the display’s rate held 60 fps, with 1 frame in 3480 over 1.5x the median. Most of what echoes add is CPU: nearly every palette moves on nearly every frame under <code>per_level</code> stagger, about 260 writes of 16 KB, or some 250 MB/s up to the GPU. Off-screen props still blend and draw. Dropping echoes by distance is the first thing to reach for if a scene needs the room. <code>--exit-after</code> prints how many echoes and draws a scene has.</p>
+<h3 id="softness"><a class="header" href="#softness">Softness</a></h3>
+<p><code>softness</code> (0 to 1, default 0) feathers a prop’s silhouette at rest, so a form can be soft without being busy (Flint#582). Jitter frays an outline by moving its cards, and echoes double it by adding copies: both make it agitated. Softness moves nothing. The body’s alpha falls where its surface turns away from the eye, eased over the first <code>softness</code> of |N·V|: facing the eye it’s whole, and at the outline, where the surface runs along the line of sight, it’s gone, into whatever is behind it. The cards (a tree’s leaves, a form’s marks) keep their edges, and the echoes feather with the body.</p>
+<pre><code class="language-toml">[living]          # in a spec, a scene, a preset, or [living.species.&lt;spec&gt;]
+softness = 0.45
+</code></pre>
+<p><img src="../images/living-softness.png" alt="The same pose at softness 0, 0.45 and 1"></p>
+<p><em><a href="https://github.com/chrischaps/flint-examples/blob/main/soft_form.scene.toml"><code>flint-examples/soft_form.scene.toml</code></a> at 2 s, 1:1 crops of 1920 x 1080 renders: a hard edge, an outline that feathers into the dusk, and a whole rim that fades. Nothing else differs between them.</em></p>
+<p>0 draws exactly as before. Above 0 the body draws in the translucent pass, after everything opaque, front faces only, and still writes depth and casts its whole shadow, since softness is how its outline looks to the eye, not how much of it is there. (Without the depth, SSAO read the cards behind the body through it and drew their outlines on it.) A body that’s see-through anyway (<code>body_opacity</code> below 1) keeps its two-pass draw and casts no shadow, as before, and so does a soft body under shallow wooze. It’s a run-time knob like echoes: a scene’s <code>[living] softness</code>, a species’ own, a preset, the F3 panel’s <strong>Silhouette</strong> slider and <code>tune_living(#{ living: #{ softness: 0.6 } })</code> all set it, through the same layers, and <code>--report json</code> gives each prop’s with its layer. Nothing baked reads it. A bench: <code>flint render flint-examples/soft_form.scene.toml --time 2 --sweep wooze.preset=hard,soft,softest</code>.</p>
+<h3 id="the-wooze-field"><a class="header" href="#the-wooze-field">The wooze field</a></h3>
+<p>Once anything in a scene drifts, anything that holds still looks wrong, so how woozy a place is belongs to the world and not to each prop. A scene with a <code>[wooze]</code> table has one function of position and time that everything reads: <code>flint_wooze::WoozeField::sample(position, time)</code> returns <code>{ amplitude, step, glide, jitter }</code>.</p>
+<pre><code class="language-toml">[wooze]
+preset = "linklater"     # a set of knobs to start from
+glide = 0.4              # any global knob beats the preset
+
+[[wooze.zone]]
+name = "pocket"
+shape = "sphere"
+center = [0, 0, -30]
+radius = 10
+falloff = 16             # metres past the edge to fade out over; 0, the default, is a hard edge
+glide = 0.8              # dreamier in here
+
+[[wooze.zone]]
+name = "hush"
+shape = "box"
+center = [48, 0, -30]
+size = [18, 40, 24]      # full width on each axis
+falloff = 6
+amplitude = 0.2
+step = 1.5
+jitter = 0
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Knob</th><th>Range</th><th>Means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>step</code></td><td>0.01 s and up</td><td>Seconds between pose targets</td></tr>
+<tr><td><code>glide</code></td><td>0 to 1</td><td>How much of a step is spent easing: 0 holds and snaps, 1 never rests</td></tr>
+<tr><td><code>amplitude</code></td><td>0 to 1</td><td>How much of a prop’s slow drift shows: 1 is what its spec authored, 0 is its rest pose</td></tr>
+<tr><td><code>jitter</code></td><td>0 to 4</td><td>How much of a prop’s fast jitter shows: 1 is what its spec authored, 0 is none</td></tr>
+</tbody>
+</table>
+</div>
+<p>The value at a point is the global one with the zones laid over it in the order they’re written, each by how far inside it the point is, along a smoothstep through its <code>falloff</code>. A knob a zone doesn’t name passes through what’s below. The field knows nothing about any one consumer, so <code>step</code> and <code>glide</code> are the same seconds and shares everywhere, and <code>amplitude</code> and <code>jitter</code> are shares of what each consumer was authored with.</p>
+<p>In a scene with a table, the field decides <code>step</code> and <code>glide</code> for every prop, whatever its spec says. A bare <code>[wooze]</code> opts in with amplitude 1, step 0.5, glide 0.3 and jitter 1. A scene with no table has no field: nothing samples it and props keep to their specs.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Preset</th><th>Step</th><th>Glide</th><th>Amplitude</th><th>Jitter</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>linklater</code></td><td>0.5</td><td>0.6</td><td>0.5</td><td>1</td><td>The sweet spot between the two below: the crown wanders, and the leaves and lines keep it drawn. <a href="#the-sweet-spot-linklater">How it was found</a></td></tr>
+<tr><td><code>boil</code></td><td>0.125</td><td>0</td><td>0.6</td><td>1.5</td><td>Small, fast and snapping</td></tr>
+<tr><td><code>morph</code></td><td>1</td><td>1</td><td>1</td><td>0</td><td>Slow, and never rests</td></tr>
+<tr><td><code>calm</code></td><td>1.5</td><td>0.6</td><td>0.35</td><td>0.25</td><td>Barely there</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>No change pops.</strong> A new step bends each prop’s clock from wherever it stands, at once. A new glide or amplitude can’t do that, since either one would move a pose that’s on screen, so each part of a prop reads them when its own cycle begins and finishes the cycle it’s in. Under stagger, a tree takes a change one level at a time. A new amplitude is the one thing that waits a little longer: the pose already on its way arrives as it was promised, and the cycle after it heads for the new value, so a change of amplitude reaches a prop within two steps. Leaf tints keep to the same 9 levels wherever a prop stands, so a grove still shares a few materials.</p>
+<p><strong>The clock and the field are not wooze’s own</strong> (<a href="https://github.com/chrischaps/flint/blob/main/docs/adr/0123-step-clock-and-param-field.md">ADR 0123</a>). The hold-and-glide clock is <code>flint_core::step_clock</code>: <code>warp(beats, glide)</code> is where a count of beats stands, and with a glide of 0 it is <code>tick</code>, the clock that <a href="stylize-passes.html#motion-on-twos">motion on twos</a> and a pencil style’s <code>boil</code> step on. So a pose held at <code>motion_hold { rate = 12 }</code>, a pencil <code>boil = 12</code> and a living prop at a step of 1/12 s all turn on the same frames. The zones, falloff and ramps are <code>flint_core::field::ParamField</code>, named numbers over a key set: the wooze field is that field with these four knobs. A game’s Rust can make its own, how foggy or windy a level is by place, from a <code>static FieldKeys</code> naming its keys; there is no scene table or script call for one yet.</p>
+<p><strong>From a script.</strong> The field changes at run time through three functions, each of which can take a last argument of seconds to get there over. See the <a href="scripting.html#wooze-api">Wooze API</a>.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>set_wooze(#{ step: 0.25 });                                  // the whole world, now
+set_wooze(#{ preset: "calm" }, 4.0);                         // come down over 4 s
+set_wooze_zone("pocket", #{ glide: 0.15 }, 2.0);             // change a zone
+set_wooze_zone("spot", #{ shape: "sphere", center: [0, 0, 0], radius: 5.0, glide: 1.0 }, 1.0);  // a new one fades in
+remove_wooze_zone("spot", 1.0);                              // and out
+<span class="boring">}</span></code></pre>
+<p><strong>Checking it.</strong> <code>flint validate</code> fails on a malformed table, naming the zone: <code>wooze zone 'pocket': radius = -6 must be more than 0 metres</code>. It checks what the field itself needs, such as a sphere having a radius, and then <code>packages/living/schemas/scene/wooze.toml</code>, the table’s <a href="schemas.html#scene-level-tables">schema</a>, which <code>flint schema wooze</code> prints (zones and all) and a game’s own schemas can tighten. A key a zone doesn’t take is a warning with the nearest name. The player goes on without a bad zone, with a warning, so that a look lab doesn’t refuse to start over one knob. A misspelt global key fails the scene’s load, the same as in <code>[living]</code>.</p>
+<p><code>--exit-after</code> adds a line saying how far apart the field has put the props:</p>
+<pre><code class="language-text">[wooze] 2 zones over 13 props: step 0.25..1.50, glide 0.30..0.80, amplitude 0.20..1.00, jitter 0.00..1.00
+</code></pre>
+<p>Bench: <a href="https://github.com/chrischaps/flint-examples/blob/main/wooze_field.scene.toml"><code>flint-examples/wooze_field.scene.toml</code></a>, a row of oaks through a dreamy sphere and a calm box, whose script changes the step at 12 s.</p>
+<p><strong>Paint and ink read it too.</strong> The <a href="post-processing.html#shading-boil">shading boil</a> runs the Kuwahara filter and contour lines on the field’s beat, as hard as its <code>jitter</code> says, where the camera stands.</p>
+<h3 id="saved-presets"><a class="header" href="#saved-presets">Saved presets</a></h3>
+<p>The F3 <a href="../guides/debug-panels.html#living-props-f3">Living Props panel</a> saves a look as a file that a <code>[wooze]</code> table can name. <code>preset = "misty"</code> looks for <code>wooze/misty.wooze.toml</code> beside the scene, then beside each directory above it up to the project root, then in the engine’s (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>), and then for a built-in, so a file can stand in for a built-in of its name. The panel saves into the nearest <code>wooze/</code> that exists between the scene and the project root, or a new one beside the scene.</p>
+<pre><code class="language-toml"># wooze/misty.wooze.toml
+[wooze]
+amplitude = 0.8
+step = 0.3
+glide = 0.65
+jitter = 2.5
+
+[living]
+stagger = "per_branch"
+echoes = { count = 3, spread = 1.2, alpha = 0.35 }
+variance = { amount = 0.8, steady = 0.3, keep_size = false }
+
+[boil]
+enabled = true
+kuwahara = 0.6
+contour = 1.4
+on = 3
+</code></pre>
+<p>The first two tables are the shapes a scene’s own take, so they can be pasted either way: a scene’s <code>[living]</code> table also takes <code>stagger</code> and <code>variance</code> now, over each spec’s, a field at a time. Every key is optional. A preset holds <a href="#species-values"><code>[living.species.&lt;spec&gt;]</code></a> tables too, in the same shape, and the panel saves one for each species with values of its own, so one file holds a look for every species in the grove. A species the scene gave values that has none when you save gets an empty table, which loading reads as “back to the grove’s”. When a scene names the preset its own species tables still beat the preset’s, a field at a time; when the panel or a script loads it, each species it names takes exactly its table.</p>
+<p>Whatever a scene says itself still beats its preset, as with a built-in: <code>glide = 0.4</code> beside <code>preset = "misty"</code> means 0.4, and the panel lists those keys when it saves. There are two exceptions. <code>stagger</code> from the scene or a preset beats an entity’s own <code>living_prop</code> stagger too, since a preset has to look as it did when it was saved. And <code>[boil]</code> beats <code>[post_process]</code>: the Kuwahara and contour styles’ <code>boil</code> (or their older flat <code>kuwahara_boil</code> and <code>contour_boil</code>) and <code>boil_on</code>, which have no way to say they weren’t set. Saving a preset into a scene writes each <code>boil</code> where the scene keeps it, in the style’s table when it has one. Whether the passes themselves are on stays with <code>[post_process]</code>, and zones stay with the scene, since they belong to a place.</p>
+<p>A file holds numbers as briefly as they read back to the same bits, so what you saved is what you get: a run tuned to these values and a fresh run that names the file drew 0 of 518,400 pixels differently at each of 12 moments over 6 s.</p>
+<p><code>flint render --sweep wooze.preset=misty,linklater</code> reads a file before a built-in, as the panel does, with its <code>[living]</code>, species tables and boil, so a saved look renders the same headless, and <code>--report json</code> names the layer behind each value.</p>
+<p><code>flint validate</code> fails on a preset file with a misspelt key or a value out of range, naming the preset. The player warns and goes without it, and <code>flint bundle</code> packs <code>wooze/</code>.</p>
+<p>To choose between two presets, put them side by side: the panel’s <a href="../guides/debug-panels.html#comparing-two-presets-ab">A/B</a>, or <code>flint-player &lt;scene&gt; --compare linklater,misty --split</code>, shows both on the same grove at the same moment, and <code>F6</code> flips between them.</p>
+<h3 id="species-values"><a class="header" href="#species-values">Species values</a></h3>
+<p>A grove is one world made of different things. <code>[living.species.&lt;spec&gt;]</code> gives one species values of its own, so the thorns can be twitchier than the oaks without editing a spec:</p>
+<pre><code class="language-toml">[living.species.grove_thorn]
+step = 0.125             # the clock's knobs, as [wooze] names them
+glide = 0.0
+jitter = 2.2
+stagger = "none"         # and the props' knobs, as [living] names them
+echoes = { count = 0 }
+variance = { amount = 0.9 }
+</code></pre>
+<p>A species is a spec, named by its <code>meta.name</code>, which is what a living prop’s <code>model.asset</code> says. It covers every lineage seed of that spec. Every key is optional, and one left out is whatever the layers below say. Those are, lowest first:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Layer</th><th>Where it’s said</th><th>Sets</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spec</code></td><td>The spec’s <code>[living]</code> table</td><td>Everything; amplitude and jitter are 1, as authored</td></tr>
+<tr><td><code>entity</code></td><td>A <code>living_prop</code> component</td><td><code>stagger</code> only. <code>lineage_seed</code>, <code>pose_ring</code> and <code>phase_offset</code> are the entity’s alone</td></tr>
+<tr><td><code>global</code></td><td>The scene’s <code>[living]</code> and <code>[wooze]</code> globals, a preset it names, and any knob moved live for the whole grove</td><td>Everything</td></tr>
+<tr><td><code>zone:&lt;name&gt;</code></td><td>A <code>[[wooze.zone]]</code> where the prop stands</td><td>The clock’s four knobs</td></tr>
+<tr><td><code>species</code></td><td><code>[living.species.&lt;spec&gt;]</code> in the scene or a preset it names (the scene’s own first), the panel at a species, or a script’s <code>tune_living(#{ species: ... })</code></td><td>The clock’s four knobs, <code>stagger</code>, <code>echoes</code>, <code>variance</code>, <code>softness</code>, <code>jitter_rate</code>, <code>row_rate</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Each layer beats every one above it, a field at a time: a species that sets echo <code>count</code> still takes <code>spread</code> from the layers below. So a global knob does what it always did, and a species value survives it. Move <code>glide</code> on the <a href="../guides/debug-panels.html#living-props-f3">F3 panel</a> and every tree takes it except a species that set its own. Pick a species under the panel’s <strong>Tuning</strong>, or click one of its trees in the world, to move its own values, see the layer each one comes from, and clear them.</p>
+<p>Two things to know about that order:</p>
+<ul>
+<li><strong>A species with its own clock ignores a zone’s.</strong> In Woozy Grove’s <code>hush</code>, a thorn with its own <code>step</code> keeps it. That’s the point of the layer, and also its cost: a zone can’t calm a species that has been told otherwise. Leave clock values unset for species in shipped scenes unless the look needs them.</li>
+<li><strong>The shading boil and the shadows stay global.</strong> The boil is a screen-space pass over the whole frame, and shadows are one choice per scene.</li>
+</ul>
+<p>Variance is held per lineage, as it was, and a lineage belongs to one spec, so a species’ new variance re-holds only its own poses. A species’ new echoes wait for the rings to have what they’d read, as global ones do.</p>
+<p><strong>Saying where a value came from.</strong> <code>flint render --report json</code> gives every prop its <code>species</code> and a <code>values</code> map: each value it runs on and the layer that set it, <code>spec</code>, <code>entity</code>, <code>global</code>, <code>zone:&lt;name&gt;</code> or <code>species</code> (<a href="../guides/headless-rendering.html#what-a-prop-was-doing">What a Prop Was Doing</a>).</p>
+<pre><code class="language-bash">flint render flint-examples/living_compare.scene.toml --time 3.5 -o compare.png --report json
+</code></pre>
+<p><strong>Checking it.</strong> <code>flint validate</code> names a bad value, <code>[living.species.grove_thorn_twin]: step = -1 must be 0.01 seconds or more</code>, and a species no living prop in the scene grows from, which is most likely a misspelt spec. The player warns and leaves a bad value to the layers below. A misspelt key fails the scene’s load, as it does in <code>[living]</code>.</p>
+<p><strong>From a script.</strong> <code>tune_living(#{ species: "grove_thorn", step: 0.125, echoes: #{ count: 1 } })</code> sets one species’ values over what it has, and <code>clear_living("grove_thorn")</code>, or <code>clear_living("grove_thorn", ["echoes", "step"])</code>, gives them back to the layers below. See the <a href="scripting.html#living-props-api">Living Props API</a>. The panel’s <strong>As loaded</strong> puts every species back as the scene set it.</p>
+<p><strong>Keeping them.</strong> A species tuned by hand is kept two ways. The panel’s <strong>Commit to File</strong>, or a script’s <code>commit_living()</code>, writes it into the scene: one changed value is one changed line, inside the species’ table or a new table beside the others, with every comment and the file’s order as they were. A fresh run of the committed scene then draws what the tuned run drew. Or <strong>Save</strong> puts every species’ table in a preset, beside the grove’s knobs, and <strong>Load</strong> gives each species exactly what the file says, in this run or another. Neither writes the species’ spec: a committed species reads differently from its <code>.procgen.toml</code>, and <code>flint gen --strip</code> shows the spec’s look, not the scene’s.</p>
+<h4 id="comparing-two-settings-side-by-side"><a class="header" href="#comparing-two-settings-side-by-side">Comparing two settings side by side</a></h4>
+<p>Different species are different trees, so an oak beside a thorn compares nothing. A fair pair is one spec beside a copy of itself:</p>
+<ol>
+<li>Copy the spec and change only its <code>meta.name</code>, say to <code>grove_oak_twin</code>. It’s a species of its own, and with the same <code>lineage_seed</code> it grows the same skeleton: <code>a_copy_of_a_spec_under_a_new_name_grows_the_same_skeleton</code> in the living props’ tests (<code>flint-procgen/src/living_props/tests.rs</code>) tests exactly that.</li>
+<li>Stand the two side by side with the same <code>lineage_seed</code>, rotation and scale, and give them the same <code>phase_offset</code>, so they hold and glide on the same beats.</li>
+<li>Give the copy its own values in <code>[living.species.grove_oak_twin]</code> and leave the original alone.</li>
+</ol>
+<p><img src="../images/living-compare.png" alt="Left to right: the oak as specced, the oak at the morph end, the thorn as specced, the thorn at the shiver end"></p>
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/living_compare.scene.toml"><code>flint-examples/living_compare.scene.toml</code></a> does this twice under <code>linklater</code>. The oak twin is at the morph end (step 1, glide 1, all of its drift, brighter echoes) and the thorn twin at the shiver end (step 0.125, no glide, jitter 2.2, no echoes). Its twins are <a href="https://github.com/chrischaps/flint-examples/blob/main/specs/grove_oak_twin.procgen.toml"><code>flint-examples/specs/grove_oak_twin.procgen.toml</code></a> and <code>grove_thorn_twin.procgen.toml</code>. Copy them again if their originals change.</p>
+<p>What still differs within a pair is each pose’s shape seed, which comes from the entity’s name. Two entities can’t share a name, so the twins pass through cousins of each other’s poses: the same rest shape, clock and settings, a different draw of the same distribution. Treat a pair as a look comparison, not a cost one. A copy has its own lineage and pose cache, so it builds and fills everything twice; measure frame cost on the 40-oak bench.</p>
+<h3 id="shallow-wooze"><a class="header" href="#shallow-wooze">Shallow wooze</a></h3>
+<p>A hand-made bench next to a boiling tree looks pasted in, and a mesh with no skeleton has no poses to drift between. Shallow wooze gives it a little of the same drift: each vertex moves through world-space noise on the field’s clock.</p>
+<pre><code class="language-toml">[wooze]                         # the scene has to opt in
+glide = 0.4
+
+[entities.bench.shallow_wooze]
+amplitude = 0.03                # metres at full swing, times the field's amplitude here
+wavelength = 0.8                # metres between swells
+</code></pre>
+<p>It covers the entity and everything below it, so a bench built from boards, or a GLB expanded into nodes, needs one component at the top. The topmost component holds the clock for its whole group, read where it stands, so a group crossing the edge of a zone can’t drift apart. One further down changes its own branch’s settings, and <code>amplitude = 0</code> opts the branch out.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Default</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>amplitude</code></td><td><code>0.03</code></td><td>Metres at full swing on each axis, times the field’s amplitude where it stands</td></tr>
+<tr><td><code>wavelength</code></td><td><code>1.0</code></td><td>Metres between swells, at least <code>0.05</code>. Well above the mesh’s size it moves whole; near its size it changes shape</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>In step.</strong> The clock counts beats the way a prop’s does, from the same field on the same <code>dt</code>, so a bench keeps the tempo of the tree beside it through any change of step, and takes a new amplitude on its next beat without a pop. It has no phase offset of its own, unlike a prop. Two meshes in the same place are on the same target with the same weight, and the noise is a function of world position, so they’re displaced by one continuous field: what touches stays touching, if they share a wavelength. Each target is the noise from somewhere else in its domain, so holding and gliding between them is the blend a prop does between poses.</p>
+<p><strong>Shadows.</strong> The shadow pass displaces by the same function on the same numbers, so a shadow stays attached. A draw’s frustum bounds grow by its amplitude. So does the <a href="stylize-passes.html#the-entity-style-mask">style mask</a> (#737): a styled woozy mesh is masked where it was drawn, glyphs and all, not at its rest pose.</p>
+<p><strong>What it costs.</strong> Nothing, in a scene that doesn’t use it. Woozy draws have their own vertex stages (<code>wooze_vertex.wgsl</code>, <code>wooze_shadow_shader.wgsl</code>) paired with the fragment stages already compiled, and those pipelines aren’t built until the first woozy draw exists. Ordinary draws run today’s shaders with no new uniform or branch: the drift rides in padding each draw’s uniform slot already had. On a 270-entity scene, 268 of them woozy, it adds about 0.6 ms a frame.</p>
+<p><strong>What it doesn’t do.</strong></p>
+<ul>
+<li>A mesh moves only at its vertices. A long box has them only at its corners, so its faces stay flat and two boards can slide a centimetre across each other, which tends to read as hand-drawn. A denser mesh bends.</li>
+<li>Normals aren’t bent. At a few centimetres over a metre that’s a degree or two of shading.</li>
+<li>A plain <code>flint render</code> shows the mesh at rest. <code>--time</code> and <code>--sweep</code> draw it, as the player does at that moment. The wireframe debug view draws the rest pose.</li>
+<li>Collision and picking use the rest pose.</li>
+<li>A prop’s <a href="#echoes">echoes</a> don’t take it, if a living prop has both.</li>
+<li>With no <code>[wooze]</code> table in the scene it does nothing, and the player warns once at load.</li>
+</ul>
+<p><code>--exit-after</code> prints <code>[wooze] shallow: 15 entities on 5 clocks</code>. Bench: <a href="https://github.com/chrischaps/flint-examples/blob/main/shallow_wooze.scene.toml"><code>flint-examples/shallow_wooze.scene.toml</code></a>, a woozy set and a still set under the same oaks.</p>
+<h3 id="woozy-grass"><a class="header" href="#woozy-grass">Woozy grass</a></h3>
+<p>Grass sways on the wall clock, so beside trees that hold and glide it moves like something from another film. <code>grass.wooze</code> on a <a href="terrain.html#grass">terrain</a> or <a href="grass-ground.html"><code>grass_ground</code></a> puts it on the field instead:</p>
+<pre><code class="language-toml">[entities.meadow.grass_ground]
+mask = "woozy_grove_grass/mask.png"
+"grass.wooze" = true
+"grass.wooze_amplitude" = 0.14  # metres at the tip, times the field's amplitude
+"grass.wooze_wavelength" = 2.5  # metres from one combed patch to the next
+</code></pre>
+<p>Two things change. <strong>The sway’s clock</strong> holds for the first part of each beat and glides over the rest, as a prop’s pose does, so the blades rest and then sweep on together. A beat is worth the field’s step where the clock started, so the authored <code>wind_speed</code> holds on average and the sway slows where the field slows: in a zone with a long step the meadow nearly stops, and on a fast snap it jumps. <strong>The comb</strong> leans each blade’s tip by the noise <a href="#shallow-wooze">shallow wooze</a> moves meshes by, read at the blade’s root, so a patch leans together and each beat lays the meadow down a new way. It’s the same function on the same beat as a bench standing in it.</p>
+<p>There’s one clock for the whole field, read where the camera is, as the shading boil’s is, because the grass compute knows nothing of zones and the grass you see is the grass round you. Walking from one zone into another bends its tempo from where it stands, with no jump. The shadow pass sways and combs by the same numbers.</p>
+<p>It needs a <code>[wooze]</code> table: without one the player warns once and the grass keeps the wall clock. Grass without <code>grass.wooze</code> draws exactly as before. <code>flint render --time</code> and <code>--sweep</code> draw it as the player does at that moment. In an <a href="../guides/debug-panels.html#comparing-two-presets-ab">A/B</a> the grass has one clock, which reads whichever side’s field is showing, and both halves of a <code>--split</code> view get the same sway and comb, since the grass’s uniforms hold one value a frame.</p>
+<p><img src="../images/woozy-grove-grass.png" alt="The Woozy Grove with a meadow, at 3.5 s"></p>
+<p>Bench: <a href="https://github.com/chrischaps/flint-examples/blob/main/woozy_grove_grass.scene.toml"><code>flint-examples/woozy_grove_grass.scene.toml</code></a>, the Woozy Grove grown over with a meadow worn along its paths. <code>python flint-examples/woozy_grove_grass/experiment.py</code> renders every variant tried from three places and measures how the grass moves; <a href="https://github.com/chrischaps/flint-examples/blob/main/woozy_grove_grass/README.md"><code>flint-examples/woozy_grove_grass/README.md</code></a> has what was found.</p>
+<h3 id="scripted-motion-on-the-beat"><a class="header" href="#scripted-motion-on-the-beat">Scripted motion on the beat</a></h3>
+<p>A script that moves something on the wall clock (<code>total_time()</code>) fights the field: a creature with shallow wooze that also bobs never rests, so the held beat that makes it belong beside the trees is gone. <code>wooze_beat(x, y, z)</code> is the field’s hold-and-glide clock at a place, the one shallow wooze keeps, and <code>wooze_at(x, y, z)</code> is the field’s knobs there, zones included (<a href="scripting.html#wooze-api">Wooze API</a>). Written on the beat’s <code>time</code> and <code>delta</code>, a bob holds when the props round it hold and glides when they glide:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let t = total_time();
+let dt = delta_time();
+if module_enabled("wooze") {
+    let beat = wooze_beat(pos.x, pos.y, pos.z);
+    if "time" in beat { t = beat.time; dt = beat.delta; }   // a scene with no [wooze] keeps the wall clock
+}
+set_position(me, pos.x, sin(t * 1.5) * 0.03, pos.z);
+set_rotation(me, rot.x, rot.y + sin(t * 0.8) * 2.0 * dt, rot.z);
+<span class="boring">}</span></code></pre>
+<p><code>time</code> keeps the wall clock’s pace on average, so a motion tuned on <code>total_time()</code> keeps its speed. In <a href="https://github.com/chrischaps/flint-examples/blob/main/wooze_props.scene.toml"><code>flint-examples/wooze_props.scene.toml</code></a>’s bob run (<code>python flint-examples/wooze_props/experiment.py --only bob</code>), the beetle with shallow wooze and that bob moved on all 48 frame pairs on the wall clock, and on 42 of 48 on the beat, against 41 for the same beetle with no script: the holds are back, every six frames. <code>showcase_game/scripts/creature_idle.rhai</code> reads it the same way, and in its levels, which have no <code>[wooze]</code>, renders byte for byte as it did.</p>
+<h3 id="woozy-grove"><a class="header" href="#woozy-grove">Woozy Grove</a></h3>
+<p>The benches each test one thing from a fixed camera. <a href="https://github.com/chrischaps/flint-examples/blob/main/woozy_grove.scene.toml"><code>flint-examples/woozy_grove.scene.toml</code></a> puts them together in a place to walk through, since the look can only be judged by eye, from inside it:</p>
+<pre><code class="language-bash">flint play flint-examples/woozy_grove.scene.toml
+</code></pre>
+<p><img src="../images/woozy-grove.png" alt="Woozy Grove, from the north path into the clearing"></p>
+<p>It’s 38 living trees in four species, from <a href="https://github.com/chrischaps/flint-examples/tree/main/specs"><code>flint-examples/specs/</code></a>: an oak, a cypress, a birch and a gnarled thorn. A bench and a lantern share one <code>shallow_wooze</code>, and three zones change the dial as you walk:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Zone</th><th>Where</th><th>Field</th><th>What it’s for</th></tr>
+</thead>
+<tbody>
+<tr><td>None</td><td>The clearing</td><td><code>preset = "linklater"</code></td><td><a href="#the-sweet-spot-linklater">The look the epic is after</a></td></tr>
+<tr><td><code>hush</code></td><td>Left, among the cypress</td><td>step 1.6, glide 0.6, amplitude 0.2, jitter 0.15</td><td>How little movement still reads as alive</td></tr>
+<tr><td><code>drowse</code></td><td>Far right, oaks and birch</td><td>step 1.1, glide 0.9, amplitude 1, jitter 0.4</td><td>The morph end of the dial, which never rests</td></tr>
+<tr><td><code>shiver</code></td><td>Near right, thorn and birch</td><td>step 0.125, glide 0, amplitude 0.7, jitter 2.2</td><td>The boil end of the dial, which never eases</td></tr>
+</tbody>
+</table>
+</div>
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/woozy_grove_walk.txt"><code>flint-examples/woozy_grove_walk.txt</code></a> walks the same route through all of them, for <code>flint-player --input-script</code>. With <code>--frame-step 0.0166667</code> it’s the same walk every time. Any step turns it the same way: the character takes mouse look once a frame, however many physics steps the frame runs.</p>
+<p>A few things the grove had to work around, which any scene like it will meet:</p>
+<ul>
+<li><strong>Every species is the built-in L-system with no <code>[[lod]]</code>.</strong> The conifer is a cypress and not a fir because the rule makes too few scaffold limbs for whorls. When the grove was planted, space colonization couldn’t live at all. Now a pine can, by <a href="#noise-poses">noise</a> (<code>grove_pine</code>, in <a href="https://github.com/chrischaps/flint-examples/blob/main/noise_trees.scene.toml"><code>flint-examples/noise_trees.scene.toml</code></a>).</li>
+<li><strong>A trunk’s collider is a sibling, not on the tree.</strong> Physics assumes unit scale, and the trees are scaled. Trunks hold still, so they can be solid. Limbs drift, so they aren’t.</li>
+<li><strong>The floor is a <code>texture_v1</code> spec covering the ground once.</strong> A box’s UVs are in metres, so <code>texture_scale = 1 / width</code> fits it, which is also the only way to avoid seams while pipeline noise doesn’t tile.</li>
+<li><strong>A character starts facing +Z</strong> unless its <code>character_controller</code> gives a <code>start_yaw</code>, so the grove’s way in is laid out along +Z.</li>
+<li><strong>Lights are <code>[entities.x.light]</code> with a <code>type</code>,</strong> and a directional light’s <code>direction</code> points toward the light. <code>flint schema light</code> lists the fields. No system reads a <code>directional_light</code> table, and <code>flint validate</code> still lets one through, so a scene with only that has the renderer’s default light and no warning.</li>
+</ul>
+<h3 id="the-sweet-spot-linklater"><a class="header" href="#the-sweet-spot-linklater">The sweet spot: <code>linklater</code></a></h3>
+<p>The grove exists to find one setting that reads as alive and not jerky. The setting it found:</p>
+<pre><code class="language-toml">[wooze]
+preset = "linklater"     # amplitude 0.5, step 0.5, glide 0.6, jitter 1
+
+[post_process]
+boil_on = 1              # at that step, a new drawing 12 times a second
+</code></pre>
+<p>The strip shows why. Both rows are the same crown at the same moments. In the first guess (amplitude 1, step 0.25, glide 0.3, on twos) the limbs change place between frames and the outline of the crown keeps breaking. In <code>linklater</code> the limbs stay about where they were, and the foliage is what re-decides itself.</p>
+<p><img src="../images/linklater-strip.png" alt="The same crown at eighth-second moments, under the first guess above and linklater below"></p>
+<p>A strip can’t show motion, and motion is the question. This one comes closer: one row of pixels through that crown, stacked over 4 s with time running down. A lurch is a jag, a hold is a straight line and a glide is a curve.</p>
+<p><img src="../images/linklater-slit.png" alt="Slit-scans of the first guess, a jagged zigzag, and of linklater, long soft curves with a fine grain on them"></p>
+<p>The first guess is a zigzag four times a second. <code>linklater</code> is long curves carrying a fine stair-step, which is the slow layer gliding and the fast layer snapping, as the design asked for.</p>
+<p><strong>What moved it.</strong> Measured over 4 s at 60 fps from the walker’s start, at 960 x 540 and with speeds scaled to 1080p. <em>Speed</em> is how far the fastest 1% of the picture moves in a frame, by phase correlation per tile. <em>Change</em> is how much the busiest 1% of 24-pixel tiles changes in a frame, out of 255 levels. The first three columns of each row are the field’s knobs:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Look</th><th>Amplitude</th><th>Step</th><th>Glide</th><th>Boil on</th><th>Speed (px/frame)</th><th>Change</th></tr>
+</thead>
+<tbody>
+<tr><td>The first guess</td><td>1</td><td>0.25</td><td>0.3</td><td>twos</td><td>15.0</td><td>34.2</td></tr>
+<tr><td><strong><code>linklater</code></strong></td><td><strong>0.5</strong></td><td><strong>0.5</strong></td><td><strong>0.6</strong></td><td><strong>ones</strong></td><td><strong>6.3</strong></td><td><strong>19.8</strong></td></tr>
+<tr><td>Glide 0, otherwise <code>linklater</code></td><td>0.5</td><td>0.5</td><td>0</td><td>ones</td><td>12.2</td><td>25.4</td></tr>
+<tr><td>Glide 0.3</td><td>0.5</td><td>0.5</td><td>0.3</td><td>ones</td><td>6.3</td><td>20.9</td></tr>
+<tr><td>Glide 1</td><td>0.5</td><td>0.5</td><td>1</td><td>ones</td><td>6.3</td><td>19.1</td></tr>
+<tr><td>Less drift</td><td>0.35</td><td>0.5</td><td>0.6</td><td>ones</td><td>6.0</td><td>19.4</td></tr>
+<tr><td>More drift, longer glide</td><td>0.7</td><td>0.5</td><td>0.85</td><td>ones</td><td>7.0</td><td>20.2</td></tr>
+<tr><td>Slower</td><td>0.7</td><td>1</td><td>0.6</td><td>ones</td><td>5.7</td><td>15.9</td></tr>
+<tr><td><code>boil</code></td><td>0.6</td><td>0.125</td><td>0</td><td>twos</td><td>17.2</td><td>38.5</td></tr>
+<tr><td><code>morph</code></td><td>1</td><td>1</td><td>1</td><td>twos</td><td>4.5</td><td>13.8</td></tr>
+</tbody>
+</table>
+</div>
+<p>The numbers narrow the choice, and don’t make it. They put <code>linklater</code> between the two ends and away from the lurch. The rows near it measure much alike, and it was chosen over them by looking at the strips and scans, and at what each knob is for:</p>
+<ul>
+<li><strong>Step and amplitude do most of the work.</strong> At a quarter second a pose has to cover its distance in a few frames, however it eases. The design’s first guess spent its effort on glide, but glide only matters coming off the floor: 0 doubles the speed, and from 0.3 up it hardly changes. 0.6 is there for the softer corners in the scan, and it still holds for 0.2 s of each step.</li>
+<li><strong>The half second is what the boil wanted anyway.</strong> A beat is six film frames, so 0.5 s is 12 film frames a second and <code>boil_on = 1</code> draws on every one, which is animation on twos. On twos at this step the drawings come 6 times a second, which shows up as a throb at 6 Hz.</li>
+<li><strong>Amplitude stops at a half</strong> because a tree that wanders needs somewhere to go. 0.35 measures about the same but scans flatter, with less of the slow curve.</li>
+<li><strong>Jitter stays at what the specs authored.</strong> Most of the sharp change that’s left is the leaf cards’ own snap on their 8 Hz clock, and turning the shading boil off barely moves it. Jitter 0.5 takes the change down to 16.9, but this is the layer that makes it feel drawn.</li>
+<li><strong>Stagger stays as each species has it,</strong> <code>per_level</code> for oak and cypress and <code>per_branch</code> for birch and thorn. With none at all, the change goes up to 21.3. Putting the whole grove on one or the other moves it by less than 1%.</li>
+</ul>
+<p><strong>What a preset holds.</strong> A built-in preset holds the clock’s four knobs. The rest of the look is what the grove’s tables and specs already say: Kuwahara and contour on, <code>boil_on = 1</code>, and each species’ own <code>echoes</code>, <code>stagger</code>, <code>variance</code> and leaf <code>jitter</code> in <code>flint-examples/specs/grove_*.procgen.toml</code>. <code>flint render flint-examples/woozy_grove.scene.toml --time 3.5</code> reproduces any moment byte for byte. The strip and the scan come from the scene alone:</p>
+<pre><code class="language-bash">python tools/living-strip/living_strip.py --player target/release/flint-player
+</code></pre>
+<p>Two runs write the same bytes on the same machine and driver.</p>
+<p><strong>What it costs.</strong> 1920 x 1080 on an RTX 5070 laptop. Nothing is culled, so each row costs the same wherever the camera looks: the grove draws its 1.84 M triangles from any spot, 30 trees in the frame or fewer. The 60 is the grove plus 22 more copies, which isn’t committed.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Living props</th><th>Run</th><th>Display rate</th><th>Uncapped</th><th>Blending and upload</th><th>Frames missing a pose</th></tr>
+</thead>
+<tbody>
+<tr><td>38</td><td>Standing, 30 s</td><td>59.9 to 60.0 fps</td><td>138 to 155 fps</td><td>1.2 to 1.7 ms</td><td>0</td></tr>
+<tr><td>38</td><td>The scripted walk, 48 s</td><td>60.0 fps</td><td></td><td>1.3 ms</td><td>0</td></tr>
+<tr><td>38</td><td>Standing, 5 min</td><td>60.0 fps</td><td></td><td>1.3 ms</td><td>0</td></tr>
+<tr><td>60</td><td>Standing, 30 s</td><td>60.0 fps</td><td>133 to 138 fps</td><td>2.0 to 2.5 ms</td><td>0</td></tr>
+<tr><td>60</td><td>Standing, 5 min</td><td>60.0 fps</td><td></td><td>2.3 ms</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+<p>Read the last column as well as the frame rate. A prop short of a pose keeps its last bones for that frame and the frame still arrives on time, so a grove can report 60 fps while its trees stutter. That’s what happens on a machine with far more work than cores: 48 busy processes on 24 threads leave nearly every frame short of a pose while they run, at 59 fps. With 24 busy processes, none are short.</p>
 <h2 id="flint-gen"><a class="header" href="#flint-gen"><code>flint gen</code></a></h2>
 <pre><code class="language-bash">flint gen specs/oak_tree.procgen.toml -o tree.glb
 flint gen specs/stone_wall.procgen.toml -o wall.png
 flint gen specs/oak_tree.procgen.toml --dry-run          # cost estimate, no output
 flint gen specs/oak_tree.procgen.toml --seed 7 --register
 flint gen specs/beetle.procgen.toml --batch 5 --seed-start 100
-flint gen specs/oak_tree.procgen.toml --validate --style-guide styles/medieval_tavern.style.toml --strict
+flint gen specs/oak_tree.procgen.toml --validate --style-guide styles/medieval_tavern.styleguide.toml --strict
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -386,25 +919,26 @@ flint gen specs/oak_tree.procgen.toml --validate --style-guide styles/medieval_t
 </div>
 <h4 id="the-json-report"><a class="header" href="#the-json-report">The JSON report</a></h4>
 <p><code>--report json</code> is for agents: stdout carries one JSON object per variant (a batch writes one line each, JSON Lines) and every human line, the check lines included, moves to stderr. The exit code is unchanged.</p>
-<pre><code class="language-bash">flint gen specs/oak_tree.procgen.toml --validate --style-guide styles/medieval_tavern.style.toml --report json
+<pre><code class="language-bash">flint gen specs/oak_tree.procgen.toml --validate --style-guide styles/medieval_tavern.styleguide.toml --report json
 </code></pre>
 <pre><code class="language-json">{"spec":"oak_tree_01","seed":42,"output":"tree.glb","verdict":"pass","passed":23,"warnings":4,"failed":0,
  "checks":[{"name":"LOD0 style triangle budget","status":"warn",
             "detail":"7998 triangles &gt; 5000 (within 2x tolerance)","actual":7998,"limit":5000}, ...]}
 </code></pre>
 <p><code>verdict</code> is what the exit code sees: <code>pass</code>, <code>fail</code> (with <code>--strict</code>, a warning is a fail) or <code>skipped</code> (a <code>--register</code> cache hit, which isn’t validated; it carries a <code>reason</code> and no checks). Each check has <code>name</code>, <code>status</code> (<code>pass</code>/<code>warn</code>/<code>fail</code>) and <code>detail</code>, plus <code>actual</code> and <code>limit</code> when it measured a number (table above). <code>limit</code> is always a ceiling: the check passes while <code>actual &lt;= limit</code>, and a triangle budget warns up to twice it. A line deserialises straight into <code>flint_procgen::ValidationReport</code> (the extra keys are ignored).</p>
-<p>A style guide is the <code>[style]</code> TOML that <code>flint asset</code> uses, e.g. <code>styles/medieval_tavern.style.toml</code>.</p>
+<p>A style guide is the <code>[style]</code> TOML that <code>flint asset</code> uses, e.g. <code>styles/medieval_tavern.styleguide.toml</code>.</p>
 <h2 id="previewing"><a class="header" href="#previewing">Previewing</a></h2>
 <p><code>flint edit</code> opens the right tool by inspecting the spec:</p>
 <ul>
 <li><strong>Procgen previewer</strong> (any spec whose pattern is not <code>pipeline</code>): a 3D orbit viewport for meshes or texture tabs for images, plus a parameter panel generated from the generator’s schema. Edits regenerate live. <code>R</code> rerolls the seed, <code>Ctrl+S</code> saves the spec, <code>Ctrl+Shift+S</code> saves as, <code>Ctrl+E</code> exports the output, <code>Space</code> resets the view, <code>T</code> toggles tiled preview for textures, <code>O</code> toggles auto-orbit with <code>[</code> and <code>]</code> for speed, <code>Tab</code> hides the panels. <code>--watch</code> reloads when the file changes on disk.</li>
 <li><strong>Texture pipeline editor</strong> (<code>pattern = "pipeline"</code>): a three-pane node editor built on egui-snarl, with global parameters and the selected node’s parameters on the left, the graph in the middle, and the output maps with a channel browser on the right. <code>Ctrl+Z</code> and <code>Ctrl+Shift+Z</code> undo and redo, <code>Delete</code> removes the selected node, <code>Ctrl+S</code> saves, <code>Ctrl+E</code> exports.</li>
 </ul>
+<p>Both editors save by patching the file rather than rewriting it: a value you changed is replaced on its own line, keeping its trailing comment; a key the editor drops (a knob the current pattern ignores) goes, and the comment above it moves to the next key; a new key is added at the end of its table. Comments, key order and spacing stay as written, and a save with nothing changed leaves the file byte for byte. The node editor writes back only what the file said: the defaults it fills in on loading and the ids and wires it gives every node are left out wherever the file didn’t name them and inference rebuilds the same graph.</p>
 <pre><code class="language-bash">flint edit specs/oak_tree.procgen.toml
 flint edit specs/alien_organic.procgen.toml     # pipeline pattern, opens the node editor
 </code></pre>
 <h2 id="specs-in-scenes"><a class="header" href="#specs-in-scenes">Specs in Scenes</a></h2>
-<p>The player indexes every <code>*.procgen.toml</code> by <code>meta.name</code>, from <code>../specs/</code> (the game root when scenes live in <code>levels/</code>), then <code>specs/</code> beside the scene, then <code>models/</code>; a later directory’s spec overrides an earlier one of the same name, so a scene’s own spec beats the game’s. Each name an entity’s <code>model.asset</code>, <code>material.texture</code> or <code>sprite.texture</code> asks for resolves in one order: <strong>catalog &gt; procgen &gt; file</strong>. An asset catalog entry wins outright. A name with an indexed spec is generated and uploaded straight to the GPU under that name before any file is looked at, so a baked <code>models/&lt;name&gt;.glb</code> beside the spec is not drawn while the spec works. Anything else loads from its file, as before:</p>
+<p>The player indexes every <code>*.procgen.toml</code> the scene can see by <code>meta.name</code>: those in <code>specs/</code> and <code>models/</code> (with their subfolders) beside the scene, beside each directory above it up to the project root, and in the engine’s (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>). The nearest spec of a name wins, so a scene’s own spec beats the game’s, and <code>flint asset where specs &lt;name&gt; --scene &lt;scene&gt;</code> prints which file that is. Each name an entity’s <code>model.asset</code>, <code>material.texture</code> or <code>sprite.texture</code> asks for resolves in one order: <strong>catalog &gt; procgen &gt; file</strong>. An asset catalog entry wins outright. A name with an indexed spec is generated and uploaded straight to the GPU under that name before any file is looked at, so a baked <code>models/&lt;name&gt;.glb</code> beside the spec is not drawn while the spec works. Anything else loads from its file, as before:</p>
 <pre><code class="language-toml">[entities.old_oak.model]
 asset = "garden_tree"            # specs/garden_tree.procgen.toml
 
@@ -412,10 +946,10 @@ asset = "garden_tree"            # specs/garden_tree.procgen.toml
 texture = "crypt_floor"          # specs/crypt_floor.procgen.toml, an image set
 </code></pre>
 <p>A mesh’s sub-meshes (a tree’s bark and each leaf shade) upload as parts of the one model, each with its own material, and a material’s generated normal map comes along. An image set uploads its first map under the spec’s name and the rest as <code>&lt;name&gt;_normal</code>, <code>&lt;name&gt;_roughness</code> and so on, the companion names the material path looks for.</p>
-<p>When procgen can’t make an asset (its generator isn’t registered, the generator fails, or the output can’t be drawn that way: a skinned creature as a model, a mesh as a texture) the player logs a warning saying why and falls through to the file. With no file either, a placeholder stays under the name: a magenta box standing on the entity’s origin for a model, a 1x1 magenta texture for a texture.</p>
+<p>When procgen can’t make an asset (its generator isn’t registered, as a game’s own generator isn’t in the stock <code>flint-player</code>; the generator fails; or the output can’t be drawn that way: a skinned creature as a model, a mesh as a texture) the player logs a warning saying why and falls through to the file. With no file either, a placeholder stays under the name: a magenta box standing on the entity’s origin for a model, a 1x1 magenta texture for a texture.</p>
 <p>Outputs are cached in memory keyed by spec hash and seed under a 256 MB budget; the resolver lives as long as the player, so a scene loaded again (or another scene naming the same spec) is served from the cache. A <code>random</code> seed makes every instance unique; a <code>fixed</code> seed makes them identical, which is the difference between a cave full of beetles and one boss.</p>
 <p>By default the player generates during scene load, so the first frame shows every asset. <code>flint-player --procgen-defer</code> instead shows the placeholders at once and queues the generation, a few milliseconds of it per frame (<code>runtime_max_generation_ms_per_frame</code>), swapping each asset in under its name as it finishes; a queued asset that fails gives way to its file if there is one and keeps its placeholder if not. An asset is generated whole, so one expensive spec still costs the frame it lands in.</p>
-<p>Under the memory there is a disk tier, so the next launch doesn’t pay for generation again. The native player keeps each output in <code>.flint/procgen-cache/</code> at the game root (the scene folder’s parent when it holds <code>schemas/</code> or <code>specs/</code>, otherwise the scene folder), and reads it back on the next run: <code>tavern_hub</code>’s three texture sets take about 2.9 s to generate and about 45 ms to read back. The key also covers the generator’s name and its <code>revision()</code>, so bumping a generator’s revision makes every spec it builds regenerate on the next launch. <code>random</code> specs never reach the disk. The folder is capped at 1 GB, and files are evicted least recently used first, judged by modification time. <code>FLINT_PROCGEN_CACHE=&lt;dir&gt;</code> moves the folder and <code>FLINT_PROCGEN_CACHE=0</code> turns the tier off. Bundles (<code>--bundle</code>) and the web player don’t use it. Each load prints one line saying where its assets came from:</p>
+<p>Under the memory there is a disk tier, so the next launch doesn’t pay for generation again. The native player keeps each output in <code>.flint/procgen-cache/</code> at the <a href="assets.html#paths-from-the-project-root">project root</a>, one cache for every scene of the project, and reads it back on the next run: <code>tavern_hub</code>’s three texture sets take about 2.9 s to generate and about 45 ms to read back. The key also covers the generator’s name and its <code>revision()</code>, so bumping a generator’s revision makes every spec it builds regenerate on the next launch. <code>random</code> specs never reach the disk. The folder is capped at 1 GB, and files are evicted least recently used first, judged by modification time. <code>FLINT_PROCGEN_CACHE=&lt;dir&gt;</code> moves the folder and <code>FLINT_PROCGEN_CACHE=0</code> turns the tier off. Bundles (<code>--bundle</code>) and the web player don’t use it. Each load prints one line saying where its assets came from:</p>
 <pre><code>[procgen] 3 asset(s) in 45 ms: 0 generated, 3 from disk, 0 from memory
 </code></pre>
 <p>Headless <code>flint render</code> does not run the resolver. For snapshots of procgen-backed scenes, generate the assets first with <code>flint gen -o models/&lt;name&gt;.glb</code> so they resolve as files.</p>
@@ -425,7 +959,7 @@ texture = "crypt_floor"          # specs/crypt_floor.procgen.toml, an image set
 <li><strong>Generators</strong>: <code>tree</code>, <code>texture</code> (patterns, node graph, map derivation) and <code>creature</code> (body parts, limb chains, skeleton builder), registered through <code>GeneratorRegistry</code>.</li>
 <li><strong>Spec, seed and RNG</strong>: <code>ProcGenSpec</code>, <code>Seed</code>, <code>SeededRng</code>.</li>
 <li><strong>Output</strong>: <code>MeshData</code>, <code>ImageData</code>, <code>SkinnedMeshData</code>, GLB export with LOD chains and skins.</li>
-<li><strong>Runtime</strong>: <code>ProcGenResolver</code> (discovery, cache, frame-budgeted queue), used by the player.</li>
+<li><strong>Runtime</strong>: <code>ProcGenResolver</code> (discovery, cache, frame-budgeted queue), used by the player, and beside it <code>flint_living::LivingProps</code> (the living props’ rings, clocks and knobs, on what the queue left of the frame budget).</li>
 <li><strong>Validation</strong>: <code>validate_output</code> with style-guide constraints.</li>
 </ul>
 <p><code>flint-procgen-ai</code> sits on top for tool-time spec creation and refinement from prompts; it is not linked into the player.</p>
@@ -437,7 +971,7 @@ flint gen specs/stone_wall.procgen.toml --ai-refine --reference photo.png -o wal
 flint gen --ai-create "old brick wall" --ai-provider mock --print-spec --save-spec wall.procgen.toml
 </code></pre>
 <p>The default provider is <code>anthropic</code> (<code>ANTHROPIC_API_KEY</code>, model <code>claude-opus-5-5</code>); <code>mock</code> is the offline, deterministic agent. Every spec the Anthropic agent returns has been checked against the generator’s schema and built before it is accepted. <code>--ai-create</code> guesses the generator from the description (a tree word, a creature word, a surface word, or a <code>.png</code> output), and <code>--ai-generator</code> names it. Project defaults live in <code>.flint/procgen_ai.toml</code> (<code>provider</code>, <code>model</code>, <code>max_iterations</code>, <code>effort</code>; never the key), and the flags override them. The agent’s suggestions, rationale and round count go to stderr; <code>--print-spec</code> puts the final spec alone on stdout. A <code>--dry-run</code> with an AI flag prints the plan and the most a call could cost, and sends nothing.</p>
-<p>Every API call goes through a cost meter, which appends one JSON object per line to <code>.flint/procgen_costs.json</code>: <code>timestamp</code>, <code>provider</code>, <code>model</code>, <code>input_tokens</code>, <code>output_tokens</code>, the cache token counts, <code>estimated_usd</code>, <code>spec_name</code> and <code>operation</code>. A reply that came back unusable (cut off, declined) is recorded too, since it was billed. Prices are the published per-model rates; an unknown model is priced as the dearest one and marked <code>priced_as</code>.</p>
+<p>Every API call goes through a cost meter, which appends one JSON object per line to the project’s <code>.flint/ai_costs.jsonl</code> (the ledger AI asset generation writes too; before #721 the agent wrote <code>.flint/procgen_costs.json</code>, which is still read): <code>timestamp</code>, <code>provider</code>, <code>model</code>, <code>input_tokens</code>, <code>output_tokens</code>, the cache token counts, <code>estimated_usd</code>, <code>spec_name</code> and <code>operation</code>. A reply that came back unusable (cut off, declined) is recorded too, since it was billed. Prices are the published per-model rates, kept as data in <code>flint-ai-core</code>’s <code>prices.toml</code> and overridden by a project’s <code>.flint/prices.toml</code>; an unknown model is priced as the dearest one and marked <code>priced_as</code>.</p>
 <p><code>--max-cost &lt;USD&gt;</code> is checked before every call, retries included: the meter prices the call’s worst case (its estimated input plus a full reply) against what’s left. When only a shorter reply fits, it lowers <code>max_tokens</code> for that call; when not even 2,048 output tokens fit, it refuses with <code>cost ceiling reached</code> and sends nothing. It warns once past 80%. <code>flint gen --cost-report</code> sums the ledger by provider, model and spec, and <code>--since YYYY-MM-DD</code> limits it to recent calls.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>

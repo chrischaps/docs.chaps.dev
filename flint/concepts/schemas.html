@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,10 +179,13 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="schemas"><a class="header" href="#schemas">Schemas</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Schemas define the structure of your game world. They specify what components exist, what fields they contain, and how they bundle together into archetypes. Schemas are TOML files stored in the <code>schemas/</code> directory of your project.</p>
 <h2 id="component-schemas"><a class="header" href="#component-schemas">Component Schemas</a></h2>
-<p>A component schema defines a reusable data type. Components live in <code>schemas/components/</code>:</p>
-<pre><code class="language-toml"># schemas/components/door.toml
+<p>A component schema defines a reusable data type. Components live in the <code>components/</code> folder of a schema directory. This one is from the layer the engine’s examples are written in (<a href="#the-examples-layer">below</a>):</p>
+<pre><code class="language-toml"># schemas/examples/components/door.toml
 [component.door]
 description = "A door that can connect spaces"
 
@@ -195,42 +198,315 @@ open_angle = { type = "f32", default = 90.0, min = 0.0, max = 180.0 }
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Type</th><th>Description</th><th>Example</th></tr>
+<tr><th>Type</th><th>A value is</th><th>Example</th></tr>
 </thead>
 <tbody>
-<tr><td><code>bool</code> (or <code>boolean</code>)</td><td>Boolean</td><td><code>true</code> / <code>false</code></td></tr>
-<tr><td><code>i32</code> (or <code>int</code>, <code>integer</code>)</td><td>32-bit integer</td><td><code>42</code></td></tr>
-<tr><td><code>i64</code></td><td>64-bit integer</td><td><code>1700000000</code></td></tr>
-<tr><td><code>f32</code> (or <code>float</code>)</td><td>32-bit float</td><td><code>3.14</code></td></tr>
-<tr><td><code>f64</code></td><td>64-bit float</td><td><code>3.14159265</code></td></tr>
-<tr><td><code>string</code></td><td>Text string</td><td><code>"hello"</code></td></tr>
-<tr><td><code>vec2</code></td><td>2D vector, validated as an array of floats</td><td><code>[0.5, 1.0]</code></td></tr>
-<tr><td><code>vec3</code></td><td>3D vector (array of 3 floats)</td><td><code>[1.0, 2.0, 3.0]</code></td></tr>
-<tr><td><code>vec4</code></td><td>4D vector, validated as an array of floats</td><td><code>[1.0, 0.5, 0.2, 1.0]</code></td></tr>
-<tr><td><code>color</code></td><td>RGB or RGBA color</td><td><code>[1.0, 0.8, 0.6]</code></td></tr>
-<tr><td><code>transform</code></td><td>Nested position / rotation / scale table</td><td>see <a href="#transform">Transform</a></td></tr>
-<tr><td><code>enum</code></td><td>One of a set of string values</td><td><code>"hinged"</code></td></tr>
-<tr><td><code>table</code></td><td>A table of any shape, checked only as a table</td><td><code>{ clip = "walk", weight = 0.5 }</code></td></tr>
-<tr><td><code>array</code></td><td>List of a given <code>element</code> type (<code>string</code> if none is given)</td><td><code>["a", "b"]</code></td></tr>
-<tr><td><code>entity_ref</code></td><td>Reference to another entity by name, validated as a string</td><td><code>"main_hall"</code></td></tr>
+<tr><td><code>bool</code></td><td>true or false</td><td><code>true</code></td></tr>
+<tr><td><code>i32</code>, <code>i64</code></td><td>an integer</td><td><code>42</code></td></tr>
+<tr><td><code>f32</code>, <code>f64</code></td><td>a number; an integer is taken</td><td><code>3.14</code></td></tr>
+<tr><td><code>string</code></td><td>text</td><td><code>"hello"</code></td></tr>
+<tr><td><code>entity</code></td><td>the name of another entity in the scene, <strong>checked to exist</strong>; <code>""</code> means “not set”</td><td><code>"left_hand"</code></td></tr>
+<tr><td><code>asset</code></td><td>the name of a file of a <code>kind</code>, <strong>checked through the project’s asset search</strong>, or one of its <code>builtins</code>; <code>""</code> means “not set”</td><td><code>"barrel"</code></td></tr>
+<tr><td><code>vec2</code>, <code>vec3</code>, <code>vec4</code></td><td>exactly that many numbers (<code>vec3</code> also takes <code>{ x, y, z }</code>)</td><td><code>[1.0, 2.0, 3.0]</code></td></tr>
+<tr><td><code>color</code></td><td><code>[r, g, b]</code> or <code>[r, g, b, a]</code>, and nothing else: a <code>{ r, g, b }</code> table or a <code>0xRRGGBB</code> integer is <code>bad-type</code>, as no reader takes either, and the error writes the array for you</td><td><code>[1.0, 0.8, 0.6]</code></td></tr>
+<tr><td><code>transform</code></td><td>a table of <code>position</code>, <code>rotation</code> and <code>scale</code></td><td>see <a href="#transform">Transform</a></td></tr>
+<tr><td><code>enum</code></td><td>one of <code>values</code></td><td><code>"hinged"</code></td></tr>
+<tr><td><code>array</code></td><td>a list of <code>element</code>, of any length (<code>string</code> if none is given)</td><td><code>["a", "b"]</code></td></tr>
+<tr><td><code>table</code></td><td>a table of any shape; with <code>fields</code>, a table of those fields</td><td><code>{ xz = 0.25 }</code></td></tr>
+<tr><td><code>any</code></td><td>any value: the key is known and documented, and its component’s reader judges the form</td><td><code>[0.4, 0.9]</code>, <code>{ start = 1.0, end = 0.0 }</code></td></tr>
 </tbody>
 </table>
 </div>
-<p><code>vec2</code> and <code>vec4</code> have no dedicated variant; the parser maps them to a float array so validation reports a bad value as “expected float array” rather than misreporting the field as a string. A type name the parser does not recognise still loads, validated as a <code>string</code>, but the registry logs a warning naming the file, component and field, so a typo such as <code>"integr"</code> is caught where it was written. The engine’s own schemas are checked for unknown names by a test in <code>flint-schema</code>.</p>
+<p><strong>One spelling per type.</strong> These are the names to write. Four older spellings still load, so no schema file breaks, and each gets an <code>old-type-name</code> warning from <code>flint validate</code> that names the file and the field: <code>float</code> (write <code>f32</code>), <code>boolean</code> (<code>bool</code>), <code>int</code> and <code>integer</code> (<code>i32</code>), <code>entity_ref</code> (<code>entity</code>). The engine’s own schema files use the one spelling throughout, and a test holds them to it. A name that is no type at all (<code>"integr"</code>) still loads, checked as a <code>string</code>, with an <code>unknown-type</code> warning.</p>
+<p><strong>References.</strong> An <code>entity</code> field and an <code>asset</code> field are strings, and <code>flint validate</code> follows them:</p>
+<pre><code class="language-toml">[component.turret.fields]
+target = { type = "entity", default = "" }
+mesh   = { type = "asset", kind = ["models", "specs"], unless = "runtime" }
+shot   = { type = "asset", kind = "audio" }
+</code></pre>
+<ul>
+<li>
+<p><code>entity</code>: the name must be an entity of the scene, after prefabs are expanded (a prefab writes <code>"${PREFIX}_hand"</code>). An empty string is “not set”, for a reference a script fills while the game runs. An entity’s own <code>parent = "..."</code> is checked the same way.</p>
+</li>
+<li>
+<p><code>asset</code>: <code>kind</code> is one of the kinds <code>flint asset where</code> takes (<code>models</code>, <code>textures</code>, <code>audio</code>, <code>scripts</code>, <code>files</code>, …; <a href="assets.html">Assets</a> has the table), or a list of them when a name may be either: a model may be a file or a procgen spec of that name. The name goes through the same search the engine loads with, so the error lists every path tried. <code>unless</code> names a sibling <code>bool</code> field that turns the search off when it is <code>true</code> (<code>model.runtime</code>: a mesh code uploads has no file). An empty string is “not set”. An asset the scene declares with an <code>asset_def</code> of the same <code>name</code> passes: <code>flint asset resolve</code> makes it. So does a model or texture the project’s <a href="assets.html#asset-catalog">asset catalog</a> registers in <code>assets/*.asset.toml</code> with its content in the store, as the player loads it from there first. A particle effect (<code>kind = "particles"</code>) or a sequence (<code>kind = "sequences"</code>) is found by the <code>name</code> its file states, as the engine registers it, not by the file’s stem: <code>effect = "campfire"</code> is any visible <code>particles/*.particles.toml</code> with <code>name = "campfire"</code> (or, stating none, the one called <code>campfire.particles.toml</code>).</p>
+</li>
+<li>
+<p><code>builtins</code> lists the names an <code>asset</code> field’s reader takes with no file, which are never looked for: the built-in palettes of <code>ascii_style.palette</code> (<code>amber</code>, <code>cga</code>, …), the built-in glyph set <code>builtin</code> of <code>ascii_style.font</code> and <code>ui_text.font</code>, and <code>"none"</code> for a style’s <code>paper_image</code> or <code>stroke_image</code> (draw the procedural paper, the drawn strokes). Any other name is searched for as a file, and a miss’s hint names the nearest built-in: <code>palette = "ambr"</code> is a <code>missing-asset</code> error, “palette ‘ambr’ not found”, whose hint asks whether you meant <code>amber</code> and lists the built-ins ahead of the paths tried. A file of a built-in’s name still loads ahead of it, as the engine’s search finds it first.</p>
+<pre><code class="language-toml">palette = { type = "asset", kind = "palettes", builtins = ["cga", "amber", "mono"] }
+paper   = { type = "asset", kind = "papers", builtins = ["none"] }
+</code></pre>
+</li>
+</ul>
+<p>Both are errors (<a href="#diagnostic-codes"><code>unknown-entity</code>, <code>missing-asset</code></a>), and the player says them at load as it says the rest.</p>
+<p><strong>Tables and arrays.</strong> A <code>table</code> with <code>fields</code> is checked like a component: each value against its field, a key it doesn’t declare a warning. An array’s <code>element</code> is a type name or a whole field definition, so an array can hold references or tables:</p>
+<pre><code class="language-toml">shear  = { type = "table", fields = { xy = "f32", xz = "f32" } }
+points = { type = "array", element = "vec2" }
+links  = { type = "array", element = { type = "table", fields = { to = "entity", weight = "f32" } } }
+</code></pre>
+<p>A problem inside one is named by its path: <code>transform.shear.xzz</code>, <code>links[1].to</code>.</p>
 <h3 id="field-constraints"><a class="header" href="#field-constraints">Field Constraints</a></h3>
 <p>Fields can include validation constraints:</p>
 <pre><code class="language-toml">open_angle = { type = "f32", default = 90.0, min = 0.0, max = 180.0 }
-required_key = { type = "entity_ref", optional = true }
+style = { type = "enum", values = ["hinged", "sliding"], required = true }
 </code></pre>
 <ul>
-<li><code>default</code> — value used when not explicitly set. Defaults are consumed in two places: <code>flint entity create</code> writes them into the new entity, and the scene loader fills them into any component the entity lists but leaves partially specified (see <a href="scenes.html#loading-and-saving">Scenes: loading</a>). Scripts can therefore rely on a schema default existing at runtime.</li>
+<li><code>default</code> — value used when not explicitly set. The scene loader fills them into any component the entity lists but leaves partially specified (<code>flint entity create</code> writes only the fields you give it, and leaves the rest to the loader) (see <a href="scenes.html#loading-and-saving">Scenes: loading</a>). Scripts can therefore rely on a schema default existing at runtime.</li>
 <li><code>min</code> / <code>max</code> — numeric range bounds</li>
-<li><code>optional</code> — whether the field can be omitted (defaults to false)</li>
+<li><code>required</code> — the field must be written (defaults to false). An archetype default or the field’s own <code>default</code> counts as written</li>
 <li><code>values</code> — valid options for enum types</li>
+<li><code>panel</code> — what the field is on its component’s F3 debug panel: <code>"status"</code>, <code>"tune"</code> or <code>"trigger"</code>, or a table of those keys (<a href="../guides/debug-panels.html#a-panel-from-a-schema">A Panel From a Schema</a>). Validation ignores it</li>
 </ul>
-<p>Validation runs in two modes. At scene load it is advisory: a field that fails its constraints is logged as a warning and the scene still loads. Under <code>flint validate</code> it is authoritative and the command reports every failure.</p>
+<p>A component schema with a name and <strong>no fields</strong> is open: the component is known and nothing in its table is checked. See <a href="#a-component-only-scripts-read">a component only scripts read</a>.</p>
+<h2 id="scene-level-tables"><a class="header" href="#scene-level-tables">Scene-level tables</a></h2>
+<p>A scene file has tables that belong to no entity: <code>[camera]</code>, <code>[environment]</code>, <code>[post_process]</code>, <code>[living]</code>, <code>[wooze]</code>, <code>[panels]</code>. Each is declared the way a component is, as a <code>[table.&lt;name&gt;]</code> in a file under the schema directory’s <code>scene/</code>, and takes the same fields, types and constraints:</p>
+<pre><code class="language-toml"># schemas/scene/camera.toml
+[table.camera]
+description = "A scene's [camera] table: the starting view."
+
+[table.camera.fields]
+projection = { type = "enum", values = ["perspective", "orthographic"], default = "perspective" }
+position = { type = "vec3", description = "Where the camera is, [x, y, z]" }
+fov = { type = "f32", description = "Field of view in degrees (perspective only)" }
+</code></pre>
+<p><code>flint schema --list</code> names them under <strong>Scene tables</strong>, and <code>flint schema post_process</code> prints one. A <code>[[wooze.zone]]</code> entry is the <code>zone</code> field of <code>[table.wooze]</code>: an array of tables with fields of their own.</p>
+<p>Every scene load and <code>flint validate</code> check them in the same pass as the entities (<a href="#scene-diagnostics">Scene Diagnostics</a>). This scene has three mistakes in its tables:</p>
+<pre><code class="language-toml">[scene]
+name = "Hall"
+
+[camera]
+projection = "ortho"
+position = [0, 2, 8]
+
+[enviroment]
+ambient_sky = [0.2, 0.25, 0.3]
+
+[post_process]
+bloom_intesity = 0.4
+</code></pre>
+<pre><code class="language-text">$ flint validate scenes/hall.scene.toml
+scenes/hall.scene.toml: 1 error, 2 warnings
+
+  error[bad-enum-value] 5:1 [camera] projection: "ortho" is not a value of `projection`
+      hint: allowed values: orthographic, perspective
+  warning[unknown-table] 8:2 [enviroment]: no scene table named `enviroment`, so nothing reads it
+      hint: did you mean `environment`?
+  warning[unknown-field] 12:1 [post_process] bloom_intesity: `post_process` has no field `bloom_intesity`
+      hint: did you mean `bloom_intensity`?
+</code></pre>
+<p>Each one is placed by the line and column of the key it names (<code>5:1</code> is <code>projection</code>), or, for a whole table, of its name in the header (<code>8:2</code> is the <code>enviroment</code> in <code>[enviroment]</code>). A missing field is placed at its table’s header. JSON has them as <code>line</code> and <code>column</code>.</p>
+<ul>
+<li>A top-level table <strong>no schema declares</strong> is <code>unknown-table</code>, a warning: nothing reads it, and the scene plays as if it were not written. <code>--strict</code> makes it an error, as it does an unknown field.</li>
+<li>A key a declared table doesn’t declare is <code>unknown-field</code>, with the nearest name.</li>
+<li>A value of the wrong type, out of range or outside an enum is an error, and an <code>entity</code> or <code>asset</code> field is looked up (<code>[environment] skybox</code> is an <code>asset</code> of kind <code>files</code>).</li>
+</ul>
+<p>The tables the engine reads into a Rust struct (<code>[camera]</code>, <code>[environment]</code>, <code>[post_process]</code>, and <code>[living]</code> and <code>[wooze]</code>) are stricter about one thing: a value of the wrong TOML type there stops the scene from loading. <code>flint validate</code> and <code>flint check</code> say it once, by field, as the schema pass found it, and add why the scene is refused:</p>
+<pre><code class="language-text">  error[bad-type] 6:1 [camera] fov: expected f32, got string
+      hint: the scene does not load until the table fits
+</code></pre>
+<p><code>[living]</code> and <code>[wooze]</code> also refuse a key they don’t declare, so a misspelt key there is an <code>unknown-field</code> error with the same hint, and its line. Every such table is named, not only the first, and the rest of the scene is still checked. A command that loads the scene (<code>flint play</code>, <code>flint render</code>) stops with the parser’s own message instead; for <code>[living]</code> and <code>[wooze]</code> the load’s warning just before it has the line.</p>
+<h3 id="a-table-of-your-own"><a class="header" href="#a-table-of-your-own">A table of your own</a></h3>
+<p>A game adds a scene-level setting without touching the engine. Declare it in the game’s schema layer:</p>
+<pre><code class="language-toml"># schemas/scene/weather.toml
+[table.weather]
+description = "What the sky is doing in this scene."
+
+[table.weather.fields]
+rain = { type = "f32", min = 0.0, max = 1.0, default = 0.0 }
+wind = { type = "vec3", description = "Metres a second, in world space" }
+kind = { type = "enum", values = ["clear", "storm"], default = "clear" }
+</code></pre>
+<p>write it in a scene:</p>
+<pre><code class="language-toml">[weather]
+rain = 0.7
+wind = [3.0, 0.0, -1.0]
+kind = "storm"
+</code></pre>
+<p>and read it from the game’s Rust: <a href="../guides/player-extensions.html#reading-the-scenes-tables">Player Extensions: Reading the scene’s tables</a>. The loader keeps every top-level table it has no field for, as written, so the table reaches the extension whether or not a schema declares it; the schema is what gets it checked, and gets <code>[wether]</code> and <code>rian = 0.7</code> named. Like a component, a table declared with no fields is open: known, and nothing in it checked. A later schema directory replaces a table of the same name whole, unless it says <code>extend = true</code>, which adds its fields to it, as for a component (<a href="#adding-a-field-to-an-engine-component">Adding a field to an engine component</a>): <code>[table.post_process]</code> with <code>extend = true</code> gives the engine’s <code>[post_process]</code> a key of the game’s own.</p>
+<p><code>schemas/components/</code> holds only components: a <code>[table.*]</code> written there (or a <code>[component.*]</code> under <code>scene/</code>) is ignored, and <code>flint validate</code> says so (<code>ignored-schema-key</code>) with the directory it belongs in.</p>
+<h2 id="scene-diagnostics"><a class="header" href="#scene-diagnostics">Scene Diagnostics</a></h2>
+<p>Every scene is checked against the loaded schemas in one pass that never stops at the first problem. Each problem is a <strong>diagnostic</strong>: a severity, a stable code, the file, the entity, the component, the field (a dotted path such as <code>position[1]</code>), a message and, where there is one, a hint. A diagnostic about a file that is not there also lists every path the engine <code>tried</code>. One in a <a href="#scene-level-tables">scene-level table</a> names the table (<code>[post_process] bloom_intesity</code>) in place of an entity and a component; in JSON it has a <code>table</code> key.</p>
+<pre><code>$ flint validate scenes/hall.scene.toml
+scenes/hall.scene.toml: 4 errors, 1 warning
+
+  error[unknown-archetype] entity 'hero' field 'archetype': no archetype named `playr`, so the entity gets no defaults
+      hint: did you mean `player`?
+  error[bad-type] entity 'hero' transform.scale: expected vec3, got string
+  error[unknown-component] entity 'lever' component 'interactible': no component named `interactible`, so nothing checks it
+      hint: did you mean `interactable`?
+  error[bad-enum-value] entity 'pond' water_body.shape: "lak" is not a value of `shape`
+      hint: did you mean `lake`? allowed values: lake, river
+  warning[unknown-field] entity 'hero' transform.postion: `transform` has no field `postion`
+      hint: did you mean `position`?
+</code></pre>
+<p>The same pass runs in four places:</p>
+<ul>
+<li><strong><code>flint check [dir|scene]</code></strong> runs it over every scene of a project, with the checks of the project around the scenes (assets, files, styles, constraints), and exits 1 if any diagnostic is an error. See <a href="../cli-reference/overview.html#the-check-command">The <code>check</code> Command</a>.</li>
+<li><strong><code>flint validate &lt;scene&gt;</code></strong> prints the whole list for one scene, errors first, and exits 1 if any is an error. <code>--format json</code> puts the list in a <code>diagnostics</code> array (<code>severity</code>, <code>code</code>, <code>file</code>, <code>entity</code>, <code>component</code>, <code>field</code>, <code>message</code>, <code>hint</code>, <code>tried</code>) beside the constraint <code>violations</code>. It needs no constraint files.</li>
+<li><strong><code>flint edit &lt;scene&gt;</code></strong> lists it in the status panel at the bottom of the window, errors first, with each hint under its row, and lists it again on every hot reload. A row that names an entity is a link: clicking it selects the entity in the scene tree and the viewport. When an edit leaves the file unloadable (no longer TOML, say), the last good scene stays on screen and the panel shows the <code>toml-parse</code> error with its line. The panel is <code>flint validate</code>’s list, so <code>[project] strict</code> and the project’s <a href="#allowing-a-code">allowed codes</a> apply to it as they do there.</li>
+<li><strong>Every scene load</strong> (<code>flint play</code>, <code>flint-player</code>, <code>flint render</code>, the viewer, a scene transition, a <code>load_chunk</code>) logs one summary line and the first five, as warnings, and carries on. A scene with mistakes still plays; <code>flint validate</code> is the gate to run before playing.</li>
+</ul>
+<pre><code>WARN scenes/hall.scene.toml: 4 errors, 1 warning (the full list: flint validate scenes/hall.scene.toml)
+WARN   error[unknown-archetype] entity 'hero' field 'archetype': no archetype named `playr`, so the entity gets no defaults (did you mean `player`?)
+</code></pre>
+<h3 id="diagnostic-codes"><a class="header" href="#diagnostic-codes">Diagnostic codes</a></h3>
+<p>The codes are stable: a code keeps its meaning, and a new kind of problem gets a new code.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Severity</th><th>Raised when</th></tr>
+</thead>
+<tbody>
+<tr><td><code>unknown-field</code></td><td>warning</td><td>a component table has a field its schema does not declare; the hint is the nearest declared field</td></tr>
+<tr><td><code>bad-type</code></td><td>error</td><td>a value of the wrong type for its field: a string where the schema says <code>f32</code>, a <code>vec3</code> of two numbers, a component that is not a table</td></tr>
+<tr><td><code>bad-enum-value</code></td><td>error</td><td>a string that is none of an enum field’s <code>values</code>; the hint lists them</td></tr>
+<tr><td><code>out-of-range</code></td><td>error</td><td>a number below the field’s <code>min</code> or above its <code>max</code>; a vector’s or colour’s members each (#492)</td></tr>
+<tr><td><code>missing-field</code></td><td>error</td><td>a <code>required</code> field that neither the entity, its archetype’s defaults nor the field’s <code>default</code> supplies</td></tr>
+<tr><td><code>unknown-component</code></td><td>error</td><td>a component table that no loaded schema directory declares; the hint is the nearest component name</td></tr>
+<tr><td><code>unknown-archetype</code></td><td>error</td><td>an <code>archetype = "..."</code> that no loaded schema directory declares, so the entity gets no defaults</td></tr>
+<tr><td><code>toml-parse</code></td><td>error</td><td>the file is not valid TOML, or not a scene; the message has the line and column</td></tr>
+<tr><td><code>file-unreadable</code></td><td>error</td><td>the scene file could not be read</td></tr>
+<tr><td><code>bad-prefab</code></td><td>error</td><td>a <code>[prefabs.&lt;name&gt;]</code> instance whose template is missing, doesn’t parse, or collides with an entity; the rest of the scene is still checked</td></tr>
+<tr><td><code>no-schemas</code></td><td>warning</td><td>no schema is loaded at all, so nothing was checked (said once, not per entity)</td></tr>
+<tr><td><code>needs-component</code></td><td>warning</td><td>a component that does nothing without another the entity lacks: a <code>collider</code> with no <code>rigidbody</code> (written or from its archetype; a terrain or spline mesh makes its own body). Raised by <code>flint validate</code> and at load, and again <a href="#diagnostics-while-the-game-runs">while the game runs</a> by the system that reads it</td></tr>
+<tr><td><code>second-player</code></td><td>warning</td><td>a <code>character_controller</code> (written or from its archetype) on an entity that is not the player. The player is the first entity by name carrying one; the others’ controllers are never read, and each is told which entity is the player. Raised by <code>flint validate</code>, <code>flint check</code> and at load</td></tr>
+<tr><td><code>unknown-entity</code></td><td>error</td><td>an <code>entity</code> field, or an entity’s <code>parent</code>, names no entity of the scene; the hint is the nearest name. An empty string is “not set” and passes</td></tr>
+<tr><td><code>parent-cycle</code></td><td>error</td><td>the entities’ <code>parent</code>s close into a loop: one parented to itself, or <code>a</code> under <code>b</code> under <code>a</code>. Said once a loop, on its first entity by name, with the chain; the scene does not load</td></tr>
+<tr><td><code>missing-asset</code></td><td>error</td><td>an <code>asset</code> field names no file the project’s asset search finds; the hint lists every path tried</td></tr>
+<tr><td><code>old-type-name</code></td><td>warning</td><td>a schema file of the game’s spells a type the old way (<code>float</code> for <code>f32</code>); it still loads</td></tr>
+<tr><td><code>unknown-type</code></td><td>warning</td><td>a schema file of the game’s names a type that is none, an <code>asset</code> with no <code>kind</code>, or a <code>kind</code> that is no asset kind; the field is checked as a string</td></tr>
+<tr><td><code>ignored-schema-key</code></td><td>warning</td><td>a schema file of the game’s holds a key the loader ignores: a field written under <code>[component.x]</code> instead of <code>[component.x.fields]</code>, a misspelled key of a field, or a <code>[table.*]</code> in a component file</td></tr>
+<tr><td><code>bad-panel</code></td><td>warning</td><td>a component schema’s fields say something about its <a href="../guides/debug-panels.html#a-panel-from-a-schema">F3 panel</a> the loader can’t use (a role that is none, a key a field’s panel doesn’t hold, a <code>format</code> with no placeholder); that row is left off the panel</td></tr>
+<tr><td><code>unknown-table</code></td><td>warning</td><td>a top-level table of the scene that no loaded schema directory declares as a <a href="#scene-level-tables"><code>[table.&lt;name&gt;]</code></a>; the hint is the nearest table name. Not raised when no table schema is loaded at all</td></tr>
+<tr><td><code>post-range</code></td><td>warning</td><td>a <code>[post_process]</code> value outside the range its built-in effect is tuned for (<code>flint render --list-effects</code> lists every key with its range); it still draws, as a style value past its range does</td></tr>
+<tr><td><code>light-cap</code></td><td>warning</td><td>a light past the number of its type the shader takes (4 directional, 16 point, 8 spot): the strongest directional lights and the point and spot lights nearest the camera are drawn, and this one is off while it isn’t among them. Raised <a href="#diagnostics-while-the-game-runs">while the game runs</a>, by the renderer (<a href="lighting.html#when-a-light-cant-be-drawn">Lighting</a>)</td></tr>
+<tr><td><code>two-forms</code></td><td>warning</td><td>a value written in two forms of which one is read, such as a spot’s <code>inner_angle</code> (radians) beside <code>inner_angle_deg</code>; the degrees win. Raised while the game runs</td></tr>
+<tr><td><code>shadow-cap</code></td><td>warning</td><td>a light’s <code>cast_shadows</code> the renderer can’t honour: a second spot asking (one spot casts, the first by name), a point light asking (none casts yet), or the strongest directional light saying <code>false</code> (it casts the cascades whatever it says). The light still lights. Raised while the game runs (<a href="lighting.html#spot-light-shadows">Lighting</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>old-type-name</code>, <code>unknown-type</code>, <code>ignored-schema-key</code> and <code>bad-panel</code> are about a schema file, not the scene: <code>flint validate</code> and <code>flint check</code> print them with the file’s name, for the game’s own schema directories only. The player says them too, once, when it first reads the schemas (<code>flint play</code> and <code>flint-player</code> at start, and a transition only for a directory it had not read), as the summary a scene load prints:</p>
+<pre><code class="language-text">WARN schemas/components/lantern.toml: 1 warning (the full list: flint check)
+WARN   warning[old-type-name] lantern.brightness: `float` is an old spelling of `f32` (write type = "f32"; `float` still loads)
+</code></pre>
+<p>A schema file inside a Flint engine checkout (the engine’s repository, or the <code>engine/</code> subtree a game carries) is the engine’s, and is not reported.</p>
+<p><code>flint check</code> adds the codes of the project around the scene:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Severity</th><th>Raised when</th></tr>
+</thead>
+<tbody>
+<tr><td><code>missing-asset</code></td><td>error</td><td>as above, and for every asset field <code>flint check</code> knows by kind (the asset catalog and a procgen spec asked first, as the player asks); <code>tried</code> lists the paths</td></tr>
+<tr><td><code>missing-file</code></td><td>error</td><td>a file a scene, prefab, particle effect, glyph set, chunk, user style or script names by path is in none of the asset folders; <code>tried</code> lists the paths</td></tr>
+<tr><td><code>not-a-child</code></td><td>error</td><td>an <code>ik_two_bone.tip</code> that is not a child of the entity naming it, so the chain is never solved</td></tr>
+<tr><td><code>scene-load</code></td><td>error</td><td>the scene parses and the engine still cannot build it</td></tr>
+<tr><td><code>bad-spec</code></td><td>error</td><td>the procgen spec a model or texture is made from does not parse</td></tr>
+<tr><td><code>bad-ui</code></td><td>error</td><td>a UI document (<code>.ui.toml</code>) or the style file it names has an unknown type, anchor, key, parent, class or style property, or a value of the wrong shape, named with its element or class; <code>load_ui</code> refuses the same document (<a href="scripting.html#file-format-uitoml">Scripting</a>)</td></tr>
+<tr><td><code>spec-param</code></td><td>error or warning</td><td>a parameter of that spec, named by its path (<code>ops[2].columns</code>) as the field: an error for a value its generator can’t use (wrong type, out of range, not one of the choices or a colour, a required key missing), a warning for a key it ignores (unknown, for another mode, deprecated); the file is the spec’s</td></tr>
+<tr><td><code>bad-spline</code></td><td>error</td><td>a <code>.spline.toml</code> a scene’s <code>spline.file</code> names does not parse, placed by line and column; at load, also a <code>spline_mesh.profile</code> that is no polygon</td></tr>
+<tr><td><code>bad-emitter</code></td><td>error</td><td>an inline <code>particle_emitter</code> has a key the emitter doesn’t read or a value it can’t use (a curve or range of the wrong form, a zero lifetime, an unknown shape), named by entity and key; it replaces the schema’s <code>unknown-field</code>, <code>bad-type</code> and <code>bad-enum-value</code> for that component, so one mistake is said once, in the emitter’s words (the schema declares every key the emitter reads, its many-form keys as <code>any</code>)</td></tr>
+<tr><td><code>bad-input-config</code></td><td>error</td><td>the input config the scene or the manifest names does not parse</td></tr>
+<tr><td><code>bad-user-style</code></td><td>error</td><td>a user style does not load or its shader does not compile (a warning for what the style’s own check only warns about)</td></tr>
+<tr><td><code>bad-style-setting</code></td><td>warning</td><td><code>[post_process.styles]</code> names a style, a key or a value there is not; in a look, a style no folder that can take the look has (a game’s own Rust style is known only to its binary, so this is a warning there too)</td></tr>
+<tr><td><code>bad-look</code></td><td>error</td><td>the look a scene names is not found, or does not fit under the scene’s keys; or a look file the project holds does not read</td></tr>
+<tr><td><code>bad-wooze</code></td><td>error</td><td>the scene’s <code>[wooze]</code> table, or the preset it names, is wrong</td></tr>
+<tr><td><code>bad-species</code></td><td>error</td><td>a <code>[living.species.&lt;spec&gt;]</code> table is wrong, or no living prop grows from that spec</td></tr>
+<tr><td><code>bad-field</code></td><td>error</td><td>a field the scene declares (<code>[field.&lt;name&gt;]</code>) has a key or zone that is wrong, named by the field and the key (<code>weather.keys.wind</code>) or zone (<code>weather.zone.storm</code>) as the field; the player warns and plays without the part that’s wrong (<a href="scripting.html#fields-a-scene-declares">Scripting</a>)</td></tr>
+<tr><td><code>constraint</code></td><td>the constraint’s</td><td>a <a href="constraints.html">constraint</a> the scene breaks (<code>info</code> reads as a warning)</td></tr>
+<tr><td><code>bad-constraint</code></td><td>error</td><td>a constraint file does not read, or a constraint’s query does not parse or does not select entities</td></tr>
+<tr><td><code>bad-manifest</code></td><td>error</td><td><code>flint.toml</code> does not read, or a line of its <code>[packages]</code> names no package or leaves out one that can’t be (<a href="../guides/building-a-game-project.html#packages-a-game-uses">Packages a game uses</a>)</td></tr>
+<tr><td><code>bad-package</code></td><td>error</td><td>a package’s <code>package.toml</code> does not read, or provides what another package’s does (<a href="../cli-reference/overview.html#the-package-command">The <code>package</code> Command</a>)</td></tr>
+<tr><td><code>bad-schemas</code></td><td>error</td><td>a schema directory is missing, or a schema file does not read</td></tr>
+<tr><td><code>unlisted-package</code></td><td>error</td><td>a component, archetype, scene table or script function of a package the project’s <code>[packages]</code> leaves out; the hint is the line to add (<code>living = "*"</code>) (<a href="../guides/building-a-game-project.html#packages-a-game-uses">Packages a game uses</a>)</td></tr>
+<tr><td><code>unbuilt-package</code></td><td>error</td><td><code>flint check</code>: the project’s <code>[packages]</code> lists a package this <code>flint</code> was built without; the hint is <code>flint build</code>, which builds a pair with it (<a href="../guides/building-a-game-project.html#building-the-game-flint-build">Building the game</a>)</td></tr>
+<tr><td><code>missing-cargo-patch</code></td><td>warning</td><td>a game’s Cargo workspace root lacks a <code>[patch.crates-io]</code> line of the engine it builds by path, or points it elsewhere; the hint is the line to add (<a href="../guides/upgrading-the-engine.html#cargo">Upgrading the Engine</a>)</td></tr>
+<tr><td><code>stale-cargo-lock</code></td><td>warning</td><td>a game’s <code>Cargo.lock</code> gives gpu-allocator a different <code>windows</code> crate from wgpu-hal’s (a lock moved forward from before wgpu 30), so wgpu-hal fails on Windows with <code>expected `ID3D12Device`, found a different `ID3D12Device` </code>; the hint is the <code>cargo update</code> that mends it (<a href="../guides/upgrading-the-engine.html#cargo">Upgrading the Engine</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The scripts pass, which <code>flint check</code>, <code>flint validate</code> and <a href="scripting.html#checking-your-scripts"><code>flint script check</code></a> run, adds the codes of a script, each at a line and a column (<code>line</code> and <code>column</code> in the JSON):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Severity</th><th>Raised when</th></tr>
+</thead>
+<tbody>
+<tr><td><code>script-syntax</code></td><td>error</td><td>the script does not compile</td></tr>
+<tr><td><code>unknown-function</code></td><td>error</td><td>a call names no script function, Rhai built-in, function of the file or of an imported module; the hint is the nearest name</td></tr>
+<tr><td><code>wrong-arity</code></td><td>error</td><td>the function is there, at other argument counts; the hint lists its declared signatures</td></tr>
+<tr><td><code>bad-argument</code></td><td>error</td><td>a literal argument no declaration of the function accepts: a string where a number goes, <code>0.5</code> for an <code>int</code></td></tr>
+<tr><td><code>unknown-callback</code></td><td>error</td><td>an <code>fn</code> one edit from a callback (<code>on_colision</code>), which nothing in the file calls: the engine never would</td></tr>
+<tr><td><code>callback-arity</code></td><td>error</td><td>a callback defined with a parameter count the engine does not call it with</td></tr>
+<tr><td><code>missing-module</code></td><td>error</td><td><code>import "name"</code> finds no <code>scripts/lib/name.rhai</code>; <code>tried</code> lists the paths</td></tr>
+<tr><td><code>deprecated-function</code></td><td>warning</td><td>a call of a function the API marks deprecated; the hint says what to use</td></tr>
+<tr><td><code>mixed-numbers</code></td><td>warning</td><td>a call in <code>on_update</code> or <code>on_draw_ui</code> (or a function of the file they call) of a function with four or more number parameters, whose literal arguments mix ints and floats: the slow lookup</td></tr>
+<tr><td><code>unknown-global</code></td><td>error</td><td>a <code>global::NAME</code> read in a script with no top-level <code>const NAME</code>: <code>global::</code> reaches constants only, so the read fails every time it runs. The hint names a top-level <code>let</code> of the name, or the nearest constant</td></tr>
+</tbody>
+</table>
+</div>
+<p>A component or archetype is known when <strong>any</strong> loaded schema directory declares it: the engine’s, the game’s, or one named by <code>--schemas</code>. Prefab instances are expanded first, so a prefab’s entities are checked under the names they load with (<code>&lt;prefix&gt;_&lt;name&gt;</code>).</p>
+<h3 id="diagnostics-while-the-game-runs"><a class="header" href="#diagnostics-while-the-game-runs">Diagnostics while the game runs</a></h3>
+<p>The pass above checks a scene file against the schemas. A value can still be wrong where no schema looks: a component whose schema is open, a field a script writes with <code>set_field</code>, an entity a script spawns. So the systems that read components check as they read. Physics, audio, animation (<code>animator</code>, its <code>layers</code>, <code>sprite_animator</code>, <code>ik_two_bone</code>), the renderer (<code>sprite</code>, <code>material</code>, <code>bounds</code>, <code>model</code>, <code>material_overrides</code>, <code>terrain</code> and its grass, <code>grass_ground</code>, <code>sky</code>, <code>ocean</code> (its look and its waves), <code>water_body</code>, <code>spline</code>, <code>spline_mesh</code> and the 2D UI’s <code>screen_anchor</code>, <code>parallax</code>, <code>ui_fill</code>, <code>ui_text</code>) the script system (<code>script</code>, <code>interactable</code>, <code>joint</code> for <code>get_joint_target</code>, the sprite and ocean functions) and the player (<code>camera_tuning</code>, <code>bone_probe</code> and the F3 panels’ starting values) read through a typed view of the component, and a value they cannot use is logged as a diagnostic of the same shape, then the default is used:</p>
+<pre><code>WARN error[bad-enum-value] entity 'crate' rigidbody.body_type: "dynamc" is not a value of `body_type` (did you mean `dynamic`? allowed values: static, dynamic, kinematic, kinematic_position, kinematic_velocity; the default "static" is used)
+WARN error[bad-type] entity 'player' character_controller.jump_force: expected a number, got string "high" (the default 6 is used)
+WARN warning[needs-component] entity 'wall' component 'collider': a collider with no rigidbody collides with nothing (add a `rigidbody` to the entity, `body_type = "static"` for scenery, or remove the collider)
+WARN error[bad-enum-value] entity 'hero' animator.layers[1].mode: "overide" is not a value of `mode` (did you mean `override`? allowed values: additive, override, replace; the layer is additive)
+</code></pre>
+<p>An entry of an array of tables is named by its index (<code>animator.layers[1].mode</code>), and a table inside a component by its key (<code>material_overrides.Glass.emissive</code>).</p>
+<p>Each (entity, component, field) is reported <strong>once</strong>, however many frames read it, and again after the scene is reloaded. The codes are <code>bad-type</code> and <code>bad-enum-value</code>, as at load, and <code>needs-component</code>. An integer where a number is read (<code>move_speed = 8</code>) is not a mistake and is not reported. These are log lines only: <code>flint validate</code> does not run the game, so it does not print them. The one it can see without running, a collider on an entity with no rigidbody, it reports before the game starts as well.</p>
+<p>The components read this way are <code>rigidbody</code>, <code>collider</code>, <code>joint</code>, <code>character_controller</code>, <code>audio_source</code>, <code>audio_trigger</code> and <code>light</code> (#682: an unknown <code>type</code>, a missing one, a spot angle in the wrong unit, a light past the shader’s cap), and <code>material</code>’s <code>base_color_r/g/b/a</code>. A game’s own Rust reads the same way: see <a href="../guides/player-extensions.html#reading-components">Player Extensions: Reading components</a>.</p>
+<h3 id="unknown-fields-and-strict"><a class="header" href="#unknown-fields-and-strict">Unknown fields and <code>strict</code></a></h3>
+<p>An unknown field is a warning because games add fields to components and read them from scripts; an unknown scene table is one for the same reason (an extension may read it). To make both errors:</p>
+<pre><code class="language-bash">flint validate scenes/hall.scene.toml --strict     # for one run
+</code></pre>
+<pre><code class="language-toml"># flint.toml: for every run in this project
+[project]
+strict = true
+</code></pre>
+<p><code>strict</code> is a gate for the commands that pass or fail a scene: <code>flint validate</code>, <code>flint check</code> and the viewer’s panel apply it. A <strong>load does not</strong>: <code>flint play</code>, <code>flint-player</code>, <code>flint render</code> and a scene transition log an unknown field as the warning it is raised as, <code>strict</code> or not, since a load never fails on what <code>strict</code> promotes and the scene plays the same either way.</p>
+<p>To silence the warning for a field that is meant to be there, declare it in the game’s schema directory as an extension of the engine’s component: see <a href="#adding-a-field-to-an-engine-component">Adding a field to an engine component</a>. Or allow it, below.</p>
+<h3 id="allowing-a-code"><a class="header" href="#allowing-a-code">Allowing a code</a></h3>
+<p>A project can accept a diagnostic by its code, everywhere or at one place, in <code>flint.toml</code>:</p>
+<pre><code class="language-toml">[project.diagnostics]
+allow = [
+  "unknown-field:material.wetness",   # one field of one component (and what is nested under it)
+  "unknown-field:weather",            # every unknown field of the `weather` component or scene table
+  "unknown-table",                    # the code everywhere
+]
+</code></pre>
+<p>An entry is a code from the table above, then optionally <code>:</code> and a place: a component or scene-table name, then <code>.</code> and a field’s dotted path. A place covers what is nested under it, so <code>environment.fog</code> allows <code>environment.fog.colour</code>, and <code>material.wet</code> does not allow <code>material.wetness</code>. An allowed diagnostic is left out of what <code>flint validate</code>, <code>flint check</code>, the viewer’s panel and every load’s summary report, and each says how many it left out:</p>
+<pre><code>$ flint validate scenes/road.scene.toml
+scenes/road.scene.toml: 1 warning (2 allowed by flint.toml)
+</code></pre>
+<p>With <code>--format json</code> (and <code>flint check --json</code>) the count is <code>allowed</code>. An allowed error no longer fails the scene. <code>flint bundle</code> reads the list from the <code>flint.toml</code> it packs and leaves out the same diagnostics <code>flint check</code> does, so a bundle refuses only what the check reports; it counts them too (<code>check: no problems (1 allowed by flint.toml)</code>, and <code>allowed</code> in <code>flint --json bundle</code>). A code that is none of the table’s is refused when the manifest is read, with the nearest code (<code>project.diagnostics.allow[0]</code>: <code>unknown-feild</code> is no diagnostic code (did you mean <code>unknown-field</code>?)), and so are the codes that mean the file did not load at all (<code>toml-parse</code>, <code>file-unreadable</code>, <code>scene-load</code>, <code>bad-manifest</code>, <code>bad-package</code>, <code>bad-prefab</code>), since nothing behind them was checked.</p>
+<h3 id="a-component-only-scripts-read"><a class="header" href="#a-component-only-scripts-read">A component only scripts read</a></h3>
+<p>A component that a scene writes and only a script reads still needs to be declared, or it is an <code>unknown-component</code>. Declare it by name in the game’s schema directory. With fields it is checked; with none it is open:</p>
+<pre><code class="language-toml"># schemas/components/inventory.toml
+[component.inventory]
+description = "Read by scripts/inventory.rhai"
+</code></pre>
+<p>A component a script attaches at run time, which no scene file writes, is never seen by this pass and needs no schema.</p>
+<p>Not checked by this pass: what only the reader of a table can know. <code>[post_process.styles.&lt;name&gt;]</code> is checked by the renderer against its style registry, a <code>[[wooze.zone]]</code>’s shape rules and <code>[living.species.&lt;spec&gt;]</code> by <code>flint validate</code>. The readers in the engine that fall back to a default on a wrong value are being moved to report through the same list.</p>
 <h2 id="built-in-components"><a class="header" href="#built-in-components">Built-in Components</a></h2>
-<p>Flint ships with several built-in component schemas:</p>
+<p>Every component the engine reads has a schema in <code>schemas/components/</code>, or in its package’s <code>packages/&lt;name&gt;/schemas/components/</code> (<a href="#the-packages-schemas-come-with-the-engines">above</a>), and <code>flint schema &lt;name&gt;</code> prints it with each field’s type, default and meaning. A test (<code>cargo test -p flint-schema --test engine_schemas</code>) keeps the two in step: every component constant in <code>flint_core::components</code> has a schema, and every schema is read by engine code. A few of them:</p>
+<h3 id="model-and-light"><a class="header" href="#model-and-light">Model and Light</a></h3>
+<p>The two components nearly every scene uses. <code>flint schema model</code> and <code>flint schema light</code> print the full text; <a href="lighting.html#the-light-component">Lighting</a> has the light fields as a table.</p>
+<pre><code class="language-toml"># schemas/components/model.toml (descriptions cut short)
+[component.model.fields]
+asset = { type = "string", required = true }   # `barrel` is models/barrel.glb
+runtime = { type = "bool" }                     # set by code that uploads a mesh
+
+# schemas/components/light.toml
+[component.light.fields]
+type = { type = "enum", values = ["directional", "point", "spot"] }
+color = { type = "vec3", default = [1.0, 1.0, 1.0] }
+intensity = { type = "f32", default = 1.0 }
+direction = { type = "vec3" }                   # directional: TOWARD the light
+# range, radius, source_radius, inner_angle_deg, outer_angle_deg,
+# inner_angle, outer_angle, angular_size, volumetric_intensity, volumetric_color
+</code></pre>
+<p>Most light fields carry no <code>default</code>. A default is written into the component when a scene loads, and some of these mean something by being absent: <code>range</code> falls back to the older <code>radius</code>, <code>volumetric_color</code> follows <code>color</code>, <code>direction</code> follows the entity’s rotation, and a missing <code>type</code> reaches the renderer, which says so (<a href="lighting.html#when-a-light-cant-be-drawn">Lighting</a>). Their fallbacks are in the field descriptions. <code>spline</code> and <code>spline_mesh</code> have schemas too (<a href="scenes.html#splines">Scenes: Splines</a>).</p>
 <h3 id="transform"><a class="header" href="#transform">Transform</a></h3>
 <pre><code class="language-toml"># schemas/components/transform.toml
 [component.transform]
@@ -249,16 +525,6 @@ description = "Axis-aligned bounding box"
 [component.bounds.fields]
 min = { type = "vec3", default = [0, 0, 0] }
 max = { type = "vec3", default = [10, 4, 10] }
-</code></pre>
-<h3 id="door"><a class="header" href="#door">Door</a></h3>
-<pre><code class="language-toml"># schemas/components/door.toml
-[component.door]
-description = "A door that can connect spaces"
-
-[component.door.fields]
-style = { type = "enum", values = ["hinged", "sliding", "rotating"], default = "hinged" }
-locked = { type = "bool", default = false }
-open_angle = { type = "f32", default = 90.0, min = 0.0, max = 180.0 }
 </code></pre>
 <h3 id="material"><a class="header" href="#material">Material</a></h3>
 <pre><code class="language-toml"># schemas/components/material.toml
@@ -300,10 +566,14 @@ description = "First-person character controller"
 [component.character_controller.fields]
 move_speed = { type = "f32", default = 5.0, min = 0.0 }
 jump_force = { type = "f32", default = 7.0, min = 0.0 }
-height = { type = "f32", default = 1.8, min = 0.1 }
-radius = { type = "f32", default = 0.4, min = 0.1 }
-camera_mode = { type = "enum", values = ["first_person", "orbit"], default = "first_person" }
+height = { type = "f32", min = 0.1 }
+
+# Fields taken out, each with what a scene still writing one is told (#1212)
+[component.character_controller.retired]
+radius = "nothing read it: the capsule is the entity's `collider` (...); remove it"
+camera_mode = "nothing read it: a character's camera is always first person (...); remove it"
 </code></pre>
+<p>A <code>[component.&lt;name&gt;.retired]</code> table names fields a component no longer has. A scene that still writes one gets <code>unknown-field</code>, as for any field the schema doesn’t declare, but the message ends <code>any more</code> and the hint is the reason written there instead of the nearest field’s name. An extension’s <code>retired</code> adds to the declaring layer’s.</p>
 <h3 id="sprite"><a class="header" href="#sprite">Sprite</a></h3>
 <pre><code class="language-toml"># schemas/components/sprite.toml
 [component.sprite]
@@ -322,45 +592,122 @@ visible = { type = "bool", default = true }
 </code></pre>
 <p>The sprite component is used for billboard sprites that always face the camera. See <a href="rendering.html#billboard-sprites">Rendering: Billboard Sprites</a> for details on the rendering pipeline.</p>
 <h2 id="archetype-schemas"><a class="header" href="#archetype-schemas">Archetype Schemas</a></h2>
-<p>Archetypes bundle components together with defaults. They live in <code>schemas/archetypes/</code>:</p>
-<pre><code class="language-toml"># schemas/archetypes/room.toml
-[archetype.room]
-description = "A room or enclosed space"
+<p>Archetypes bundle components together with defaults. They live in the <code>archetypes/</code> folder of a schema directory:</p>
+<pre><code class="language-toml"># schemas/examples/archetypes/wall.toml
+[archetype.wall]
+description = "A solid wall segment"
 components = ["transform", "bounds"]
 
-[archetype.room.defaults.bounds]
-min = [0, 0, 0]
-max = [10, 4, 10]
+[archetype.wall.defaults.bounds]
+min = [-5, 0, -0.15]
+max = [5, 4, 0.15]
 </code></pre>
 <p>The <code>components</code> array lists which component schemas an entity of this archetype requires. The <code>defaults</code> section provides values used when a component field isn’t explicitly set.</p>
+<h3 id="an-archetypes-placeholder-box"><a class="header" href="#an-archetypes-placeholder-box">An Archetype’s Placeholder Box</a></h3>
+<p>An entity with a <code>bounds</code> box and nothing else to draw (no model, sprite or procedural shape) is drawn as that box. Its colour comes from its archetype’s <code>visual</code> table:</p>
+<pre><code class="language-toml"># schemas/archetypes/crate.toml in a game
+[archetype.crate]
+components = ["transform", "bounds"]
+
+[archetype.crate.visual]
+color = [0.8, 0.55, 0.3]   # [r, g, b], or [r, g, b, a]: alpha under 1 is see-through
+wireframe = false          # true draws only the box's edges
+</code></pre>
+<p>An archetype with no <code>visual</code>, and an entity with no archetype, draws grey (<code>[0.5, 0.5, 0.5]</code>). The renderer knows no archetype by name: the colours the examples’ <code>wall</code>, <code>room</code> and the rest draw in are in their own files under <code>schemas/examples/archetypes/</code>, and <code>character</code>’s is in <code>schemas/archetypes/character.toml</code>. An entity’s own <code>material.color</code> still colours its box over the archetype’s. A key in <code>visual</code> other than <code>color</code> and <code>wireframe</code>, or a colour that isn’t three or four numbers, fails the schema load with the file named. <code>flint schema &lt;archetype&gt;</code> prints the table as <code>Placeholder:</code>, and the JSON export (<code>--format json</code>) has it as <code>visual</code>.</p>
 <h3 id="built-in-archetypes"><a class="header" href="#built-in-archetypes">Built-in Archetypes</a></h3>
+<p>The engine’s own set, <code>schemas/archetypes/</code>:</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Archetype</th><th>Components</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>room</code></td><td>transform, bounds</td><td>An enclosed space</td></tr>
-<tr><td><code>door</code></td><td>transform, door</td><td>A door entity</td></tr>
-<tr><td><code>furniture</code></td><td>transform, bounds</td><td>A piece of furniture</td></tr>
 <tr><td><code>character</code></td><td>transform</td><td>A character or NPC</td></tr>
-<tr><td><code>wall</code></td><td>transform, bounds, material</td><td>A wall surface</td></tr>
-<tr><td><code>floor</code></td><td>transform, bounds, material</td><td>A floor surface</td></tr>
-<tr><td><code>ceiling</code></td><td>transform, bounds, material</td><td>A ceiling surface</td></tr>
-<tr><td><code>pillar</code></td><td>transform, bounds, material</td><td>A structural pillar</td></tr>
-<tr><td><code>player</code></td><td>transform, character_controller, rigidbody, collider</td><td>Player-controlled entity</td></tr>
+<tr><td><code>player</code></td><td>transform, collider, rigidbody, character_controller</td><td>Player-controlled character with physics and a first-person camera</td></tr>
+<tr><td><code>sprite</code></td><td>transform, sprite</td><td>A flat 2D sprite</td></tr>
+<tr><td><code>animated_sprite</code></td><td>transform, sprite, sprite_animator</td><td>A 2D sprite with sheet animation</td></tr>
+<tr><td><code>terrain</code></td><td>transform, terrain</td><td>Heightmap terrain</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="the-examples-layer"><a class="header" href="#the-examples-layer">The Examples Layer</a></h3>
+<p>The scenes in <a href="https://github.com/chrischaps/flint-examples">flint-examples</a> are written in a room-builder vocabulary that is not part of the engine’s set. It is a schema directory of its own, <code>schemas/examples/</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Archetype</th><th>Components</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>room</code></td><td>transform</td><td>A parent that groups a room’s entities</td></tr>
+<tr><td><code>door</code></td><td>transform, door, audio_trigger</td><td>A door</td></tr>
+<tr><td><code>furniture</code></td><td>transform, bounds</td><td>A box, 1 m a side by default</td></tr>
+<tr><td><code>wall</code></td><td>transform, bounds</td><td>A wall segment</td></tr>
+<tr><td><code>floor</code></td><td>transform, bounds</td><td>A floor slab</td></tr>
+<tr><td><code>ceiling</code></td><td>transform, bounds</td><td>A ceiling panel</td></tr>
+<tr><td><code>pillar</code></td><td>transform, bounds</td><td>A column</td></tr>
+</tbody>
+</table>
+</div>
+<p>with the <code>door</code> component and three constraints about rooms and doors (<code>schemas/examples/constraints/basics.toml</code>). The Flint checkout’s own <code>flint.toml</code> lists the layer after the engine’s set, so every example resolves these names with no flag:</p>
+<pre><code class="language-toml"># flint.toml at the root of the Flint repository
+[project]
+schemas = ["schemas", "schemas/examples"]
+</code></pre>
+<p>A game gets none of them by default: <code>flint schema furniture</code> in a game finds nothing, and an entity with <code>archetype = "furniture"</code> takes no defaults from it and is an <code>unknown-archetype</code> error under <code>flint validate</code>. A game that wants the vocabulary (to follow <a href="../getting-started/first-project.html">Your First Project</a>, or to run an example scene of the engine’s from inside the game) lists the layer between the engine’s set and its own:</p>
+<pre><code class="language-toml">[project]
+schemas = ["engine/schemas", "engine/schemas/examples", "schemas"]
+</code></pre>
+<p>Most games are better served by archetypes of their own, each with its <a href="#an-archetypes-placeholder-box">placeholder colour</a>. Every archetype with <code>bounds</code> draws a box, so <code>furniture</code> on an entity with no shape (a light, a script holder) draws a 1 m green box where nothing was meant.</p>
 <h2 id="introspecting-schemas"><a class="header" href="#introspecting-schemas">Introspecting Schemas</a></h2>
 <p>Use the CLI to inspect schema definitions:</p>
-<pre><code class="language-bash"># Show a component schema
-flint schema door --schemas schemas
+<pre><code class="language-bash"># Every component, scene table and archetype that is loaded
+flint schema --list
 
-# Show an archetype schema
-flint schema room --schemas schemas
+# One component, one scene table, or one archetype
+flint schema light
+flint schema post_process
+flint schema player
+
+# From somewhere else, or to pick the directories yourself
+flint schema light --schemas engine/schemas --schemas schemas
 </code></pre>
-<p>This outputs the component fields, types, defaults, and constraints — useful for both humans exploring the schema and AI agents discovering what fields are available.</p>
+<p>With no <code>--schemas</code>, <code>flint schema</code> reads the directories the project’s <code>flint.toml</code> names, or <code>schemas/</code> in the working directory when there is no manifest (<a href="#which-directories-load">Which directories load</a>).</p>
+<p><code>flint schema &lt;name&gt;</code> prints the fields, types, defaults and ranges; a table that declares fields of its own (a <code>[[wooze.zone]]</code>) has them listed beneath it. It names the file the component was declared in, and when a later layer <a href="#adding-a-field-to-an-engine-component">extended</a> it, numbers the files and ends each field’s line with the number of the one that declared it. A component whose fields put it on an <a href="../guides/debug-panels.html#a-panel-from-a-schema">F3 panel</a> has a line for it under the header, its title and each role’s fields in the panel’s order, with a label where the panel calls a field something other than its name read as words (<code>end_now</code>’s “End now” is not repeated): <code>Panel "Dead calm": status phase, calm, next_in_s · trigger trigger_calm "Calm now", end_now</code>. An archetype prints its components and defaults the same way: the file that declared it, and when a later layer <a href="#adding-a-component-to-an-engine-archetype">extended</a> it, the numbered files with each component and each default ending in its file’s number. A name that is no component, scene table or archetype is an error (exit code 1) with the nearest name as a suggestion.</p>
+<h3 id="schemas-as-data"><a class="header" href="#schemas-as-data">Schemas as data</a></h3>
+<pre><code class="language-bash">flint schema --list --json           # names, descriptions, each component's fields
+flint schema light --format json     # one component or archetype
+flint schema --format json           # everything: every field's type, default, range, values
+</code></pre>
+<p><code>--json</code> is <code>--format json</code>. The whole export has <code>schema_dirs</code>, <code>types</code> (the type names above), <code>old_type_names</code>, <code>components</code>, <code>tables</code> (the <a href="#scene-level-tables">scene-level tables</a>) and <code>archetypes</code>. A component or a table has <code>kind</code>, <code>description</code>, <code>open</code> (true when it declares no fields), <code>fields</code>, and, when it was read from a file, <code>declared_in</code> (that file) and <code>extended_by</code> (each file that added fields to it, in load order); a field has <code>type</code>, <code>required</code>, <code>file</code> (the file that declared it, beside <code>declared_in</code>), and where they apply <code>default</code>, <code>description</code>, <code>min</code>, <code>max</code>, <code>values</code> (an enum), <code>element</code> (an array), <code>kinds</code>, <code>unless</code> and <code>builtins</code> (an asset) and <code>fields</code> (a table). A component with an <a href="../guides/debug-panels.html#a-panel-from-a-schema">F3 panel</a> has <code>panel</code>: its <code>title</code> and its <code>rows</code> in the panel’s order, each with <code>field</code>, <code>role</code> and <code>label</code> (the default spelled out), and the keys that say more than the defaults: <code>labels</code>, <code>press</code> (a trigger’s), <code>step</code>, <code>min</code>, <code>max</code>, <code>slider</code> and <code>presets</code> (a tune row’s), <code>format</code>, <code>scale</code>, <code>unset</code>, <code>from</code>, and <code>commit</code> when it is <code>false</code>. An archetype has <code>kind</code>, <code>description</code>, <code>components</code> (names, in order), <code>defaults</code> (a table per component) and <code>visual</code> when it gives one, and, when it was read from a file, <code>declared_in</code>, <code>extended_by</code>, <code>component_files</code> (the file that listed each component) and <code>default_files</code> (the file that gave each default, by component, then field).</p>
+<h3 id="editor-completion-a-json-schema-for-scenes"><a class="header" href="#editor-completion-a-json-schema-for-scenes">Editor completion: a JSON Schema for scenes</a></h3>
+<pre><code class="language-bash">flint schema --format json-schema --output scene.schema.json
+</code></pre>
+<p>writes a JSON Schema (draft-07) for a <code>.scene.toml</code> under the schemas of your project: each entity takes <code>archetype</code> (one of the loaded archetypes), <code>parent</code>, and a table per component, with every field typed, described and given its default, range and enum values. <a href="https://taplo.tamasfe.dev/">Taplo</a> reads it, and so does the Even Better TOML extension for VS Code, which runs taplo. Under <code>[entities.&lt;name&gt;]</code> it offers the components, <code>archetype</code> and <code>parent</code>; under a component, its fields, a field’s default filled in; for an enum field, its values. A wrong enum value or a vec3 of two numbers is marked where it stands (the vec3’s message is a JSON Schema <code>anyOf</code>’s: valid under none of the forms).</p>
+<p>Point a scene at it with a <code>#:schema</code> line before its first table (comments may come before it):</p>
+<pre><code class="language-toml">#:schema ../scene.schema.json
+
+[scene]
+name = "Hall"
+</code></pre>
+<p>The path is relative to the scene file: <code>../</code> for a scene in <code>levels/</code> with the schema at the project root. A full path is written as a URL, <code>file:///C:/games/hall/scene.schema.json</code>: taplo reads <code>C:\...</code> as a URL whose scheme is <code>c</code>.</p>
+<p>Or point every scene at it at once, with a <code>.taplo.toml</code> at the project root:</p>
+<pre><code class="language-toml">[[rule]]
+include = ["**/*.scene.toml"]
+
+[rule.schema]
+path = "./scene.schema.json"
+</code></pre>
+<p>Taplo finds <code>.taplo.toml</code> in the folder it runs from or the nearest parent folder that has one. But it reads the <code>include</code> patterns and the schema <code>path</code> against the folder it runs from, not the one that holds the file: in VS Code that is the workspace folder, and for <code>taplo lint</code> the working directory. So open the project folder itself in VS Code, not a folder above it, and run <code>taplo lint</code> from the project root. Run from <code>levels/</code>, the same file looks for <code>levels/scene.schema.json</code>. A <code>#:schema</code> line takes precedence over a rule and is relative to the scene wherever taplo runs.</p>
+<p>Taplo keeps a schema it has read for a minute in memory, and for up to ten where it keeps a cache on disk. After writing the file again, reload the editor window to see the new fields at once.</p>
+<p>These rules come from taplo 0.10.0’s source (#1062); nobody has yet tried this setup in an editor.</p>
+<p>What it holds to, and what it leaves to <code>flint validate</code>:</p>
+<ul>
+<li>A table under an entity that is no loaded component is refused, as <code>flint validate</code> refuses it. A key a component doesn’t declare is allowed, as the engine allows it (a warning).</li>
+<li>A field is <code>required</code> only when nothing else can supply it: it has no default and no archetype gives it one.</li>
+<li>Whether an <code>entity</code> or an <code>asset</code> leads anywhere is not something a JSON Schema can say: run <code>flint validate</code>.</li>
+<li><code>[scene]</code>, <code>[prefabs.&lt;name&gt;]</code> and every <a href="#scene-level-tables">scene-level table</a> a loaded schema declares (<code>[camera]</code>, <code>[post_process]</code>, a game’s <code>[weather]</code>) are described, so their keys complete too. A top-level table none declares is allowed, as the engine allows it (a warning).</li>
+</ul>
+<p>The file is generated from the schema directories, so write it again when a schema changes. <code>--output</code> writes plain UTF-8; a shell redirect on Windows may add a byte-order mark that JSON readers refuse. <code>flint schema light --format json-schema</code> is one component’s table alone, and <code>flint schema post_process --format json-schema</code> one scene table’s.</p>
 <h2 id="creating-custom-schemas"><a class="header" href="#creating-custom-schemas">Creating Custom Schemas</a></h2>
 <p>To add a new component:</p>
 <ol>
@@ -403,29 +750,123 @@ armor = 0.1
 </code></pre>
 <p>No engine recompilation needed — schemas are loaded at runtime from the TOML files.</p>
 <h2 id="game-project-schemas"><a class="header" href="#game-project-schemas">Game Project Schemas</a></h2>
-<p>Games can define their own schemas that extend or override the engine’s built-in schemas. The <code>--schemas</code> flag accepts multiple paths, with later paths taking priority:</p>
-<pre><code class="language-bash"># From a game project root (engine at engine/)
+<p>Games can define their own schemas that extend or override the engine’s built-in schemas. Several directories load in order, with later ones taking priority. A game names them once in its <code>flint.toml</code>:</p>
+<pre><code class="language-toml">[project]
+schemas = ["engine/schemas", "schemas"]
+</code></pre>
+<p>Here <code>engine/schemas/</code> provides the engine’s built-in components (transform, material, rigidbody, etc.) and the game’s own <code>schemas/</code> adds game-specific components (health, weapon, enemy AI). If both directories define a component with the same name, the game’s definition replaces the engine’s whole, unless the game’s says <code>extend = true</code> (next section). Archetypes work the same way: <a href="#adding-a-component-to-an-engine-archetype">Adding a component to an engine archetype</a>.</p>
+<h3 id="adding-a-field-to-an-engine-component"><a class="header" href="#adding-a-field-to-an-engine-component">Adding a field to an engine component</a></h3>
+<p>A game that wants one more field on an engine component, say a <code>wetness</code> its rain script reads from every <code>material</code>, declares only that field, and marks the table <code>extend = true</code>:</p>
+<pre><code class="language-toml"># schemas/components/material.toml, in the game
+[component.material]
+extend = true
+
+[component.material.fields]
+wetness = { type = "f32", default = 0.0, min = 0.0, max = 1.0, description = "Read by scripts/rain.rhai" }
+</code></pre>
+<p>The engine’s own <code>material</code> fields stay as the engine declares them, and follow it when it changes; <code>wetness</code> is checked like any of them, its default is written into each <code>material</code> a scene declares, and <code>flint validate</code> says nothing about a scene that sets it. What an extension does:</p>
+<ul>
+<li><strong>Adds fields</strong> to the component of that name an earlier directory declared, or a file of the same directory declared: a directory’s extensions apply after all its files have loaded, so file names don’t matter.</li>
+<li><strong>Redefines a field</strong> it names again: the extension’s definition replaces the earlier one for that field only (a narrower range, a different default). The engine’s other fields are untouched.</li>
+<li><strong>Keeps the earlier description.</strong> A <code>description</code> beside <code>extend = true</code> is ignored, and <code>flint validate</code> says so (<code>ignored-schema-key</code>); describe each field you add instead.</li>
+<li><strong>Adds panel rows</strong> after the earlier ones: an added field’s <code>panel = "tune"</code> puts it on the component’s <a href="../guides/debug-panels.html">F3 panel</a>, and a <code>[component.&lt;name&gt;.panel]</code> table replaces the earlier one.</li>
+<li><strong>Is an error when nothing earlier declares the name</strong>: <code>component 'materail' says extend = true, and no earlier schema declares a component of that name to add its fields to: did you mean material?</code> An extension of nothing would check nothing.</li>
+</ul>
+<p>Without <code>extend</code>, a later layer’s <code>[component.material]</code> replaces the engine’s whole, as it always has: that is how a game swaps a component’s definition for its own, and the copy must then carry every field it wants checked. <code>flint schema material</code> shows which file each field came from:</p>
+<pre><code class="language-text">Component: material
+Description: PBR material properties with optional texture reference
+Declared in: [1] engine/schemas/components/material.toml
+Extended by: [2] schemas/components/material.toml
+
+Fields:
+  ...
+  roughness : f32 = 0.7   [1]
+    # Roughness factor 0.0-1.0
+  ...
+  wetness : f32 = 0   [2]
+    # Read by scripts/rain.rhai
+    # Range: 0 .. 1
+</code></pre>
+<p>The same works for a scene-level table: <code>[table.&lt;name&gt;]</code> with <code>extend = true</code> under the game’s <code>scene/</code>.</p>
+<h3 id="adding-a-component-to-an-engine-archetype"><a class="header" href="#adding-a-component-to-an-engine-archetype">Adding a component to an engine archetype</a></h3>
+<p>An archetype extends the same way. A game whose player needs a <code>stamina</code> the engine’s <code>player</code> doesn’t carry, and a faster walk, lists only what it adds:</p>
+<pre><code class="language-toml"># schemas/archetypes/player.toml, in the game
+[archetype.player]
+extend = true
+components = ["stamina"]
+
+[archetype.player.defaults.stamina]
+max = 120.0
+
+[archetype.player.defaults.character_controller]
+move_speed = 7.5
+</code></pre>
+<p>Every <code>archetype = "player"</code> entity now gets the engine’s <code>transform</code>, <code>collider</code>, <code>rigidbody</code> and <code>character_controller</code> with their defaults, and the game’s <code>stamina</code> with <code>max = 120</code>; its controller has the engine’s <code>jump_force = 6</code> and the game’s <code>move_speed = 7.5</code>. What an archetype extension does:</p>
+<ul>
+<li><strong>Appends components</strong> to the earlier layer’s list, in the order written; one already listed is not listed twice.</li>
+<li><strong>Merges defaults key by key</strong>: each <code>[archetype.&lt;name&gt;.defaults.&lt;component&gt;]</code> adds its keys to the earlier layer’s table for that component, and a key named again takes the extension’s value. The engine’s other keys stay.</li>
+<li><strong>Replaces the <code>visual</code></strong> when it gives one (<a href="#an-archetypes-placeholder-box">the placeholder box</a>); without one the earlier layer’s stays.</li>
+<li><strong>Keeps the earlier description.</strong> A <code>description</code> beside <code>extend = true</code> is ignored, and <code>flint validate</code> says so (<code>ignored-schema-key</code>), as it does for any key an archetype doesn’t hold (<code>extned = true</code> is named, with <code>extend</code> as the suggestion: misspelt, it would replace the archetype whole).</li>
+<li><strong>Waits for its directory and is an error when nothing earlier declares the name</strong>, as a component’s extension does: <code>archetype 'playr' says extend = true, and no earlier schema declares an archetype of that name to add its components to: did you mean player?</code></li>
+</ul>
+<p>Without <code>extend</code>, a later layer’s <code>[archetype.player]</code> replaces the engine’s whole: its components and defaults are the whole archetype. <code>flint schema player</code> shows which file each component and each default came from:</p>
+<pre><code class="language-text">Archetype: player
+Description: A player-controlled character with physics and first-person camera
+Declared in: [1] engine/schemas/archetypes/player.toml
+Extended by: [2] schemas/archetypes/player.toml
+
+Components:
+  - transform   [1]
+  - collider   [1]
+  - rigidbody   [1]
+  - character_controller   [1]
+  - stamina   [2]
+
+Defaults:
+  [character_controller]
+    height = 1.8   [1]
+    jump_force = 6   [1]
+    move_speed = 7.5   [2]
+  ...
+</code></pre>
+<h3 id="which-directories-load"><a class="header" href="#which-directories-load">Which directories load</a></h3>
+<p>Every command that loads schemas, the viewer and the player ask one resolver, so they always agree:</p>
+<ol>
+<li>the <code>--schemas</code> flags, if any were given (repeatable on every command; they are the whole list, in the order given);</li>
+<li>else the <code>schemas</code> list in the <code>flint.toml</code> of the project the scene belongs to;</li>
+<li>else <code>schemas/</code> in the working directory, beside the scene, and one level up from the scene, whichever exist.</li>
+</ol>
+<pre><code class="language-bash"># From anywhere in a game with the manifest above: no flags
+flint render scenes/arena.scene.toml -o arena.png
+
+# The flags override the manifest for one run
 cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
   scenes/arena.scene.toml \
   --schemas engine/schemas \
   --schemas schemas
 </code></pre>
-<p>In this example, <code>engine/schemas/</code> provides the engine’s built-in components (transform, material, rigidbody, etc.) and the game’s own <code>schemas/</code> adds game-specific components (health, weapon, enemy AI). If both directories define a component with the same name, the game’s definition wins.</p>
+<p>A directory named by a flag or by the manifest that doesn’t exist is an error naming the directory and where the name came from (<code>schema directory not found: nope (named by --schemas)</code>). See <a href="../guides/building-a-game-project.html#multi-schema-layering">Building a Game Project</a>.</p>
+<h3 id="the-packages-schemas-come-with-the-engines"><a class="header" href="#the-packages-schemas-come-with-the-engines">The packages’ schemas come with the engine’s</a></h3>
+<p>The engine’s <code>schemas/</code> holds the kernel’s components and those of the parts every game has. An optional package keeps its own beside its manifest, in <code>packages/&lt;name&gt;/schemas/</code>, laid out the same way (<code>components/</code>, <code>archetypes/</code>, <code>scene/</code>): <code>living_prop</code>, <code>shallow_wooze</code>, <code>[living]</code> and <code>[wooze]</code> are in <code>packages/living/schemas/</code>, and <code>music_session</code> is in <code>packages/music/schemas/</code>.</p>
+<p>You never list them. Whichever way the list was given (flags, the manifest or discovery), a schema directory with the engine’s package manifests beside it (<code>packages/engine/package.toml</code>, as in a Flint checkout or a game’s <code>engine/</code> subtree) brings each package’s <code>schemas/</code> in after it, in package-name order. So <code>schemas = ["engine/schemas", "schemas"]</code> loads <code>engine/schemas</code>, <code>engine/packages/living/schemas</code>, <code>engine/packages/music/schemas</code> and then the game’s <code>schemas</code>, and the game’s layer still wins. <code>flint schema living_prop</code> names the file it came from. A bundle packs these folders and lists them, an Android build copies them, and the web player has them compiled in.</p>
 <h3 id="game-project-directory-structure"><a class="header" href="#game-project-directory-structure">Game Project Directory Structure</a></h3>
 <p>Game projects live in their own repositories with the engine included as a git subtree:</p>
 <pre><code>my_game/                    (standalone git repo)
 ├── engine/                 (git subtree ← Flint repo)
 │   ├── crates/
 │   ├── schemas/            (engine schemas)
+│   ├── packages/           (package manifests; each optional package's schemas/)
 │   └── Cargo.toml
 ├── schemas/
 │   ├── components/
 │   │   ├── health.toml
 │   │   ├── weapon.toml
 │   │   └── enemy_ai.toml
-│   └── archetypes/
-│       ├── enemy.toml
-│       └── pickup.toml
+│   ├── archetypes/
+│   │   ├── enemy.toml
+│   │   └── pickup.toml
+│   └── scene/              (the game's own scene-level tables)
+│       └── weather.toml
 ├── scripts/
 │   ├── enemy_ai.rhai
 │   ├── weapon.rhai
@@ -456,7 +897,7 @@ cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../concepts/scenes.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../concepts/packages.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -470,7 +911,7 @@ cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../concepts/scenes.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../concepts/packages.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

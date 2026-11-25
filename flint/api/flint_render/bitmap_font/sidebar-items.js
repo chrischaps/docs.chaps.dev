@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["anchor_origin","apply_fill"],"struct":["BitmapFont"]};
+window.SIDEBAR_ITEMS = {"constant":["FILL_DIRECTIONS","FONT_TEXTURE_PREFIX","FONT_TOML_SUFFIX","SCREEN_ANCHORS","SPRITE_MODES","TEXT_ALIGNS"],"fn":["anchor_origin","apply_fill","font_toml_issues"],"struct":["BitmapFont"]};

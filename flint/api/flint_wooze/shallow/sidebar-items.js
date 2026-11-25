@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_AMPLITUDE","DEFAULT_WAVELENGTH"],"fn":["warn_grass_without_a_field","warn_without_a_field"],"struct":["GrassWooze","ShallowWooze"]};

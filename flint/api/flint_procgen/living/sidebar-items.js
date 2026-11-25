@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BOIL_BONES","JITTER_CHANNELS","JITTER_RATE_MAX","ROW_RATE_MAX","STAGGER_PER_LEVEL"],"fn":["boil_bones","mix64"],"struct":["CardBoil","LeafBinding","LivingClock","LivingJitter","LivingPose","LivingRig","LivingSkeleton","PoseStream","RowDrift","RowLine","RowWord","SegmentPose","WarpedTime"],"type":["Segment"]};

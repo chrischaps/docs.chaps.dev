@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ParamKind"],"fn":["op_reference_markdown"],"struct":["OpDescriptor","OpParams","ParamDesc"]};

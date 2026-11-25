@@ -220,50 +220,53 @@
 <a href=#144 id=144 data-nosnippet>144</a>    NoApiKey,
 <a href=#145 id=145 data-nosnippet>145</a>}
 <a href=#146 id=146 data-nosnippet>146</a>
-<a href=#147 id=147 data-nosnippet>147</a><span class="doccomment">/// Result of polling an async job
-<a href=#148 id=148 data-nosnippet>148</a></span><span class="attr">#[derive(Debug, Clone)]
-<a href=#149 id=149 data-nosnippet>149</a></span><span class="kw">pub enum </span>JobPollResult {
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="doccomment">/// Still processing, with progress percentage (0-100)
-<a href=#151 id=151 data-nosnippet>151</a>    </span>Processing(u8),
-<a href=#152 id=152 data-nosnippet>152</a>    <span class="doccomment">/// Completed successfully
-<a href=#153 id=153 data-nosnippet>153</a>    </span>Complete,
-<a href=#154 id=154 data-nosnippet>154</a>    <span class="doccomment">/// Failed with error message
-<a href=#155 id=155 data-nosnippet>155</a>    </span>Failed(String),
-<a href=#156 id=156 data-nosnippet>156</a>}
-<a href=#157 id=157 data-nosnippet>157</a>
-<a href=#158 id=158 data-nosnippet>158</a><span class="doccomment">/// Trait implemented by each generation provider (Flux, Meshy, ElevenLabs, Mock)
-<a href=#159 id=159 data-nosnippet>159</a></span><span class="kw">pub trait </span>GenerationProvider: Send {
-<a href=#160 id=160 data-nosnippet>160</a>    <span class="doccomment">/// Provider name (e.g. "flux", "meshy", "elevenlabs", "mock")
-<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">fn </span>name(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>str;
+<a href=#147 id=147 data-nosnippet>147</a><span class="doccomment">/// Trait implemented by each generation provider (Flux, Meshy, ElevenLabs, Mock).
+<a href=#148 id=148 data-nosnippet>148</a>///
+<a href=#149 id=149 data-nosnippet>149</a>/// A paid provider takes a [`crate::Calls`] when it is made
+<a href=#150 id=150 data-nosnippet>150</a>/// ([`crate::providers::create_provider`]) and sends every request through
+<a href=#151 id=151 data-nosnippet>151</a>/// it: the meter is asked before the call that costs money and records it
+<a href=#152 id=152 data-nosnippet>152</a>/// once the provider has accepted it (#721).
+<a href=#153 id=153 data-nosnippet>153</a></span><span class="kw">pub trait </span>GenerationProvider: Send {
+<a href=#154 id=154 data-nosnippet>154</a>    <span class="doccomment">/// Provider name (e.g. "flux", "meshy", "elevenlabs", "mock")
+<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="kw">fn </span>name(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>str;
+<a href=#156 id=156 data-nosnippet>156</a>
+<a href=#157 id=157 data-nosnippet>157</a>    <span class="doccomment">/// Asset types this provider can generate
+<a href=#158 id=158 data-nosnippet>158</a>    </span><span class="kw">fn </span>supported_kinds(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;AssetKind&gt;;
+<a href=#159 id=159 data-nosnippet>159</a>
+<a href=#160 id=160 data-nosnippet>160</a>    <span class="doccomment">/// Check if the provider is available (API key set, service reachable)
+<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">fn </span>health_check(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;ProviderStatus&gt;;
 <a href=#162 id=162 data-nosnippet>162</a>
-<a href=#163 id=163 data-nosnippet>163</a>    <span class="doccomment">/// Asset types this provider can generate
-<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="kw">fn </span>supported_kinds(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;AssetKind&gt;;
-<a href=#165 id=165 data-nosnippet>165</a>
-<a href=#166 id=166 data-nosnippet>166</a>    <span class="doccomment">/// Check if the provider is available (API key set, service reachable)
-<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="kw">fn </span>health_check(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;ProviderStatus&gt;;
-<a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a>    <span class="doccomment">/// Generate an asset synchronously (blocks until complete)
-<a href=#170 id=170 data-nosnippet>170</a>    </span><span class="kw">fn </span>generate(
-<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#172 id=172 data-nosnippet>172</a>        request: <span class="kw-2">&amp;</span>GenerateRequest,
-<a href=#173 id=173 data-nosnippet>173</a>        style: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>StyleGuide&gt;,
-<a href=#174 id=174 data-nosnippet>174</a>        output_dir: <span class="kw-2">&amp;</span>Path,
-<a href=#175 id=175 data-nosnippet>175</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;GenerateResult&gt;;
-<a href=#176 id=176 data-nosnippet>176</a>
-<a href=#177 id=177 data-nosnippet>177</a>    <span class="doccomment">/// Submit an async generation job (for long-running operations like 3D models)
-<a href=#178 id=178 data-nosnippet>178</a>    </span><span class="kw">fn </span>submit_job(
-<a href=#179 id=179 data-nosnippet>179</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#180 id=180 data-nosnippet>180</a>        request: <span class="kw-2">&amp;</span>GenerateRequest,
-<a href=#181 id=181 data-nosnippet>181</a>        style: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>StyleGuide&gt;,
-<a href=#182 id=182 data-nosnippet>182</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;GenerationJob&gt;;
-<a href=#183 id=183 data-nosnippet>183</a>
-<a href=#184 id=184 data-nosnippet>184</a>    <span class="doccomment">/// Poll the status of an async job
-<a href=#185 id=185 data-nosnippet>185</a>    </span><span class="kw">fn </span>poll_job(<span class="kw-2">&amp;</span><span class="self">self</span>, job: <span class="kw-2">&amp;</span>GenerationJob) -&gt; <span class="prelude-ty">Result</span>&lt;JobPollResult&gt;;
-<a href=#186 id=186 data-nosnippet>186</a>
-<a href=#187 id=187 data-nosnippet>187</a>    <span class="doccomment">/// Download the result of a completed async job
-<a href=#188 id=188 data-nosnippet>188</a>    </span><span class="kw">fn </span>download_result(<span class="kw-2">&amp;</span><span class="self">self</span>, job: <span class="kw-2">&amp;</span>GenerationJob, output_dir: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;GenerateResult&gt;;
-<a href=#189 id=189 data-nosnippet>189</a>
-<a href=#190 id=190 data-nosnippet>190</a>    <span class="doccomment">/// Build the enriched prompt from request + style guide (for inspection)
-<a href=#191 id=191 data-nosnippet>191</a>    </span><span class="kw">fn </span>build_prompt(<span class="kw-2">&amp;</span><span class="self">self</span>, request: <span class="kw-2">&amp;</span>GenerateRequest, style: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>StyleGuide&gt;) -&gt; String;
-<a href=#192 id=192 data-nosnippet>192</a>}
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="doccomment">/// Generate an asset (blocks until complete). A provider whose work
+<a href=#164 id=164 data-nosnippet>164</a>    /// takes minutes keeps a [`GenerationJob`] record while it waits, when
+<a href=#165 id=165 data-nosnippet>165</a>    /// its `Calls` has a job store.
+<a href=#166 id=166 data-nosnippet>166</a>    </span><span class="kw">fn </span>generate(
+<a href=#167 id=167 data-nosnippet>167</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#168 id=168 data-nosnippet>168</a>        request: <span class="kw-2">&amp;</span>GenerateRequest,
+<a href=#169 id=169 data-nosnippet>169</a>        style: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>StyleGuide&gt;,
+<a href=#170 id=170 data-nosnippet>170</a>        output_dir: <span class="kw-2">&amp;</span>Path,
+<a href=#171 id=171 data-nosnippet>171</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;GenerateResult&gt;;
+<a href=#172 id=172 data-nosnippet>172</a>
+<a href=#173 id=173 data-nosnippet>173</a>    <span class="doccomment">/// How many of the provider's price units `request` is billed (see
+<a href=#174 id=174 data-nosnippet>174</a>    /// `prices.toml`: megapixels for Flux, seconds for ElevenLabs, tasks for
+<a href=#175 id=175 data-nosnippet>175</a>    /// Meshy). A free provider counts 0.
+<a href=#176 id=176 data-nosnippet>176</a>    </span><span class="kw">fn </span>billed_units(<span class="kw-2">&amp;</span><span class="self">self</span>, request: <span class="kw-2">&amp;</span>GenerateRequest) -&gt; f64 {
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">let _ </span>= request;
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="number">0.0
+<a href=#179 id=179 data-nosnippet>179</a>    </span>}
+<a href=#180 id=180 data-nosnippet>180</a>
+<a href=#181 id=181 data-nosnippet>181</a>    <span class="doccomment">/// Wait for a job a generate submitted and didn't see finish (the
+<a href=#182 id=182 data-nosnippet>182</a>    /// process stopped, or the wait timed out), then download it. Nothing
+<a href=#183 id=183 data-nosnippet>183</a>    /// new is paid for. Only a provider with remote jobs has any.
+<a href=#184 id=184 data-nosnippet>184</a>    </span><span class="kw">fn </span>resume(<span class="kw-2">&amp;</span><span class="self">self</span>, job: <span class="kw-2">&amp;</span>GenerationJob, output_dir: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;GenerateResult&gt; {
+<a href=#185 id=185 data-nosnippet>185</a>        <span class="kw">let _ </span>= output_dir;
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="prelude-val">Err</span>(flint_core::FlintError::GenerationError(<span class="macro">format!</span>(
+<a href=#187 id=187 data-nosnippet>187</a>            <span class="string">"job {} is {}'s, which has no remote jobs to resume"</span>,
+<a href=#188 id=188 data-nosnippet>188</a>            job.id,
+<a href=#189 id=189 data-nosnippet>189</a>            <span class="self">self</span>.name()
+<a href=#190 id=190 data-nosnippet>190</a>        )))
+<a href=#191 id=191 data-nosnippet>191</a>    }
+<a href=#192 id=192 data-nosnippet>192</a>
+<a href=#193 id=193 data-nosnippet>193</a>    <span class="doccomment">/// Build the enriched prompt from request + style guide (for inspection)
+<a href=#194 id=194 data-nosnippet>194</a>    </span><span class="kw">fn </span>build_prompt(<span class="kw-2">&amp;</span><span class="self">self</span>, request: <span class="kw-2">&amp;</span>GenerateRequest, style: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>StyleGuide&gt;) -&gt; String;
+<a href=#195 id=195 data-nosnippet>195</a>}
 </code></pre></div></section></main></body></html>

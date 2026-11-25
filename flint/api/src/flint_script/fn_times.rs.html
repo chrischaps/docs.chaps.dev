@@ -1,0 +1,879 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-script\src\fn_times.rs`."><title>fn_times.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_script" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_script/</div>fn_times.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Time inside a script, by function (#1100).
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! #703 timed each callback (`hud.rhai:on_draw_ui`), which names the file
+<a href=#4 id=4 data-nosnippet>4</a>//! but not the cause: a 12 ms `on_update` could be one loop or one engine
+<a href=#5 id=5 data-nosnippet>5</a>//! call made 400 times. While a callback is timed (`set_timing`, the
+<a href=#6 id=6 data-nosnippet>6</a>//! player's `--perf`) or the recorder records (ADR 0128), every function it
+<a href=#7 id=7 data-nosnippet>7</a>//! calls is counted here: calls, total and worst time. In the trace a
+<a href=#8 id=8 data-nosnippet>8</a>//! script function's call is a scope, nested under the callback's; an
+<a href=#9 id=9 data-nosnippet>9</a>//! engine function's calls are **summed** (#1288): one record a function in
+<a href=#10 id=10 data-nosnippet>10</a>//! each scope that called it, laid from the first call for their total,
+<a href=#11 id=11 data-nosnippet>11</a>//! with the count and the longest (`profile::record_calls`). A script
+<a href=#12 id=12 data-nosnippet>12</a>//! making 800 engine calls a frame made 800 records a frame, which filled
+<a href=#13 id=13 data-nosnippet>13</a>//! the ring's five seconds in under one. A call that recorded a scope
+<a href=#14 id=14 data-nosnippet>14</a>//! inside it (an engine function with a `scope!` of its own, or one that
+<a href=#15 id=15 data-nosnippet>15</a>//! called back into a script) is a scope of its own instead, so the tree
+<a href=#16 id=16 data-nosnippet>16</a>//! under it stays whole.
+<a href=#17 id=17 data-nosnippet>17</a>//!
+<a href=#18 id=18 data-nosnippet>18</a>//! - **Engine functions** are wrapped where Flint registers them, the
+<a href=#19 id=19 data-nosnippet>19</a>//!   declared API's builder (`api/builder.rs`): every overload of a name is
+<a href=#20 id=20 data-nosnippet>20</a>//!   one record, `raycast()`, so 400 calls show as one row with a count.
+<a href=#21 id=21 data-nosnippet>21</a>//!   Off, the wrapper is one thread-local flag read.
+<a href=#22 id=22 data-nosnippet>22</a>//! - **Script functions** have no hook in Rhai 1.24 short of its debugger,
+<a href=#23 id=23 data-nosnippet>23</a>//!   whose callback runs on every statement and expression of every script
+<a href=#24 id=24 data-nosnippet>24</a>//!   once registered (and its `debugging` feature puts a check on each of
+<a href=#25 id=25 data-nosnippet>25</a>//!   them even when it isn't). So a callback called while profiling runs on
+<a href=#26 id=26 data-nosnippet>26</a>//!   a *profiled* copy of its script's functions ([`profiled`]), made once
+<a href=#27 id=27 data-nosnippet>27</a>//!   a script: each `fn helper(a, b)` becomes a wrapper of the same name and
+<a href=#28 id=28 data-nosnippet>28</a>//!   parameters, compiled by Rhai from text,
+<a href=#29 id=29 data-nosnippet>29</a>//!   `{ let __flint_fn_timer = __flint_fn_enter(17); __flint_fn_17(a, b) }`,
+<a href=#30 id=30 data-nosnippet>30</a>//!   beside the original body renamed `__flint_fn_17`. Rhai drops the
+<a href=#31 id=31 data-nosnippet>31</a>//!   wrapper's guard when it rewinds the wrapper's scope, which it does on a
+<a href=#32 id=32 data-nosnippet>32</a>//!   return, an error and at the end alike, and the drop closes the timing.
+<a href=#33 id=33 data-nosnippet>33</a>//!   The wrapper is compiled, not spliced into the original body, because
+<a href=#34 id=34 data-nosnippet>34</a>//!   Rhai resolves a variable to its slot counted from the end of the scope
+<a href=#35 id=35 data-nosnippet>35</a>//!   at parse time: a `let` added to the top of a body would make every
+<a href=#36 id=36 data-nosnippet>36</a>//!   read of a parameter read the guard. Unprofiled, a script runs on its
+<a href=#37 id=37 data-nosnippet>37</a>//!   own AST, unchanged.
+<a href=#38 id=38 data-nosnippet>38</a>//!
+<a href=#39 id=39 data-nosnippet>39</a>//!   A wrapped function is two call levels deep, so a profiled call runs
+<a href=#40 id=40 data-nosnippet>40</a>//!   with twice Rhai's call-level limit (`ScriptEngine::call`): a recursion
+<a href=#41 id=41 data-nosnippet>41</a>//!   fails at the depth it would untimed. Not wrapped, so inside their
+<a href=#42 id=42 data-nosnippet>42</a>//!   caller's time: callbacks (the callback's own scope) and functions with
+<a href=#43 id=43 data-nosnippet>43</a>//!   a `this` type or reading `this` (a wrapper can't pass `this` on).
+<a href=#44 id=44 data-nosnippet>44</a>//! - **Closures** (#1281): Rhai 1.24 keeps a closure's definition in the
+<a href=#45 id=45 data-nosnippet>45</a>//!   expression that makes it, never looking it up by name, so the profiled
+<a href=#46 id=46 data-nosnippet>46</a>//!   copy rewrites those expressions: each closure a function body makes is
+<a href=#47 id=47 data-nosnippet>47</a>//!   a wrapper curried with the original ([`Closures`]), named by its line,
+<a href=#48 id=48 data-nosnippet>48</a>//!   `&lt;source&gt;:closure at line 12`.
+<a href=#49 id=49 data-nosnippet>49</a>//! - **An imported module's functions** (#1281): a module is evaluated once
+<a href=#50 id=50 data-nosnippet>50</a>//!   and shared by every script, so the resolver keeps a second, profiled
+<a href=#51 id=51 data-nosnippet>51</a>//!   form of it, made by [`profiled`] before `Module::eval_ast_as_new`, and
+<a href=#52 id=52 data-nosnippet>52</a>//!   an import gets that form while this thread [`counting`]
+<a href=#53 id=53 data-nosnippet>53</a>//!   (`VfsModuleResolver`). Named by the import: `menu::open()`.
+<a href=#54 id=54 data-nosnippet>54</a>//!
+<a href=#55 id=55 data-nosnippet>55</a>//! Names are interned once a run ([`id_of`]): an engine function as
+<a href=#56 id=56 data-nosnippet>56</a>//! `name()`, a script's as `&lt;source&gt;:&lt;name&gt;()`, a module's as
+<a href=#57 id=57 data-nosnippet>57</a>//! `&lt;import&gt;::&lt;name&gt;()`. Records go to a per-thread sink, which
+<a href=#58 id=58 data-nosnippet>58</a>//! [`begin`] switches on and [`end`] drains, so engines on other threads
+<a href=#59 id=59 data-nosnippet>59</a>//! (tests) never mix.
+<a href=#60 id=60 data-nosnippet>60</a>
+<a href=#61 id=61 data-nosnippet>61</a></span><span class="kw">use </span>std::cell::{Cell, RefCell};
+<a href=#62 id=62 data-nosnippet>62</a><span class="kw">use </span>std::collections::HashMap;
+<a href=#63 id=63 data-nosnippet>63</a><span class="kw">use </span>std::sync::{Mutex, OnceLock};
+<a href=#64 id=64 data-nosnippet>64</a>
+<a href=#65 id=65 data-nosnippet>65</a><span class="kw">use </span>flint_core::profile;
+<a href=#66 id=66 data-nosnippet>66</a><span class="kw">use </span>rhai::AST;
+<a href=#67 id=67 data-nosnippet>67</a>
+<a href=#68 id=68 data-nosnippet>68</a><span class="doccomment">/// A function's place in the name table.
+<a href=#69 id=69 data-nosnippet>69</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">type </span>FnId = u32;
+<a href=#70 id=70 data-nosnippet>70</a>
+<a href=#71 id=71 data-nosnippet>71</a><span class="doccomment">/// The name a profiled wrapper's guard has in the wrapper's scope.
+<a href=#72 id=72 data-nosnippet>72</a></span><span class="kw">const </span>GUARD: <span class="kw-2">&amp;</span>str = <span class="string">"__flint_fn_timer"</span>;
+<a href=#73 id=73 data-nosnippet>73</a><span class="doccomment">/// The function the wrapper opens its guard with.
+<a href=#74 id=74 data-nosnippet>74</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>ENTER: <span class="kw-2">&amp;</span>str = <span class="string">"__flint_fn_enter"</span>;
+<a href=#75 id=75 data-nosnippet>75</a><span class="doccomment">/// The original body's name in a profiled script: `__flint_fn_&lt;id&gt;`.
+<a href=#76 id=76 data-nosnippet>76</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>INNER_PREFIX: <span class="kw-2">&amp;</span>str = <span class="string">"__flint_fn_"</span>;
+<a href=#77 id=77 data-nosnippet>77</a>
+<a href=#78 id=78 data-nosnippet>78</a><span class="attr">#[derive(Default)]
+<a href=#79 id=79 data-nosnippet>79</a></span><span class="kw">struct </span>Names {
+<a href=#80 id=80 data-nosnippet>80</a>    list: Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt;,
+<a href=#81 id=81 data-nosnippet>81</a>    ids: HashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, FnId&gt;,
+<a href=#82 id=82 data-nosnippet>82</a>}
+<a href=#83 id=83 data-nosnippet>83</a>
+<a href=#84 id=84 data-nosnippet>84</a><span class="kw">fn </span>names() -&gt; std::sync::MutexGuard&lt;<span class="lifetime">'static</span>, Names&gt; {
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">static </span>NAMES: OnceLock&lt;Mutex&lt;Names&gt;&gt; = OnceLock::new();
+<a href=#86 id=86 data-nosnippet>86</a>    NAMES
+<a href=#87 id=87 data-nosnippet>87</a>        .get_or_init(Default::default)
+<a href=#88 id=88 data-nosnippet>88</a>        .lock()
+<a href=#89 id=89 data-nosnippet>89</a>        .unwrap_or_else(|e| e.into_inner())
+<a href=#90 id=90 data-nosnippet>90</a>}
+<a href=#91 id=91 data-nosnippet>91</a>
+<a href=#92 id=92 data-nosnippet>92</a><span class="doccomment">/// The id of a function named `name`, the same for every engine of the run.
+<a href=#93 id=93 data-nosnippet>93</a>/// A name seen for the first time is kept for the run (bounded by the
+<a href=#94 id=94 data-nosnippet>94</a>/// engine's functions and the scripts' own).
+<a href=#95 id=95 data-nosnippet>95</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>id_of(name: <span class="kw-2">&amp;</span>str) -&gt; FnId {
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">let </span><span class="kw-2">mut </span>names = names();
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>id) = names.ids.get(name) {
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="kw">return </span>id;
+<a href=#99 id=99 data-nosnippet>99</a>    }
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>text: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str = Box::leak(name.to_owned().into_boxed_str());
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>id = names.list.len() <span class="kw">as </span>FnId;
+<a href=#102 id=102 data-nosnippet>102</a>    names.list.push(text);
+<a href=#103 id=103 data-nosnippet>103</a>    names.ids.insert(text, id);
+<a href=#104 id=104 data-nosnippet>104</a>    id
+<a href=#105 id=105 data-nosnippet>105</a>}
+<a href=#106 id=106 data-nosnippet>106</a>
+<a href=#107 id=107 data-nosnippet>107</a><span class="doccomment">/// The id of the engine function Flint declares as `name`: `name()`.
+<a href=#108 id=108 data-nosnippet>108</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>engine_fn(name: <span class="kw-2">&amp;</span>str) -&gt; FnId {
+<a href=#109 id=109 data-nosnippet>109</a>    id_of(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{name}()"</span>))
+<a href=#110 id=110 data-nosnippet>110</a>}
+<a href=#111 id=111 data-nosnippet>111</a>
+<a href=#112 id=112 data-nosnippet>112</a><span class="kw">fn </span>text_of(id: FnId) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
+<a href=#113 id=113 data-nosnippet>113</a>    names().list.get(id <span class="kw">as </span>usize).copied().unwrap_or(<span class="string">"?"</span>)
+<a href=#114 id=114 data-nosnippet>114</a>}
+<a href=#115 id=115 data-nosnippet>115</a>
+<a href=#116 id=116 data-nosnippet>116</a><span class="doccomment">/// One function's share of a callback: what [`end`] hands back.
+<a href=#117 id=117 data-nosnippet>117</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq)]
+<a href=#118 id=118 data-nosnippet>118</a></span><span class="kw">pub struct </span>Took {
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="doccomment">/// `raycast()`, `scripts/hud.rhai:draw_bar()`
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="doccomment">/// Every call, recursive ones too.
+<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="kw">pub </span>calls: u32,
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="doccomment">/// The outermost calls' time, ms: a recursive call is inside its caller.
+<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>total_ms: f32,
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// The longest outermost call, ms.
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>worst_ms: f32,
+<a href=#127 id=127 data-nosnippet>127</a>}
+<a href=#128 id=128 data-nosnippet>128</a>
+<a href=#129 id=129 data-nosnippet>129</a><span class="attr">#[derive(Default, Clone, Copy)]
+<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">struct </span>Slot {
+<a href=#131 id=131 data-nosnippet>131</a>    calls: u32,
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Calls of it under way: only the outermost adds its time.
+<a href=#133 id=133 data-nosnippet>133</a>    </span>open: u32,
+<a href=#134 id=134 data-nosnippet>134</a>    total_ns: u64,
+<a href=#135 id=135 data-nosnippet>135</a>    worst_ns: u64,
+<a href=#136 id=136 data-nosnippet>136</a>}
+<a href=#137 id=137 data-nosnippet>137</a>
+<a href=#138 id=138 data-nosnippet>138</a><span class="doccomment">/// An engine function's calls inside one traced scope, folded (#1288): what
+<a href=#139 id=139 data-nosnippet>139</a>/// one [`profile::record_calls`] record says when that scope closes.
+<a href=#140 id=140 data-nosnippet>140</a></span><span class="attr">#[derive(Clone, Copy)]
+<a href=#141 id=141 data-nosnippet>141</a></span><span class="kw">struct </span>Summed {
+<a href=#142 id=142 data-nosnippet>142</a>    id: FnId,
+<a href=#143 id=143 data-nosnippet>143</a>    calls: u32,
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// The first call's start, clock ticks.
+<a href=#145 id=145 data-nosnippet>145</a>    </span>first: u64,
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="doccomment">/// Ticks, summed and the longest.
+<a href=#147 id=147 data-nosnippet>147</a>    </span>total: u64,
+<a href=#148 id=148 data-nosnippet>148</a>    worst: u64,
+<a href=#149 id=149 data-nosnippet>149</a>}
+<a href=#150 id=150 data-nosnippet>150</a>
+<a href=#151 id=151 data-nosnippet>151</a><span class="attr">#[derive(Default)]
+<a href=#152 id=152 data-nosnippet>152</a></span><span class="kw">struct </span>Sink {
+<a href=#153 id=153 data-nosnippet>153</a>    slots: Vec&lt;Slot&gt;,
+<a href=#154 id=154 data-nosnippet>154</a>    <span class="doccomment">/// The ids with a record since [`begin`], in the order first called.
+<a href=#155 id=155 data-nosnippet>155</a>    </span>touched: Vec&lt;FnId&gt;,
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="doccomment">/// Each id's profiler site, made the first time it is traced here.
+<a href=#157 id=157 data-nosnippet>157</a>    </span>sites: Vec&lt;<span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>profile::Site&gt;&gt;,
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="doccomment">/// Whether the recorder records: each script function's call is a
+<a href=#159 id=159 data-nosnippet>159</a>    /// scope too, and each engine function's calls one summed record a
+<a href=#160 id=160 data-nosnippet>160</a>    /// scope they were made in.
+<a href=#161 id=161 data-nosnippet>161</a>    </span>trace: bool,
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="doccomment">/// While tracing: the engine calls folded so far in each traced scope
+<a href=#163 id=163 data-nosnippet>163</a>    /// open, the callback's first, then each script function's inside it.
+<a href=#164 id=164 data-nosnippet>164</a>    /// Flushed as records when the scope closes ([`Sink::flush`]).
+<a href=#165 id=165 data-nosnippet>165</a>    </span>summed: Vec&lt;Vec&lt;Summed&gt;&gt;,
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="doccomment">/// Which [`begin`] the records are for: a guard from an earlier one
+<a href=#167 id=167 data-nosnippet>167</a>    /// (left in a scope by an error) closes into nothing.
+<a href=#168 id=168 data-nosnippet>168</a>    </span>epoch: u32,
+<a href=#169 id=169 data-nosnippet>169</a>}
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a><span class="kw">impl </span>Sink {
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="kw">fn </span>open(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: FnId) -&gt; (bool, <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>profile::Site&gt;) {
+<a href=#173 id=173 data-nosnippet>173</a>        <span class="kw">let </span>i = id <span class="kw">as </span>usize;
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw">if </span><span class="self">self</span>.slots.len() &lt;= i {
+<a href=#175 id=175 data-nosnippet>175</a>            <span class="self">self</span>.slots.resize(i + <span class="number">1</span>, Slot::default());
+<a href=#176 id=176 data-nosnippet>176</a>        }
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="kw">let </span>slot = <span class="kw-2">&amp;mut </span><span class="self">self</span>.slots[i];
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="kw">if </span>slot.calls == <span class="number">0 </span>&amp;&amp; slot.open == <span class="number">0 </span>{
+<a href=#179 id=179 data-nosnippet>179</a>            <span class="self">self</span>.touched.push(id);
+<a href=#180 id=180 data-nosnippet>180</a>        }
+<a href=#181 id=181 data-nosnippet>181</a>        slot.open += <span class="number">1</span>;
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="kw">let </span>outer = slot.open == <span class="number">1</span>;
+<a href=#183 id=183 data-nosnippet>183</a>        <span class="kw">let </span>site = <span class="self">self</span>.trace.then(|| <span class="self">self</span>.site(id));
+<a href=#184 id=184 data-nosnippet>184</a>        (outer, site)
+<a href=#185 id=185 data-nosnippet>185</a>    }
+<a href=#186 id=186 data-nosnippet>186</a>
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">fn </span>site(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: FnId) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>profile::Site {
+<a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>i = id <span class="kw">as </span>usize;
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">if </span><span class="self">self</span>.sites.len() &lt;= i {
+<a href=#190 id=190 data-nosnippet>190</a>            <span class="self">self</span>.sites.resize(i + <span class="number">1</span>, <span class="prelude-val">None</span>);
+<a href=#191 id=191 data-nosnippet>191</a>        }
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="kw-2">*</span><span class="self">self</span>.sites[i].get_or_insert_with(|| profile::site_named(text_of(id)))
+<a href=#193 id=193 data-nosnippet>193</a>    }
+<a href=#194 id=194 data-nosnippet>194</a>
+<a href=#195 id=195 data-nosnippet>195</a>    <span class="doccomment">/// An engine call of `id` that recorded nothing inside it, folded into
+<a href=#196 id=196 data-nosnippet>196</a>    /// the innermost traced scope's sum.
+<a href=#197 id=197 data-nosnippet>197</a>    </span><span class="kw">fn </span>fold(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: FnId, start: u64, ticks: u64) {
+<a href=#198 id=198 data-nosnippet>198</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(frame) = <span class="self">self</span>.summed.last_mut() <span class="kw">else </span>{
+<a href=#199 id=199 data-nosnippet>199</a>            <span class="kw">return</span>;
+<a href=#200 id=200 data-nosnippet>200</a>        };
+<a href=#201 id=201 data-nosnippet>201</a>        <span class="kw">match </span>frame.iter_mut().find(|s| s.id == id) {
+<a href=#202 id=202 data-nosnippet>202</a>            <span class="prelude-val">Some</span>(s) =&gt; {
+<a href=#203 id=203 data-nosnippet>203</a>                s.calls += <span class="number">1</span>;
+<a href=#204 id=204 data-nosnippet>204</a>                s.total += ticks;
+<a href=#205 id=205 data-nosnippet>205</a>                s.worst = s.worst.max(ticks);
+<a href=#206 id=206 data-nosnippet>206</a>            }
+<a href=#207 id=207 data-nosnippet>207</a>            <span class="prelude-val">None </span>=&gt; frame.push(Summed {
+<a href=#208 id=208 data-nosnippet>208</a>                id,
+<a href=#209 id=209 data-nosnippet>209</a>                calls: <span class="number">1</span>,
+<a href=#210 id=210 data-nosnippet>210</a>                first: start,
+<a href=#211 id=211 data-nosnippet>211</a>                total: ticks,
+<a href=#212 id=212 data-nosnippet>212</a>                worst: ticks,
+<a href=#213 id=213 data-nosnippet>213</a>            }),
+<a href=#214 id=214 data-nosnippet>214</a>        }
+<a href=#215 id=215 data-nosnippet>215</a>    }
+<a href=#216 id=216 data-nosnippet>216</a>
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="doccomment">/// The innermost traced scope is closing: each engine function called
+<a href=#218 id=218 data-nosnippet>218</a>    /// in it is one record, one level inside it (it is still open).
+<a href=#219 id=219 data-nosnippet>219</a>    </span><span class="kw">fn </span>flush(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(frame) = <span class="self">self</span>.summed.pop() <span class="kw">else </span>{
+<a href=#221 id=221 data-nosnippet>221</a>            <span class="kw">return</span>;
+<a href=#222 id=222 data-nosnippet>222</a>        };
+<a href=#223 id=223 data-nosnippet>223</a>        <span class="kw">for </span>s <span class="kw">in </span>frame {
+<a href=#224 id=224 data-nosnippet>224</a>            <span class="kw">let </span>site = <span class="self">self</span>.site(s.id);
+<a href=#225 id=225 data-nosnippet>225</a>            profile::record_calls(site, s.first, s.total, s.calls, s.worst);
+<a href=#226 id=226 data-nosnippet>226</a>        }
+<a href=#227 id=227 data-nosnippet>227</a>    }
+<a href=#228 id=228 data-nosnippet>228</a>
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">fn </span>close(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: FnId, outer: bool, ns: u64) {
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(slot) = <span class="self">self</span>.slots.get_mut(id <span class="kw">as </span>usize) <span class="kw">else </span>{
+<a href=#231 id=231 data-nosnippet>231</a>            <span class="kw">return</span>;
+<a href=#232 id=232 data-nosnippet>232</a>        };
+<a href=#233 id=233 data-nosnippet>233</a>        slot.open = slot.open.saturating_sub(<span class="number">1</span>);
+<a href=#234 id=234 data-nosnippet>234</a>        slot.calls += <span class="number">1</span>;
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">if </span>outer {
+<a href=#236 id=236 data-nosnippet>236</a>            slot.total_ns += ns;
+<a href=#237 id=237 data-nosnippet>237</a>            slot.worst_ns = slot.worst_ns.max(ns);
+<a href=#238 id=238 data-nosnippet>238</a>        }
+<a href=#239 id=239 data-nosnippet>239</a>    }
+<a href=#240 id=240 data-nosnippet>240</a>}
+<a href=#241 id=241 data-nosnippet>241</a>
+<a href=#242 id=242 data-nosnippet>242</a><span class="macro">thread_local!</span> {
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="kw">static </span>ON: Cell&lt;bool&gt; = <span class="kw">const </span>{ Cell::new(<span class="bool-val">false</span>) };
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">static </span>SINK: RefCell&lt;Sink&gt; = RefCell::new(Sink::default());
+<a href=#245 id=245 data-nosnippet>245</a>}
+<a href=#246 id=246 data-nosnippet>246</a>
+<a href=#247 id=247 data-nosnippet>247</a><span class="doccomment">/// Count every function called on this thread from now until [`end`], each
+<a href=#248 id=248 data-nosnippet>248</a>/// a scope too when `trace`. Returns false, and changes nothing, when it is
+<a href=#249 id=249 data-nosnippet>249</a>/// already counting: a callback called from inside another's call is the
+<a href=#250 id=250 data-nosnippet>250</a>/// outer one's.
+<a href=#251 id=251 data-nosnippet>251</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>begin(trace: bool) -&gt; bool {
+<a href=#252 id=252 data-nosnippet>252</a>    <span class="kw">if </span>ON.with(Cell::get) {
+<a href=#253 id=253 data-nosnippet>253</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#254 id=254 data-nosnippet>254</a>    }
+<a href=#255 id=255 data-nosnippet>255</a>    SINK.with(|s| {
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = s.borrow_mut();
+<a href=#257 id=257 data-nosnippet>257</a>        s.trace = trace &amp;&amp; profile::COMPILED_IN;
+<a href=#258 id=258 data-nosnippet>258</a>        s.epoch = s.epoch.wrapping_add(<span class="number">1</span>);
+<a href=#259 id=259 data-nosnippet>259</a>        s.summed.clear();
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">if </span>s.trace {
+<a href=#261 id=261 data-nosnippet>261</a>            <span class="comment">// The callback's own scope, which the caller holds open
+<a href=#262 id=262 data-nosnippet>262</a>            </span>s.summed.push(Vec::new());
+<a href=#263 id=263 data-nosnippet>263</a>        }
+<a href=#264 id=264 data-nosnippet>264</a>    });
+<a href=#265 id=265 data-nosnippet>265</a>    ON.with(|on| on.set(<span class="bool-val">true</span>));
+<a href=#266 id=266 data-nosnippet>266</a>    <span class="bool-val">true
+<a href=#267 id=267 data-nosnippet>267</a></span>}
+<a href=#268 id=268 data-nosnippet>268</a>
+<a href=#269 id=269 data-nosnippet>269</a><span class="doccomment">/// Whether this thread is counting: a profiled call is under way, so an
+<a href=#270 id=270 data-nosnippet>270</a>/// `import` it runs is served the module's profiled form
+<a href=#271 id=271 data-nosnippet>271</a>/// (`VfsModuleResolver`, #1281).
+<a href=#272 id=272 data-nosnippet>272</a></span><span class="attr">#[inline]
+<a href=#273 id=273 data-nosnippet>273</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>counting() -&gt; bool {
+<a href=#274 id=274 data-nosnippet>274</a>    ON.with(Cell::get)
+<a href=#275 id=275 data-nosnippet>275</a>}
+<a href=#276 id=276 data-nosnippet>276</a>
+<a href=#277 id=277 data-nosnippet>277</a><span class="doccomment">/// Stop counting and hand what was counted since [`begin`] to `out`, in
+<a href=#278 id=278 data-nosnippet>278</a>/// the order each function was first called. Called while the callback's
+<a href=#279 id=279 data-nosnippet>279</a>/// scope is still open: the engine calls it made are recorded inside it.
+<a href=#280 id=280 data-nosnippet>280</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>end(out: <span class="kw-2">&amp;mut </span>Vec&lt;Took&gt;) {
+<a href=#281 id=281 data-nosnippet>281</a>    ON.with(|on| on.set(<span class="bool-val">false</span>));
+<a href=#282 id=282 data-nosnippet>282</a>    SINK.with(|s| {
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = s.borrow_mut();
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="kw">let </span>s = <span class="kw-2">&amp;mut *</span>s;
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="comment">// What is still folded: the callback's (and any scope an error
+<a href=#286 id=286 data-nosnippet>286</a>        // left, innermost first, recorded at the callback's level)
+<a href=#287 id=287 data-nosnippet>287</a>        </span><span class="kw">while </span>!s.summed.is_empty() {
+<a href=#288 id=288 data-nosnippet>288</a>            s.flush();
+<a href=#289 id=289 data-nosnippet>289</a>        }
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="comment">// A guard still open (a closure kept from a profiled call) closes
+<a href=#291 id=291 data-nosnippet>291</a>        // into nothing from here
+<a href=#292 id=292 data-nosnippet>292</a>        </span>s.epoch = s.epoch.wrapping_add(<span class="number">1</span>);
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">for </span>id <span class="kw">in </span>s.touched.drain(..) {
+<a href=#294 id=294 data-nosnippet>294</a>            <span class="kw">let </span>slot = std::mem::take(<span class="kw-2">&amp;mut </span>s.slots[id <span class="kw">as </span>usize]);
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">if </span>slot.calls &gt; <span class="number">0 </span>{
+<a href=#296 id=296 data-nosnippet>296</a>                out.push(Took {
+<a href=#297 id=297 data-nosnippet>297</a>                    name: text_of(id),
+<a href=#298 id=298 data-nosnippet>298</a>                    calls: slot.calls,
+<a href=#299 id=299 data-nosnippet>299</a>                    total_ms: slot.total_ns <span class="kw">as </span>f32 / <span class="number">1e6</span>,
+<a href=#300 id=300 data-nosnippet>300</a>                    worst_ms: slot.worst_ns <span class="kw">as </span>f32 / <span class="number">1e6</span>,
+<a href=#301 id=301 data-nosnippet>301</a>                });
+<a href=#302 id=302 data-nosnippet>302</a>            }
+<a href=#303 id=303 data-nosnippet>303</a>        }
+<a href=#304 id=304 data-nosnippet>304</a>    });
+<a href=#305 id=305 data-nosnippet>305</a>}
+<a href=#306 id=306 data-nosnippet>306</a>
+<a href=#307 id=307 data-nosnippet>307</a><span class="doccomment">/// What a traced call is in the recorder.
+<a href=#308 id=308 data-nosnippet>308</a></span><span class="kw">enum </span>Traced {
+<a href=#309 id=309 data-nosnippet>309</a>    <span class="doccomment">/// Not tracing.
+<a href=#310 id=310 data-nosnippet>310</a>    </span>No,
+<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// A script function's call: a scope, and a sum of the engine calls
+<a href=#312 id=312 data-nosnippet>312</a>    /// made directly inside it.
+<a href=#313 id=313 data-nosnippet>313</a>    </span>Scope(profile::Scope),
+<a href=#314 id=314 data-nosnippet>314</a>    <span class="doccomment">/// An engine function's call: folded into its scope's sum unless
+<a href=#315 id=315 data-nosnippet>315</a>    /// something inside it was recorded (#1288, [`profile::Call`]).
+<a href=#316 id=316 data-nosnippet>316</a>    </span>Call(profile::Call, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>profile::Site),
+<a href=#317 id=317 data-nosnippet>317</a>}
+<a href=#318 id=318 data-nosnippet>318</a>
+<a href=#319 id=319 data-nosnippet>319</a><span class="doccomment">/// A call under way, recorded when it drops.
+<a href=#320 id=320 data-nosnippet>320</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>Open {
+<a href=#321 id=321 data-nosnippet>321</a>    id: FnId,
+<a href=#322 id=322 data-nosnippet>322</a>    outer: bool,
+<a href=#323 id=323 data-nosnippet>323</a>    epoch: u32,
+<a href=#324 id=324 data-nosnippet>324</a>    start: web_time::Instant,
+<a href=#325 id=325 data-nosnippet>325</a>    traced: Traced,
+<a href=#326 id=326 data-nosnippet>326</a>}
+<a href=#327 id=327 data-nosnippet>327</a>
+<a href=#328 id=328 data-nosnippet>328</a><span class="doccomment">/// Start timing a script function's call of `id`, if this thread counts:
+<a href=#329 id=329 data-nosnippet>329</a>/// off, one flag read. Traced, it is a scope.
+<a href=#330 id=330 data-nosnippet>330</a></span><span class="attr">#[inline]
+<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>enter(id: FnId) -&gt; <span class="prelude-ty">Option</span>&lt;Open&gt; {
+<a href=#332 id=332 data-nosnippet>332</a>    <span class="kw">if </span>!ON.with(Cell::get) {
+<a href=#333 id=333 data-nosnippet>333</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#334 id=334 data-nosnippet>334</a>    }
+<a href=#335 id=335 data-nosnippet>335</a>    <span class="prelude-val">Some</span>(open(id, <span class="bool-val">false</span>))
+<a href=#336 id=336 data-nosnippet>336</a>}
+<a href=#337 id=337 data-nosnippet>337</a>
+<a href=#338 id=338 data-nosnippet>338</a><span class="doccomment">/// Start timing an engine function's call of `id` (`api/builder.rs`'s
+<a href=#339 id=339 data-nosnippet>339</a>/// wrappers), if this thread counts: off, one flag read. Traced, its calls
+<a href=#340 id=340 data-nosnippet>340</a>/// are summed: one record a function in each scope that called it, with
+<a href=#341 id=341 data-nosnippet>341</a>/// the count (#1288), where a scope a call was 800 records a frame.
+<a href=#342 id=342 data-nosnippet>342</a></span><span class="attr">#[inline]
+<a href=#343 id=343 data-nosnippet>343</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>enter_engine(id: FnId) -&gt; <span class="prelude-ty">Option</span>&lt;Open&gt; {
+<a href=#344 id=344 data-nosnippet>344</a>    <span class="kw">if </span>!ON.with(Cell::get) {
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#346 id=346 data-nosnippet>346</a>    }
+<a href=#347 id=347 data-nosnippet>347</a>    <span class="prelude-val">Some</span>(open(id, <span class="bool-val">true</span>))
+<a href=#348 id=348 data-nosnippet>348</a>}
+<a href=#349 id=349 data-nosnippet>349</a>
+<a href=#350 id=350 data-nosnippet>350</a><span class="attr">#[inline(never)]
+<a href=#351 id=351 data-nosnippet>351</a></span><span class="kw">fn </span>open(id: FnId, engine: bool) -&gt; Open {
+<a href=#352 id=352 data-nosnippet>352</a>    <span class="kw">let </span>(outer, site, epoch) = SINK.with(|s| {
+<a href=#353 id=353 data-nosnippet>353</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = s.borrow_mut();
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">let </span>(outer, site) = s.open(id);
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">if </span>site.is_some() &amp;&amp; !engine {
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="comment">// The engine calls made in this function are summed under it
+<a href=#357 id=357 data-nosnippet>357</a>            </span>s.summed.push(Vec::new());
+<a href=#358 id=358 data-nosnippet>358</a>        }
+<a href=#359 id=359 data-nosnippet>359</a>        (outer, site, s.epoch)
+<a href=#360 id=360 data-nosnippet>360</a>    });
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="comment">// The scope opens before the clock starts and closes after it stops,
+<a href=#362 id=362 data-nosnippet>362</a>    // so the trace's bar holds the time counted
+<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="kw">let </span>traced = <span class="kw">match </span>site {
+<a href=#364 id=364 data-nosnippet>364</a>        <span class="prelude-val">None </span>=&gt; Traced::No,
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="prelude-val">Some</span>(site) <span class="kw">if </span>engine =&gt; Traced::Call(profile::Call::enter(), site),
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="prelude-val">Some</span>(site) =&gt; Traced::Scope(profile::Scope::enter(site)),
+<a href=#367 id=367 data-nosnippet>367</a>    };
+<a href=#368 id=368 data-nosnippet>368</a>    Open {
+<a href=#369 id=369 data-nosnippet>369</a>        id,
+<a href=#370 id=370 data-nosnippet>370</a>        outer,
+<a href=#371 id=371 data-nosnippet>371</a>        epoch,
+<a href=#372 id=372 data-nosnippet>372</a>        start: web_time::Instant::now(),
+<a href=#373 id=373 data-nosnippet>373</a>        traced,
+<a href=#374 id=374 data-nosnippet>374</a>    }
+<a href=#375 id=375 data-nosnippet>375</a>}
+<a href=#376 id=376 data-nosnippet>376</a>
+<a href=#377 id=377 data-nosnippet>377</a><span class="kw">impl </span>Drop <span class="kw">for </span>Open {
+<a href=#378 id=378 data-nosnippet>378</a>    <span class="kw">fn </span>drop(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span>ns = <span class="self">self</span>.start.elapsed().as_nanos() <span class="kw">as </span>u64;
+<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">let _ </span>= SINK.try_with(|s| {
+<a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">let </span><span class="prelude-val">Ok</span>(<span class="kw-2">mut </span>s) = s.try_borrow_mut() <span class="kw">else </span>{
+<a href=#382 id=382 data-nosnippet>382</a>                <span class="kw">return</span>;
+<a href=#383 id=383 data-nosnippet>383</a>            };
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="kw">let </span>current = s.epoch == <span class="self">self</span>.epoch;
+<a href=#385 id=385 data-nosnippet>385</a>            <span class="kw">match </span>std::mem::replace(<span class="kw-2">&amp;mut </span><span class="self">self</span>.traced, Traced::No) {
+<a href=#386 id=386 data-nosnippet>386</a>                Traced::No =&gt; {}
+<a href=#387 id=387 data-nosnippet>387</a>                Traced::Call(call, site) =&gt; {
+<a href=#388 id=388 data-nosnippet>388</a>                    <span class="comment">// Closed whatever the epoch, so the depth comes back
+<a href=#389 id=389 data-nosnippet>389</a>                    </span><span class="kw">if let </span><span class="prelude-val">Some</span>((start, ticks)) = call.close(site) {
+<a href=#390 id=390 data-nosnippet>390</a>                        <span class="kw">if </span>current {
+<a href=#391 id=391 data-nosnippet>391</a>                            s.fold(<span class="self">self</span>.id, start, ticks);
+<a href=#392 id=392 data-nosnippet>392</a>                        }
+<a href=#393 id=393 data-nosnippet>393</a>                    }
+<a href=#394 id=394 data-nosnippet>394</a>                }
+<a href=#395 id=395 data-nosnippet>395</a>                Traced::Scope(scope) =&gt; {
+<a href=#396 id=396 data-nosnippet>396</a>                    <span class="comment">// Its engine calls, inside it while it is still open
+<a href=#397 id=397 data-nosnippet>397</a>                    </span><span class="kw">if </span>current {
+<a href=#398 id=398 data-nosnippet>398</a>                        s.flush();
+<a href=#399 id=399 data-nosnippet>399</a>                    }
+<a href=#400 id=400 data-nosnippet>400</a>                    drop(scope);
+<a href=#401 id=401 data-nosnippet>401</a>                }
+<a href=#402 id=402 data-nosnippet>402</a>            }
+<a href=#403 id=403 data-nosnippet>403</a>            <span class="kw">if </span>current {
+<a href=#404 id=404 data-nosnippet>404</a>                s.close(<span class="self">self</span>.id, <span class="self">self</span>.outer, ns);
+<a href=#405 id=405 data-nosnippet>405</a>            }
+<a href=#406 id=406 data-nosnippet>406</a>        });
+<a href=#407 id=407 data-nosnippet>407</a>    }
+<a href=#408 id=408 data-nosnippet>408</a>}
+<a href=#409 id=409 data-nosnippet>409</a>
+<a href=#410 id=410 data-nosnippet>410</a><span class="doccomment">/// What a profiled wrapper holds in its scope: its call, closed when Rhai
+<a href=#411 id=411 data-nosnippet>411</a>/// drops it. A copy (Rhai clones a value read from a variable) holds
+<a href=#412 id=412 data-nosnippet>412</a>/// nothing, so only the wrapper's own closes the call.
+<a href=#413 id=413 data-nosnippet>413</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>FnGuard(<span class="attr">#[allow(dead_code)] </span><span class="prelude-ty">Option</span>&lt;Open&gt;);
+<a href=#414 id=414 data-nosnippet>414</a>
+<a href=#415 id=415 data-nosnippet>415</a><span class="kw">impl </span>Clone <span class="kw">for </span>FnGuard {
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">fn </span>clone(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="self">Self </span>{
+<a href=#417 id=417 data-nosnippet>417</a>        FnGuard(<span class="prelude-val">None</span>)
+<a href=#418 id=418 data-nosnippet>418</a>    }
+<a href=#419 id=419 data-nosnippet>419</a>}
+<a href=#420 id=420 data-nosnippet>420</a>
+<a href=#421 id=421 data-nosnippet>421</a><span class="doccomment">/// Register [`ENTER`], what a profiled wrapper calls first. Outside a
+<a href=#422 id=422 data-nosnippet>422</a>/// profiled call (a closure kept from one, called later) it opens nothing.
+<a href=#423 id=423 data-nosnippet>423</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>register(engine: <span class="kw-2">&amp;mut </span>rhai::Engine) {
+<a href=#424 id=424 data-nosnippet>424</a>    engine.register_fn(ENTER, |id: rhai::INT| FnGuard(enter(id <span class="kw">as </span>FnId)));
+<a href=#425 id=425 data-nosnippet>425</a>}
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a><span class="doccomment">/// Whether `name` is a profiled script's renamed original body, which an
+<a href=#428 id=428 data-nosnippet>428</a>/// error names as its own call inside the wrapper's.
+<a href=#429 id=429 data-nosnippet>429</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>is_inner(name: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#430 id=430 data-nosnippet>430</a>    name.strip_prefix(INNER_PREFIX)
+<a href=#431 id=431 data-nosnippet>431</a>        .is_some_and(|rest| !rest.is_empty() &amp;&amp; rest.bytes().all(|b| b.is_ascii_digit()))
+<a href=#432 id=432 data-nosnippet>432</a>}
+<a href=#433 id=433 data-nosnippet>433</a>
+<a href=#434 id=434 data-nosnippet>434</a><span class="doccomment">/// Whose functions [`profiled`] times, which names their records.
+<a href=#435 id=435 data-nosnippet>435</a></span><span class="attr">#[derive(Clone, Copy)]
+<a href=#436 id=436 data-nosnippet>436</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Naming&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#437 id=437 data-nosnippet>437</a>    <span class="doccomment">/// A script, by its source: `scripts/hud.rhai:draw_bar()`.
+<a href=#438 id=438 data-nosnippet>438</a>    </span>Script(<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str),
+<a href=#439 id=439 data-nosnippet>439</a>    <span class="doccomment">/// An imported module, by the path its `import` gave: `menu::open()`
+<a href=#440 id=440 data-nosnippet>440</a>    /// (#1281). Its renamed bodies are private, so the module exports what
+<a href=#441 id=441 data-nosnippet>441</a>    /// it did.
+<a href=#442 id=442 data-nosnippet>442</a>    </span>Module(<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str),
+<a href=#443 id=443 data-nosnippet>443</a>}
+<a href=#444 id=444 data-nosnippet>444</a>
+<a href=#445 id=445 data-nosnippet>445</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Naming&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#446 id=446 data-nosnippet>446</a>    <span class="kw">fn </span>function(<span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#447 id=447 data-nosnippet>447</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#448 id=448 data-nosnippet>448</a>            Naming::Script(source) =&gt; <span class="macro">format!</span>(<span class="string">"{source}:{name}()"</span>),
+<a href=#449 id=449 data-nosnippet>449</a>            Naming::Module(path) =&gt; <span class="macro">format!</span>(<span class="string">"{path}::{name}()"</span>),
+<a href=#450 id=450 data-nosnippet>450</a>        }
+<a href=#451 id=451 data-nosnippet>451</a>    }
+<a href=#452 id=452 data-nosnippet>452</a>
+<a href=#453 id=453 data-nosnippet>453</a>    <span class="doccomment">/// A closure has no name, so its line is its name (#1281): two on one
+<a href=#454 id=454 data-nosnippet>454</a>    /// line are one record.
+<a href=#455 id=455 data-nosnippet>455</a>    </span><span class="kw">fn </span>closure(<span class="self">self</span>, line: <span class="prelude-ty">Option</span>&lt;usize&gt;) -&gt; String {
+<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">let </span>at = line.map_or_else(|| <span class="string">"?"</span>.to_string(), |l| l.to_string());
+<a href=#457 id=457 data-nosnippet>457</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#458 id=458 data-nosnippet>458</a>            Naming::Script(source) =&gt; <span class="macro">format!</span>(<span class="string">"{source}:closure at line {at}"</span>),
+<a href=#459 id=459 data-nosnippet>459</a>            Naming::Module(path) =&gt; <span class="macro">format!</span>(<span class="string">"{path}::closure at line {at}"</span>),
+<a href=#460 id=460 data-nosnippet>460</a>        }
+<a href=#461 id=461 data-nosnippet>461</a>    }
+<a href=#462 id=462 data-nosnippet>462</a>
+<a href=#463 id=463 data-nosnippet>463</a>    <span class="kw">fn </span>source(<span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'a </span>str {
+<a href=#464 id=464 data-nosnippet>464</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#465 id=465 data-nosnippet>465</a>            Naming::Script(s) | Naming::Module(s) =&gt; s,
+<a href=#466 id=466 data-nosnippet>466</a>        }
+<a href=#467 id=467 data-nosnippet>467</a>    }
+<a href=#468 id=468 data-nosnippet>468</a>}
+<a href=#469 id=469 data-nosnippet>469</a>
+<a href=#470 id=470 data-nosnippet>470</a><span class="doccomment">/// `calls` (a script's callable AST, `ScriptInstance::calls`, or a module's
+<a href=#471 id=471 data-nosnippet>471</a>/// whole AST) with each of its functions timed: a wrapper of the same name
+<a href=#472 id=472 data-nosnippet>472</a>/// and parameters that opens a guard and calls the original under
+<a href=#473 id=473 data-nosnippet>473</a>/// [`INNER_PREFIX`]`&lt;id&gt;`; and each closure made in a function body timed
+<a href=#474 id=474 data-nosnippet>474</a>/// ([`Closures`]). Left as they are: what the module doc lists. `None` when
+<a href=#475 id=475 data-nosnippet>475</a>/// nothing is left to time or the wrappers didn't compile; the script is
+<a href=#476 id=476 data-nosnippet>476</a>/// then called on `calls`, untimed inside.
+<a href=#477 id=477 data-nosnippet>477</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>profiled(engine: <span class="kw-2">&amp;</span>rhai::Engine, calls: <span class="kw-2">&amp;</span>AST, naming: Naming) -&gt; <span class="prelude-ty">Option</span>&lt;AST&gt; {
+<a href=#478 id=478 data-nosnippet>478</a>    <span class="kw">use </span>std::fmt::Write;
+<a href=#479 id=479 data-nosnippet>479</a>    <span class="kw">let </span>source = naming.source();
+<a href=#480 id=480 data-nosnippet>480</a>    <span class="comment">// Every closure made in a body becomes a timed one first, so a wrapped
+<a href=#481 id=481 data-nosnippet>481</a>    // function's renamed body and an unwrapped one (a callback) both make
+<a href=#482 id=482 data-nosnippet>482</a>    // timed closures
+<a href=#483 id=483 data-nosnippet>483</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>closures = Closures::new(engine, calls, naming);
+<a href=#484 id=484 data-nosnippet>484</a>    <span class="kw">let </span>defs: Vec&lt;rhai::Shared&lt;rhai::ScriptFuncDef&gt;&gt; = calls
+<a href=#485 id=485 data-nosnippet>485</a>        .iter_fn_def()
+<a href=#486 id=486 data-nosnippet>486</a>        .map(|def| closures.in_def(def))
+<a href=#487 id=487 data-nosnippet>487</a>        .collect();
+<a href=#488 id=488 data-nosnippet>488</a>    <span class="comment">// Which defs get a wrapper: (index, id)
+<a href=#489 id=489 data-nosnippet>489</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>wrapped: Vec&lt;(usize, FnId)&gt; = Vec::new();
+<a href=#490 id=490 data-nosnippet>490</a>    <span class="kw">let </span><span class="kw-2">mut </span>text = String::new();
+<a href=#491 id=491 data-nosnippet>491</a>    <span class="kw">for </span>(i, def) <span class="kw">in </span>defs.iter().enumerate() {
+<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">if </span>!wants_wrapper(def) {
+<a href=#493 id=493 data-nosnippet>493</a>            <span class="kw">continue</span>;
+<a href=#494 id=494 data-nosnippet>494</a>        }
+<a href=#495 id=495 data-nosnippet>495</a>        <span class="kw">let </span>id = id_of(<span class="kw-2">&amp;</span>naming.function(<span class="kw-2">&amp;</span>def.name));
+<a href=#496 id=496 data-nosnippet>496</a>        <span class="kw">let </span>params = def
+<a href=#497 id=497 data-nosnippet>497</a>            .params
+<a href=#498 id=498 data-nosnippet>498</a>            .iter()
+<a href=#499 id=499 data-nosnippet>499</a>            .map(|p| p.as_str())
+<a href=#500 id=500 data-nosnippet>500</a>            .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
+<a href=#501 id=501 data-nosnippet>501</a>            .join(<span class="string">", "</span>);
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">let _ </span>= <span class="macro">writeln!</span>(
+<a href=#503 id=503 data-nosnippet>503</a>            text,
+<a href=#504 id=504 data-nosnippet>504</a>            <span class="string">"fn __flint_w_{i}({params}) {{ let {GUARD} = {ENTER}({id}); {INNER_PREFIX}{id}({params}) }}"
+<a href=#505 id=505 data-nosnippet>505</a>        </span>);
+<a href=#506 id=506 data-nosnippet>506</a>        wrapped.push((i, id));
+<a href=#507 id=507 data-nosnippet>507</a>    }
+<a href=#508 id=508 data-nosnippet>508</a>    <span class="kw">if </span>wrapped.is_empty() &amp;&amp; closures.timed == <span class="number">0 </span>{
+<a href=#509 id=509 data-nosnippet>509</a>        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#510 id=510 data-nosnippet>510</a>    }
+<a href=#511 id=511 data-nosnippet>511</a>    <span class="kw">let </span>compiled = <span class="kw">match </span>engine.compile(<span class="kw-2">&amp;</span>text) {
+<a href=#512 id=512 data-nosnippet>512</a>        <span class="prelude-val">Ok</span>(ast) =&gt; ast,
+<a href=#513 id=513 data-nosnippet>513</a>        <span class="prelude-val">Err</span>(e) =&gt; {
+<a href=#514 id=514 data-nosnippet>514</a>            <span class="macro">tracing::warn!</span>(target: <span class="string">"script"</span>, <span class="string">"{source}: its functions can't be timed: {e}"</span>);
+<a href=#515 id=515 data-nosnippet>515</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#516 id=516 data-nosnippet>516</a>        }
+<a href=#517 id=517 data-nosnippet>517</a>    };
+<a href=#518 id=518 data-nosnippet>518</a>    <span class="kw">let </span>wrappers: HashMap&lt;<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>rhai::Shared&lt;rhai::ScriptFuncDef&gt;&gt; = compiled
+<a href=#519 id=519 data-nosnippet>519</a>        .iter_fn_def()
+<a href=#520 id=520 data-nosnippet>520</a>        .map(|d| (d.name.as_str(), d))
+<a href=#521 id=521 data-nosnippet>521</a>        .collect();
+<a href=#522 id=522 data-nosnippet>522</a>    <span class="kw">let </span><span class="kw-2">mut </span>lib = rhai::Module::new();
+<a href=#523 id=523 data-nosnippet>523</a>    <span class="kw">let </span><span class="kw-2">mut </span>next = wrapped.iter().peekable();
+<a href=#524 id=524 data-nosnippet>524</a>    <span class="kw">for </span>(i, def) <span class="kw">in </span>defs.iter().enumerate() {
+<a href=#525 id=525 data-nosnippet>525</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(&amp;&amp;(<span class="kw">_</span>, id)) = next.peek().filter(|(w, <span class="kw">_</span>)| <span class="kw-2">*</span>w == i) <span class="kw">else </span>{
+<a href=#526 id=526 data-nosnippet>526</a>            lib.set_script_fn(def.clone());
+<a href=#527 id=527 data-nosnippet>527</a>            <span class="kw">continue</span>;
+<a href=#528 id=528 data-nosnippet>528</a>        };
+<a href=#529 id=529 data-nosnippet>529</a>        next.next();
+<a href=#530 id=530 data-nosnippet>530</a>        <span class="kw">let </span>wrapper = wrappers.get(<span class="macro">format!</span>(<span class="string">"__flint_w_{i}"</span>).as_str())<span class="question-mark">?</span>;
+<a href=#531 id=531 data-nosnippet>531</a>        <span class="kw">let </span><span class="kw-2">mut </span>inner = (<span class="kw-2">**</span>def).clone();
+<a href=#532 id=532 data-nosnippet>532</a>        inner.name = <span class="macro">format!</span>(<span class="string">"{INNER_PREFIX}{id}"</span>).into();
+<a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">if </span><span class="macro">matches!</span>(naming, Naming::Module(<span class="kw">_</span>)) {
+<a href=#534 id=534 data-nosnippet>534</a>            <span class="comment">// Callable from the module's own functions (its environment
+<a href=#535 id=535 data-nosnippet>535</a>            // holds the whole lib), never exported as `menu::__flint_fn_9`
+<a href=#536 id=536 data-nosnippet>536</a>            </span>inner.access = rhai::FnAccess::Private;
+<a href=#537 id=537 data-nosnippet>537</a>        }
+<a href=#538 id=538 data-nosnippet>538</a>        lib.set_script_fn(inner);
+<a href=#539 id=539 data-nosnippet>539</a>        <span class="kw">let </span><span class="kw-2">mut </span>outer = (<span class="kw-2">***</span>wrapper).clone();
+<a href=#540 id=540 data-nosnippet>540</a>        outer.name = def.name.clone();
+<a href=#541 id=541 data-nosnippet>541</a>        outer.access = def.access;
+<a href=#542 id=542 data-nosnippet>542</a>        <span class="attr">#[cfg(feature = <span class="string">"metadata"</span>)]
+<a href=#543 id=543 data-nosnippet>543</a>        </span>{
+<a href=#544 id=544 data-nosnippet>544</a>            outer.comments = def.comments.clone();
+<a href=#545 id=545 data-nosnippet>545</a>        }
+<a href=#546 id=546 data-nosnippet>546</a>        lib.set_script_fn(outer);
+<a href=#547 id=547 data-nosnippet>547</a>    }
+<a href=#548 id=548 data-nosnippet>548</a>    <span class="kw">let </span><span class="kw-2">mut </span>ast = AST::new(calls.statements().iter().cloned(), lib);
+<a href=#549 id=549 data-nosnippet>549</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(source) = calls.source() {
+<a href=#550 id=550 data-nosnippet>550</a>        ast.set_source(source);
+<a href=#551 id=551 data-nosnippet>551</a>    }
+<a href=#552 id=552 data-nosnippet>552</a>    <span class="prelude-val">Some</span>(ast)
+<a href=#553 id=553 data-nosnippet>553</a>}
+<a href=#554 id=554 data-nosnippet>554</a>
+<a href=#555 id=555 data-nosnippet>555</a><span class="doccomment">/// Whether a script function gets a timed wrapper (see [`profiled`]).
+<a href=#556 id=556 data-nosnippet>556</a></span><span class="kw">fn </span>wants_wrapper(def: <span class="kw-2">&amp;</span>rhai::ScriptFuncDef) -&gt; bool {
+<a href=#557 id=557 data-nosnippet>557</a>    <span class="kw">if </span>def.this_type.is_some() {
+<a href=#558 id=558 data-nosnippet>558</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#559 id=559 data-nosnippet>559</a>    }
+<a href=#560 id=560 data-nosnippet>560</a>    <span class="kw">let </span>callback = flint_core::callbacks::CALLBACKS
+<a href=#561 id=561 data-nosnippet>561</a>        .iter()
+<a href=#562 id=562 data-nosnippet>562</a>        .any(|c| c.name == def.name.as_str());
+<a href=#563 id=563 data-nosnippet>563</a>    <span class="comment">// A closure (`anon$&lt;hash&gt;`) carries its definition in the expression
+<a href=#564 id=564 data-nosnippet>564</a>    // that makes it, so a wrapper under its name would never be called:
+<a href=#565 id=565 data-nosnippet>565</a>    // [`Closures`] times it where it is made
+<a href=#566 id=566 data-nosnippet>566</a>    </span><span class="kw">if </span>is_closure(def) {
+<a href=#567 id=567 data-nosnippet>567</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#568 id=568 data-nosnippet>568</a>    }
+<a href=#569 id=569 data-nosnippet>569</a>    !callback &amp;&amp; !reads_this(def)
+<a href=#570 id=570 data-nosnippet>570</a>}
+<a href=#571 id=571 data-nosnippet>571</a>
+<a href=#572 id=572 data-nosnippet>572</a><span class="doccomment">/// Whether `def` is a closure's (`|x| ..`), which Rhai names `anon$&lt;hash&gt;`.
+<a href=#573 id=573 data-nosnippet>573</a></span><span class="kw">fn </span>is_closure(def: <span class="kw-2">&amp;</span>rhai::ScriptFuncDef) -&gt; bool {
+<a href=#574 id=574 data-nosnippet>574</a>    def.name.starts_with(<span class="string">"anon$"</span>)
+<a href=#575 id=575 data-nosnippet>575</a>}
+<a href=#576 id=576 data-nosnippet>576</a>
+<a href=#577 id=577 data-nosnippet>577</a><span class="doccomment">/// Whether `def` reads `this`, which a wrapper can't pass on. A function's
+<a href=#578 id=578 data-nosnippet>578</a>/// Debug form names every node it holds; `ThisPtr` is a read of `this`.
+<a href=#579 id=579 data-nosnippet>579</a>/// Once a script, never a frame.
+<a href=#580 id=580 data-nosnippet>580</a></span><span class="kw">fn </span>reads_this(def: <span class="kw-2">&amp;</span>rhai::ScriptFuncDef) -&gt; bool {
+<a href=#581 id=581 data-nosnippet>581</a>    <span class="macro">format!</span>(<span class="string">"{:?}"</span>, def.body).contains(<span class="string">"ThisPtr"</span>)
+<a href=#582 id=582 data-nosnippet>582</a>}
+<a href=#583 id=583 data-nosnippet>583</a>
+<a href=#584 id=584 data-nosnippet>584</a><span class="doccomment">/// Times the closures a script's function bodies make (#1281). Rhai 1.24
+<a href=#585 id=585 data-nosnippet>585</a>/// keeps a closure's definition in the expression that makes it, a
+<a href=#586 id=586 data-nosnippet>586</a>/// constant function pointer (`FnPtr` to the definition itself, never
+<a href=#587 id=587 data-nosnippet>587</a>/// looked up by name), curried with what it captures. Each such constant
+<a href=#588 id=588 data-nosnippet>588</a>/// becomes a constant pointer to a wrapper, curried with the original:
+<a href=#589 id=589 data-nosnippet>589</a>///
+<a href=#590 id=590 data-nosnippet>590</a>/// `|v| v + sum` is `fn __flint_fn_&lt;id&gt;(__flint_f, sum, v) {
+<a href=#591 id=591 data-nosnippet>591</a>///     let __flint_fn_timer = __flint_fn_enter(&lt;id&gt;); call(__flint_f, sum, v) }`
+<a href=#592 id=592 data-nosnippet>592</a>///
+<a href=#593 id=593 data-nosnippet>593</a>/// with `__flint_f` the original closure, so the value is still one
+<a href=#594 id=594 data-nosnippet>594</a>/// self-contained pointer: kept in a variable and called after profiling
+<a href=#595 id=595 data-nosnippet>595</a>/// ends, it runs (its guard then opens nothing). The wrapper takes every
+<a href=#596 id=596 data-nosnippet>596</a>/// parameter, the captured ones included (they are curried after it, as
+<a href=#597 id=597 data-nosnippet>597</a>/// they were onto the original), and hands them on through `call(f, ..)`'s
+<a href=#598 id=598 data-nosnippet>598</a>/// function form, which, unlike a method call's arguments, keeps a
+<a href=#599 id=599 data-nosnippet>599</a>/// captured variable's shared value shared: the closure's writes to it
+<a href=#600 id=600 data-nosnippet>600</a>/// still reach the caller's variable. A closure inside a closure is timed
+<a href=#601 id=601 data-nosnippet>601</a>/// too (its maker's body is rewritten first). Left as they are: a closure
+<a href=#602 id=602 data-nosnippet>602</a>/// reading `this`, one in the top level (run once, untimed) and one Rhai
+<a href=#603 id=603 data-nosnippet>603</a>/// folded into a constant array or map.
+<a href=#604 id=604 data-nosnippet>604</a></span><span class="kw">struct </span>Closures&lt;<span class="lifetime">'e</span>&gt; {
+<a href=#605 id=605 data-nosnippet>605</a>    engine: <span class="kw-2">&amp;</span><span class="lifetime">'e </span>rhai::Engine,
+<a href=#606 id=606 data-nosnippet>606</a>    naming: Naming&lt;<span class="lifetime">'e</span>&gt;,
+<a href=#607 id=607 data-nosnippet>607</a>    <span class="doccomment">/// The closures' definitions by name, from the AST's lib (Rhai keeps a
+<a href=#608 id=608 data-nosnippet>608</a>    /// copy there, under the pointer's name)
+<a href=#609 id=609 data-nosnippet>609</a>    </span>defs: HashMap&lt;rhai::ImmutableString, rhai::Shared&lt;rhai::ScriptFuncDef&gt;&gt;,
+<a href=#610 id=610 data-nosnippet>610</a>    <span class="doccomment">/// Each closure's definition with its own body's closures timed, made
+<a href=#611 id=611 data-nosnippet>611</a>    /// once a closure however many places make it
+<a href=#612 id=612 data-nosnippet>612</a>    </span>timed_defs: HashMap&lt;rhai::ImmutableString, rhai::Shared&lt;rhai::ScriptFuncDef&gt;&gt;,
+<a href=#613 id=613 data-nosnippet>613</a>    <span class="doccomment">/// Closures made timed: none, and [`profiled`] may have nothing to do
+<a href=#614 id=614 data-nosnippet>614</a>    </span>timed: usize,
+<a href=#615 id=615 data-nosnippet>615</a>}
+<a href=#616 id=616 data-nosnippet>616</a>
+<a href=#617 id=617 data-nosnippet>617</a><span class="kw">impl</span>&lt;<span class="lifetime">'e</span>&gt; Closures&lt;<span class="lifetime">'e</span>&gt; {
+<a href=#618 id=618 data-nosnippet>618</a>    <span class="kw">fn </span>new(engine: <span class="kw-2">&amp;</span><span class="lifetime">'e </span>rhai::Engine, ast: <span class="kw-2">&amp;</span>AST, naming: Naming&lt;<span class="lifetime">'e</span>&gt;) -&gt; <span class="self">Self </span>{
+<a href=#619 id=619 data-nosnippet>619</a>        <span class="kw">let </span>defs = ast
+<a href=#620 id=620 data-nosnippet>620</a>            .iter_fn_def()
+<a href=#621 id=621 data-nosnippet>621</a>            .filter(|d| is_closure(d))
+<a href=#622 id=622 data-nosnippet>622</a>            .map(|d| (d.name.clone(), d.clone()))
+<a href=#623 id=623 data-nosnippet>623</a>            .collect();
+<a href=#624 id=624 data-nosnippet>624</a>        <span class="self">Self </span>{
+<a href=#625 id=625 data-nosnippet>625</a>            engine,
+<a href=#626 id=626 data-nosnippet>626</a>            naming,
+<a href=#627 id=627 data-nosnippet>627</a>            defs,
+<a href=#628 id=628 data-nosnippet>628</a>            timed_defs: HashMap::new(),
+<a href=#629 id=629 data-nosnippet>629</a>            timed: <span class="number">0</span>,
+<a href=#630 id=630 data-nosnippet>630</a>        }
+<a href=#631 id=631 data-nosnippet>631</a>    }
+<a href=#632 id=632 data-nosnippet>632</a>
+<a href=#633 id=633 data-nosnippet>633</a>    <span class="doccomment">/// `def` with every closure its body makes timed: itself when it makes
+<a href=#634 id=634 data-nosnippet>634</a>    /// none (or is a closure's, reached only where it is made).
+<a href=#635 id=635 data-nosnippet>635</a>    </span><span class="kw">fn </span>in_def(
+<a href=#636 id=636 data-nosnippet>636</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#637 id=637 data-nosnippet>637</a>        def: <span class="kw-2">&amp;</span>rhai::Shared&lt;rhai::ScriptFuncDef&gt;,
+<a href=#638 id=638 data-nosnippet>638</a>    ) -&gt; rhai::Shared&lt;rhai::ScriptFuncDef&gt; {
+<a href=#639 id=639 data-nosnippet>639</a>        <span class="kw">if </span>is_closure(def) || <span class="self">self</span>.defs.is_empty() {
+<a href=#640 id=640 data-nosnippet>640</a>            <span class="kw">return </span>def.clone();
+<a href=#641 id=641 data-nosnippet>641</a>        }
+<a href=#642 id=642 data-nosnippet>642</a>        <span class="kw">let </span>before = <span class="self">self</span>.timed;
+<a href=#643 id=643 data-nosnippet>643</a>        <span class="kw">let </span><span class="kw-2">mut </span>copy = (<span class="kw-2">**</span>def).clone();
+<a href=#644 id=644 data-nosnippet>644</a>        <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>copy.body);
+<a href=#645 id=645 data-nosnippet>645</a>        <span class="kw">if </span><span class="self">self</span>.timed == before {
+<a href=#646 id=646 data-nosnippet>646</a>            def.clone()
+<a href=#647 id=647 data-nosnippet>647</a>        } <span class="kw">else </span>{
+<a href=#648 id=648 data-nosnippet>648</a>            rhai::Shared::new(copy)
+<a href=#649 id=649 data-nosnippet>649</a>        }
+<a href=#650 id=650 data-nosnippet>650</a>    }
+<a href=#651 id=651 data-nosnippet>651</a>
+<a href=#652 id=652 data-nosnippet>652</a>    <span class="kw">fn </span>block(<span class="kw-2">&amp;mut </span><span class="self">self</span>, block: <span class="kw-2">&amp;mut </span>rhai::StmtBlock) {
+<a href=#653 id=653 data-nosnippet>653</a>        <span class="kw">for </span>stmt <span class="kw">in </span>block.statements_mut().iter_mut() {
+<a href=#654 id=654 data-nosnippet>654</a>            <span class="self">self</span>.stmt(stmt);
+<a href=#655 id=655 data-nosnippet>655</a>        }
+<a href=#656 id=656 data-nosnippet>656</a>    }
+<a href=#657 id=657 data-nosnippet>657</a>
+<a href=#658 id=658 data-nosnippet>658</a>    <span class="doccomment">/// Every expression `stmt` holds, as `Stmt::walk` reaches them.
+<a href=#659 id=659 data-nosnippet>659</a>    </span><span class="kw">fn </span>stmt(<span class="kw-2">&amp;mut </span><span class="self">self</span>, stmt: <span class="kw-2">&amp;mut </span>rhai::Stmt) {
+<a href=#660 id=660 data-nosnippet>660</a>        <span class="kw">use </span>rhai::Stmt;
+<a href=#661 id=661 data-nosnippet>661</a>        <span class="kw">match </span>stmt {
+<a href=#662 id=662 data-nosnippet>662</a>            Stmt::Var(x, ..) =&gt; <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.<span class="number">1</span>),
+<a href=#663 id=663 data-nosnippet>663</a>            Stmt::If(x, ..) | Stmt::While(x, ..) | Stmt::Do(x, ..) | Stmt::TryCatch(x, ..) =&gt; {
+<a href=#664 id=664 data-nosnippet>664</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.expr);
+<a href=#665 id=665 data-nosnippet>665</a>                <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>x.body);
+<a href=#666 id=666 data-nosnippet>666</a>                <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>x.branch);
+<a href=#667 id=667 data-nosnippet>667</a>            }
+<a href=#668 id=668 data-nosnippet>668</a>            Stmt::Switch(x, ..) =&gt; {
+<a href=#669 id=669 data-nosnippet>669</a>                <span class="kw">let </span>(expr, cases) = <span class="kw-2">&amp;mut **</span>x;
+<a href=#670 id=670 data-nosnippet>670</a>                <span class="self">self</span>.expr(expr);
+<a href=#671 id=671 data-nosnippet>671</a>                <span class="kw">for </span>case <span class="kw">in </span>cases.expressions.iter_mut() {
+<a href=#672 id=672 data-nosnippet>672</a>                    <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>case.lhs);
+<a href=#673 id=673 data-nosnippet>673</a>                    <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>case.rhs);
+<a href=#674 id=674 data-nosnippet>674</a>                }
+<a href=#675 id=675 data-nosnippet>675</a>            }
+<a href=#676 id=676 data-nosnippet>676</a>            Stmt::For(x, ..) =&gt; {
+<a href=#677 id=677 data-nosnippet>677</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.<span class="number">2</span>.expr);
+<a href=#678 id=678 data-nosnippet>678</a>                <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>x.<span class="number">2</span>.body);
+<a href=#679 id=679 data-nosnippet>679</a>                <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>x.<span class="number">2</span>.branch);
+<a href=#680 id=680 data-nosnippet>680</a>            }
+<a href=#681 id=681 data-nosnippet>681</a>            Stmt::Assignment(x) =&gt; {
+<a href=#682 id=682 data-nosnippet>682</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.<span class="number">1</span>.lhs);
+<a href=#683 id=683 data-nosnippet>683</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.<span class="number">1</span>.rhs);
+<a href=#684 id=684 data-nosnippet>684</a>            }
+<a href=#685 id=685 data-nosnippet>685</a>            Stmt::FnCall(call, ..) =&gt; {
+<a href=#686 id=686 data-nosnippet>686</a>                <span class="kw">for </span>arg <span class="kw">in </span>call.args.iter_mut() {
+<a href=#687 id=687 data-nosnippet>687</a>                    <span class="self">self</span>.expr(arg);
+<a href=#688 id=688 data-nosnippet>688</a>                }
+<a href=#689 id=689 data-nosnippet>689</a>            }
+<a href=#690 id=690 data-nosnippet>690</a>            Stmt::Block(block) =&gt; <span class="self">self</span>.block(block),
+<a href=#691 id=691 data-nosnippet>691</a>            Stmt::Expr(e) =&gt; <span class="self">self</span>.expr(e),
+<a href=#692 id=692 data-nosnippet>692</a>            Stmt::BreakLoop(<span class="prelude-val">Some</span>(e), ..) | Stmt::Return(<span class="prelude-val">Some</span>(e), ..) =&gt; <span class="self">self</span>.expr(e),
+<a href=#693 id=693 data-nosnippet>693</a>            Stmt::Import(x, ..) =&gt; <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.<span class="number">0</span>),
+<a href=#694 id=694 data-nosnippet>694</a>            <span class="comment">// Noop, Export, Share, a bare break or return: no expression
+<a href=#695 id=695 data-nosnippet>695</a>            </span><span class="kw">_ </span>=&gt; {}
+<a href=#696 id=696 data-nosnippet>696</a>        }
+<a href=#697 id=697 data-nosnippet>697</a>    }
+<a href=#698 id=698 data-nosnippet>698</a>
+<a href=#699 id=699 data-nosnippet>699</a>    <span class="doccomment">/// Every expression inside `expr`, a method call's arguments too (which
+<a href=#700 id=700 data-nosnippet>700</a>    /// `Expr::walk` skips, #998), each closure made timed.
+<a href=#701 id=701 data-nosnippet>701</a>    </span><span class="kw">fn </span>expr(<span class="kw-2">&amp;mut </span><span class="self">self</span>, expr: <span class="kw-2">&amp;mut </span>rhai::Expr) {
+<a href=#702 id=702 data-nosnippet>702</a>        <span class="kw">use </span>rhai::Expr;
+<a href=#703 id=703 data-nosnippet>703</a>        <span class="kw">match </span>expr {
+<a href=#704 id=704 data-nosnippet>704</a>            Expr::DynamicConstant(value, pos) =&gt; {
+<a href=#705 id=705 data-nosnippet>705</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(timed) = <span class="self">self</span>.timed_closure(value, <span class="kw-2">*</span>pos) {
+<a href=#706 id=706 data-nosnippet>706</a>                    <span class="kw-2">**</span>value = timed;
+<a href=#707 id=707 data-nosnippet>707</a>                }
+<a href=#708 id=708 data-nosnippet>708</a>            }
+<a href=#709 id=709 data-nosnippet>709</a>            Expr::InterpolatedString(items, ..) | Expr::Array(items, ..) =&gt; {
+<a href=#710 id=710 data-nosnippet>710</a>                <span class="kw">for </span>e <span class="kw">in </span>items.iter_mut() {
+<a href=#711 id=711 data-nosnippet>711</a>                    <span class="self">self</span>.expr(e);
+<a href=#712 id=712 data-nosnippet>712</a>                }
+<a href=#713 id=713 data-nosnippet>713</a>            }
+<a href=#714 id=714 data-nosnippet>714</a>            Expr::Map(map, ..) =&gt; {
+<a href=#715 id=715 data-nosnippet>715</a>                <span class="kw">for </span>(<span class="kw">_</span>, e) <span class="kw">in </span>map.<span class="number">0</span>.iter_mut() {
+<a href=#716 id=716 data-nosnippet>716</a>                    <span class="self">self</span>.expr(e);
+<a href=#717 id=717 data-nosnippet>717</a>                }
+<a href=#718 id=718 data-nosnippet>718</a>            }
+<a href=#719 id=719 data-nosnippet>719</a>            Expr::Index(x, ..) | Expr::Dot(x, ..) =&gt; {
+<a href=#720 id=720 data-nosnippet>720</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.lhs);
+<a href=#721 id=721 data-nosnippet>721</a>                <span class="self">self</span>.expr(<span class="kw-2">&amp;mut </span>x.rhs);
+<a href=#722 id=722 data-nosnippet>722</a>            }
+<a href=#723 id=723 data-nosnippet>723</a>            Expr::And(items, ..) | Expr::Or(items, ..) | Expr::Coalesce(items, ..) =&gt; {
+<a href=#724 id=724 data-nosnippet>724</a>                <span class="kw">for </span>e <span class="kw">in </span>items.iter_mut() {
+<a href=#725 id=725 data-nosnippet>725</a>                    <span class="self">self</span>.expr(e);
+<a href=#726 id=726 data-nosnippet>726</a>                }
+<a href=#727 id=727 data-nosnippet>727</a>            }
+<a href=#728 id=728 data-nosnippet>728</a>            Expr::FnCall(call, ..) | Expr::MethodCall(call, ..) =&gt; {
+<a href=#729 id=729 data-nosnippet>729</a>                <span class="kw">for </span>arg <span class="kw">in </span>call.args.iter_mut() {
+<a href=#730 id=730 data-nosnippet>730</a>                    <span class="self">self</span>.expr(arg);
+<a href=#731 id=731 data-nosnippet>731</a>                }
+<a href=#732 id=732 data-nosnippet>732</a>            }
+<a href=#733 id=733 data-nosnippet>733</a>            Expr::Stmt(block) =&gt; <span class="self">self</span>.block(block),
+<a href=#734 id=734 data-nosnippet>734</a>            <span class="comment">// Constants, variables, properties, `this`: no expression. No
+<a href=#735 id=735 data-nosnippet>735</a>            // `Expr::Custom` either: Flint registers no custom syntax, and
+<a href=#736 id=736 data-nosnippet>736</a>            // the web build's Rhai has none (`no_custom_syntax`)
+<a href=#737 id=737 data-nosnippet>737</a>            </span><span class="kw">_ </span>=&gt; {}
+<a href=#738 id=738 data-nosnippet>738</a>        }
+<a href=#739 id=739 data-nosnippet>739</a>    }
+<a href=#740 id=740 data-nosnippet>740</a>
+<a href=#741 id=741 data-nosnippet>741</a>    <span class="doccomment">/// The timed form of a constant that is a closure: a pointer to its
+<a href=#742 id=742 data-nosnippet>742</a>    /// wrapper, curried with the closure (see [`Closures`]). `None` for any
+<a href=#743 id=743 data-nosnippet>743</a>    /// other constant, and for a closure left untimed.
+<a href=#744 id=744 data-nosnippet>744</a>    </span><span class="kw">fn </span>timed_closure(
+<a href=#745 id=745 data-nosnippet>745</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#746 id=746 data-nosnippet>746</a>        value: <span class="kw-2">&amp;</span>rhai::Dynamic,
+<a href=#747 id=747 data-nosnippet>747</a>        pos: rhai::Position,
+<a href=#748 id=748 data-nosnippet>748</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;rhai::Dynamic&gt; {
+<a href=#749 id=749 data-nosnippet>749</a>        <span class="kw">use </span>std::fmt::Write;
+<a href=#750 id=750 data-nosnippet>750</a>        <span class="kw">if </span>!value.is_fnptr() {
+<a href=#751 id=751 data-nosnippet>751</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#752 id=752 data-nosnippet>752</a>        }
+<a href=#753 id=753 data-nosnippet>753</a>        <span class="kw">let </span>ptr = value.clone().try_cast::&lt;rhai::FnPtr&gt;()<span class="question-mark">?</span>;
+<a href=#754 id=754 data-nosnippet>754</a>        <span class="kw">if </span>!ptr.is_anonymous() {
+<a href=#755 id=755 data-nosnippet>755</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#756 id=756 data-nosnippet>756</a>        }
+<a href=#757 id=757 data-nosnippet>757</a>        <span class="kw">let </span>def = <span class="self">self</span>.defs.get(ptr.fn_name())<span class="question-mark">?</span>.clone();
+<a href=#758 id=758 data-nosnippet>758</a>        <span class="kw">if </span>reads_this(<span class="kw-2">&amp;</span>def) {
+<a href=#759 id=759 data-nosnippet>759</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#760 id=760 data-nosnippet>760</a>        }
+<a href=#761 id=761 data-nosnippet>761</a>        <span class="comment">// Its own body's closures first, once a definition
+<a href=#762 id=762 data-nosnippet>762</a>        </span><span class="kw">let </span>inner = <span class="kw">match </span><span class="self">self</span>.timed_defs.get(<span class="kw-2">&amp;</span>def.name) {
+<a href=#763 id=763 data-nosnippet>763</a>            <span class="prelude-val">Some</span>(d) =&gt; d.clone(),
+<a href=#764 id=764 data-nosnippet>764</a>            <span class="prelude-val">None </span>=&gt; {
+<a href=#765 id=765 data-nosnippet>765</a>                <span class="kw">let </span><span class="kw-2">mut </span>copy = (<span class="kw-2">*</span>def).clone();
+<a href=#766 id=766 data-nosnippet>766</a>                <span class="self">self</span>.block(<span class="kw-2">&amp;mut </span>copy.body);
+<a href=#767 id=767 data-nosnippet>767</a>                <span class="kw">let </span>d = rhai::Shared::new(copy);
+<a href=#768 id=768 data-nosnippet>768</a>                <span class="self">self</span>.timed_defs.insert(def.name.clone(), d.clone());
+<a href=#769 id=769 data-nosnippet>769</a>                d
+<a href=#770 id=770 data-nosnippet>770</a>            }
+<a href=#771 id=771 data-nosnippet>771</a>        };
+<a href=#772 id=772 data-nosnippet>772</a>        <span class="kw">let </span><span class="kw-2">mut </span>original = rhai::FnPtr::from(inner);
+<a href=#773 id=773 data-nosnippet>773</a>        <span class="kw">for </span>v <span class="kw">in </span>ptr.iter_curry() {
+<a href=#774 id=774 data-nosnippet>774</a>            original.add_curry(v.clone());
+<a href=#775 id=775 data-nosnippet>775</a>        }
+<a href=#776 id=776 data-nosnippet>776</a>        <span class="kw">let </span>id = id_of(<span class="kw-2">&amp;</span><span class="self">self</span>.naming.closure(pos.line()));
+<a href=#777 id=777 data-nosnippet>777</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="macro">format!</span>(<span class="string">"fn {INNER_PREFIX}{id}(__flint_f"</span>);
+<a href=#778 id=778 data-nosnippet>778</a>        <span class="kw">let </span><span class="kw-2">mut </span>args = String::from(<span class="string">"__flint_f"</span>);
+<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">for </span>p <span class="kw">in </span>def.params.iter() {
+<a href=#780 id=780 data-nosnippet>780</a>            <span class="kw">let _ </span>= <span class="macro">write!</span>(text, <span class="string">", {p}"</span>);
+<a href=#781 id=781 data-nosnippet>781</a>            <span class="kw">let _ </span>= <span class="macro">write!</span>(args, <span class="string">", {p}"</span>);
+<a href=#782 id=782 data-nosnippet>782</a>        }
+<a href=#783 id=783 data-nosnippet>783</a>        <span class="kw">let _ </span>= <span class="macro">write!</span>(text, <span class="string">") {{ let {GUARD} = {ENTER}({id}); call({args}) }}"</span>);
+<a href=#784 id=784 data-nosnippet>784</a>        <span class="kw">let </span>compiled = <span class="kw">match </span><span class="self">self</span>.engine.compile(<span class="kw-2">&amp;</span>text) {
+<a href=#785 id=785 data-nosnippet>785</a>            <span class="prelude-val">Ok</span>(ast) =&gt; ast,
+<a href=#786 id=786 data-nosnippet>786</a>            <span class="prelude-val">Err</span>(e) =&gt; {
+<a href=#787 id=787 data-nosnippet>787</a>                <span class="macro">tracing::warn!</span>(
+<a href=#788 id=788 data-nosnippet>788</a>                    target: <span class="string">"script"</span>,
+<a href=#789 id=789 data-nosnippet>789</a>                    <span class="string">"{}: a closure at line {:?} can't be timed: {e}"</span>,
+<a href=#790 id=790 data-nosnippet>790</a>                    <span class="self">self</span>.naming.source(),
+<a href=#791 id=791 data-nosnippet>791</a>                    pos.line()
+<a href=#792 id=792 data-nosnippet>792</a>                );
+<a href=#793 id=793 data-nosnippet>793</a>                <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#794 id=794 data-nosnippet>794</a>            }
+<a href=#795 id=795 data-nosnippet>795</a>        };
+<a href=#796 id=796 data-nosnippet>796</a>        <span class="kw">let </span>wrapper = compiled.iter_fn_def().next()<span class="question-mark">?</span>.clone();
+<a href=#797 id=797 data-nosnippet>797</a>        <span class="kw">let </span><span class="kw-2">mut </span>timed = rhai::FnPtr::from(wrapper);
+<a href=#798 id=798 data-nosnippet>798</a>        timed.add_curry(rhai::Dynamic::from(original));
+<a href=#799 id=799 data-nosnippet>799</a>        <span class="self">self</span>.timed += <span class="number">1</span>;
+<a href=#800 id=800 data-nosnippet>800</a>        <span class="prelude-val">Some</span>(rhai::Dynamic::from(timed))
+<a href=#801 id=801 data-nosnippet>801</a>    }
+<a href=#802 id=802 data-nosnippet>802</a>}
+</code></pre></div></section></main></body></html>

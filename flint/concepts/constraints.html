@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,10 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="constraints"><a class="header" href="#constraints">Constraints</a></h1>
-<p>Constraints are declarative validation rules that define what a correct scene looks like. They live in TOML files under <code>schemas/constraints/</code> and are checked by <code>flint validate</code>.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>Constraints are declarative validation rules that define what a correct scene looks like. They live in TOML files under <code>schemas/constraints/</code> and are checked by <code>flint validate</code> for one scene (which also checks the scene’s <a href="procgen.html#the-wooze-field"><code>[wooze]</code> table</a> against its schema), by <a href="../cli-reference/overview.html#the-check-command"><code>flint check</code></a> for every scene of a project, and by the viewer as you edit.</p>
 <h2 id="constraint-file-format"><a class="header" href="#constraint-file-format">Constraint File Format</a></h2>
 <p>Each constraint file can contain multiple <code>[[constraint]]</code> entries:</p>
 <pre><code class="language-toml">[[constraint]]
@@ -202,12 +205,16 @@ component = "transform"
 <tbody>
 <tr><td><code>name</code></td><td>Unique identifier for the constraint</td></tr>
 <tr><td><code>description</code></td><td>Human-readable explanation of what the rule checks</td></tr>
-<tr><td><code>query</code></td><td>Flint query that selects which entities this constraint applies to</td></tr>
+<tr><td><code>query</code></td><td>Flint <a href="queries.html">query</a> that selects which entities this constraint applies to: one resource and at most one condition. It must parse and select <code>entities</code></td></tr>
 <tr><td><code>severity</code></td><td><code>"error"</code> (blocks) or <code>"warning"</code> (advisory)</td></tr>
 <tr><td><code>message</code></td><td>Violation message. <code>{name}</code> is replaced with the entity name</td></tr>
 </tbody>
 </table>
 </div>
+<p>A constraint whose <code>query</code> does not parse is an <strong>error</strong>, wherever constraints are evaluated. It names the constraint, the file and the parse error:</p>
+<pre><code>[ERROR] [constraint]: constraint 'lit_props_have_a_place' (schemas/constraints/rules.toml): its query `entities where archetype == 'prop' and lamp.brightness &gt; 0` can't be evaluated: Parse error: ...
+</code></pre>
+<p>Such a constraint used to be skipped without a word, so a typo in a query passed every scene. A constraint file that is not valid TOML is an error naming the file too.</p>
 <h2 id="constraint-kinds"><a class="header" href="#constraint-kinds">Constraint Kinds</a></h2>
 <h3 id="required_component"><a class="header" href="#required_component"><code>required_component</code></a></h3>
 <p>Ensures that entities matching the query have a specific component:</p>
@@ -242,13 +249,12 @@ field = "door.target_room"
 </code></pre>
 <p>Use case: a door’s target room must actually exist in the scene.</p>
 <h3 id="query_rule"><a class="header" href="#query_rule"><code>query_rule</code></a></h3>
-<p>The most flexible kind — validates that a query returns the expected number of results:</p>
+<p>A second query, <code>rule</code>, run once for each entity the constraint’s <code>query</code> selects. The entity is in violation when <code>rule</code> selects nothing:</p>
 <pre><code class="language-toml">[constraint.kind]
 type = "query_rule"
-rule_query = "entities where archetype == 'player'"
-expected = "exactly_one"
+rule = "entities where archetype == 'player'"
 </code></pre>
-<p>Use case: a playable scene must have exactly one player entity.</p>
+<p>Use case: a scene with a spawn point must have a player entity. <code>rule</code> is a query like any other: it must parse and select entities, or the constraint is an error.</p>
 <h2 id="auto-fix-strategies"><a class="header" href="#auto-fix-strategies">Auto-Fix Strategies</a></h2>
 <p>Some constraint violations can be fixed automatically. The <code>fix</code> section defines how:</p>
 <ul>
@@ -273,10 +279,16 @@ flint validate levels/tavern.scene.toml --fix
 
 # Specify a schemas directory
 flint validate levels/tavern.scene.toml --schemas schemas
+
+# A field no schema declares is an error, not a warning
+flint validate levels/tavern.scene.toml --strict
 </code></pre>
-<p>The exit code is 0 if all constraints pass, 1 if any errors are found. Warnings do not affect the exit code.</p>
+<p><code>flint validate</code> checks two things: the scene against its schemas (an unknown archetype, component or field, a value of the wrong type, an entity reference to nothing; see <a href="schemas.html#scene-diagnostics">Scene Diagnostics</a>), then the constraints. The scene is loaded and checked whether or not any constraint file exists, so a scene that does not load fails in a project with no constraints at all. The exit code is 0 if neither finds an error, 1 if either does. Warnings do not affect the exit code. <code>--format</code> is <code>text</code> or <code>json</code> (anything else is refused). With <code>--format json</code> the document has both lists (<code>diagnostics</code> and <code>violations</code>), and <code>valid</code>, <code>errors</code> and <code>warnings</code> count both.</p>
+<p><code>--fix</code> and <code>--dry-run</code> follow the same rule: the exit code says whether the scene file, as the command left it, still has an error. <code>--fix</code> reads the file back after writing it and judges that, not the world the fixes were made in: its diagnostics, its violations and the count of those that remain are the written file’s, so a value a fix put back in range is no longer an <code>out-of-range</code> error, and a fix the file couldn’t take is still a violation. <code>--fix</code> exits 1 if an error-level violation remains that no fix covered, and also if any fix didn’t reach the file, whatever its constraint’s severity: it ends on a line saying how many and for which entities (<code>1 of 2 fix(es) not written to porches.scene.toml, which still has what they fixed: porch_back_bulb</code>). <code>--dry-run</code> writes nothing, so it exits as <code>flint validate</code> alone would. With <code>--format json</code> they print the same document with a <code>fix</code> object added (<code>dry_run</code>, <code>iterations</code>, <code>actions</code> with <code>constraint</code> / <code>entity</code> / <code>strategy</code> / <code>description</code>, <code>remaining_violations</code>, <code>cycle_detected</code>, <code>saved</code>, <code>not_written</code>, <code>dropped</code> (the actions the file doesn’t hold, in the same shape), <code>diff</code>), and <code>violations</code> are those of the file as the run left it.</p>
+<p><code>flint validate</code> does not look for the files a scene names. <a href="../cli-reference/overview.html#the-check-command"><code>flint check</code></a> does, for one scene or for the whole project, and runs the constraints as well.</p>
+<p><code>--fix</code> writes only what its fixes changed: a field set in place (its comment kept), a field taken out, a new child entity appended at the end of the file. The rest of the file is left as written, its <code>[scene]</code> name, <code>[camera]</code>, <code>[environment]</code>, <code>[post_process]</code>, <code>[living]</code>, <code>[wooze]</code>, prefabs, comments and key order included. A fix to an entity a prefab instance expands into goes into that instance’s overrides, <code>[prefabs.&lt;instance&gt;.overrides.&lt;entity&gt;.&lt;component&gt;]</code>, as the viewer’s save writes it, and the template is left alone. What overrides can’t say is printed as <code>not written</code>, and fails the run: a changed archetype or parent, a whole component, a field the template sets taken away, a change to an entity no instance makes, and one to an entity two instances’ prefixes could both make (<code>porch_back_bulb</code> under prefixes <code>porch</code> and <code>porch_back</code>). <code>--output-diff</code> prints the line diff of the file itself.</p>
 <h2 id="real-example"><a class="header" href="#real-example">Real Example</a></h2>
-<p>From <code>schemas/constraints/basics.toml</code>:</p>
+<p>From <code>schemas/examples/constraints/basics.toml</code>, the three rules that come with the <a href="schemas.html#the-examples-layer">examples’ room-builder layer</a>. The engine’s own set, <code>schemas/</code>, ships no constraints: a game writes its own.</p>
 <pre><code class="language-toml">[[constraint]]
 name = "doors_have_transform"
 description = "Every door must have a transform component"

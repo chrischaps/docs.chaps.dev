@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,12 +179,35 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="music-sessions"><a class="header" href="#music-sessions">Music Sessions</a></h1>
-<p>A music session turns a scene into a rhythm-driven space: a fixed set of stems plays sample-locked on the audio clock, a beatmap chart says what the player’s controller should be doing on each beat, and the world’s audio and visuals come apart or re-gather as one thing depending on how well the two agree. The machinery lives in two engine crates, <code>flint-music</code> and <code>flint-input-capture</code>, and is switched on per scene by a <code>music_session</code> component. It grew out of Starchild but nothing in it is game-specific: any scene with a suite manifest and a chart can run one.</p>
+<blockquote>
+<p><strong>Package:</strong> <code>music</code>, a feature package: a game has <code>music_session</code> and the <code>music</code> script module only when its <code>[packages]</code> lists <code>music = "*"</code>. Charts judged against the music, and the <code>conducted</code> module, are the <code>rhythm</code> package’s, which brings <code>music</code> with it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
+<p>A music session gives a scene its music: a suite’s stems play sample-locked on the audio clock, and scripts keep time by it with <code>music_beat()</code>, <code>music_bar()</code> and <code>music_section()</code>. Give it a beatmap chart as well and it becomes a rhythm game: the chart says what the player’s controller should be doing on each beat, and the world’s audio and visuals come apart or re-gather as one thing depending on how well the two agree. The machinery lives in three engine crates, <code>flint-music</code>, <code>flint-rhythm</code> and <code>flint-input-capture</code>, and is switched on per scene by a <code>music_session</code> component. The rhythm half grew out of Starchild but nothing in it is game-specific: any scene with a suite manifest and a chart can run one.</p>
 <p>The design rule throughout is “linear composition, adaptive playback”: the music is authored once as a suite, and the engine adapts <em>how it is played back</em>, never what it is.</p>
 <h2 id="the-crates"><a class="header" href="#the-crates">The Crates</a></h2>
-<p><strong><code>flint-music</code></strong> is the data-contract and judgment layer. It parses suite manifests and charts, validates them against each other and against the stem files, keeps musical time (tempo map, conductor), judges input against the chart, integrates the result into a single coherence value, drives the six-bus stem mixer through the disintegration ladder, sequences reintegration after a full fail, records and replays sessions, and renders a scripted session offline to WAV. It never touches a gamepad.</p>
-<p><strong><code>flint-input-capture</code></strong> owns the gamepad on a dedicated thread polling at 1 kHz (default), far above frame rate, so pulse timing resolves at millisecond granularity instead of once per frame. Every event is stamped with a <em>compensated suite sample</em>: the bridged audio-clock sample minus the total judgment offset (measured output latency plus tap calibration), so the event carries the musical moment the player was responding to. On Windows the crate uses gilrs on the XInput backend rather than the default (ADR 0011, gilrs XInput backend), because the default backend delivers nothing to console applications.</p>
-<p>Neither crate is optional at build time. The player links both; without an audio device or a gamepad the session simply degrades, as described below.</p>
+<p><strong><code>flint-music</code></strong> is music without a game. It parses suite manifests, validates them against the stem files, keeps musical time (tempo map, conductor), plays a suite’s stems sample-locked on buses the manifest names, schedules bus events (gain, low-pass, detune) on the musical grid, reads the latency calibration on record, and renders a scripted session offline to WAV. Any game with music can use it: the showcase film’s score is mixed by it, with no chart and no judgment.</p>
+<p><strong><code>flint-rhythm</code></strong> is the rhythm game built on it. It parses and validates beatmap charts, holds a rhythm suite to its contract (below), judges input against the chart, integrates the result into a single coherence value, drives the stem mixer through the disintegration ladder, sequences reintegration after a full fail, records and replays sessions, and drives the rumble motors from the beat. It depends on <code>flint-music</code> and never the other way round. Neither crate touches a gamepad.</p>
+<p><strong><code>flint-input-capture</code></strong> owns the gamepad on a dedicated thread polling at 1 kHz (default), far above frame rate, so pulse timing resolves at millisecond granularity instead of once per frame. Every event is stamped with a <em>compensated suite sample</em>: the bridged audio-clock sample minus the total judgment offset (measured output latency plus tap calibration), so the event carries the musical moment the player was responding to. On Windows the crate uses gilrs on the XInput backend rather than the default (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0011-gilrs-on-the-xinput-backend.md">ADR 0011</a>, gilrs XInput backend), because the default backend delivers nothing to console applications.</p>
+<p>The player always links <code>flint-music</code>. <code>flint-rhythm</code> and <code>flint-input-capture</code> come with its <code>rhythm</code> Cargo feature, on by default (and in <code>flint play</code>); a game built with <code>default-features = false</code> and without <code>rhythm</code> links neither, and plays a charted suite as music, saying on the console that the chart isn’t judged. Without an audio device or a gamepad a session degrades, as described below.</p>
+<h2 id="keeping-time"><a class="header" href="#keeping-time">Keeping Time</a></h2>
+<p>A suite with no chart is music for a scene to keep time by. <a href="https://github.com/chrischaps/flint-examples/blob/main/music_clock.scene.toml"><code>flint-examples/music_clock.scene.toml</code></a> is one: two stems, a pad and a bell, on buses its suite names itself, and an event script that opens the pad’s low-pass on the way into the second section. Its script reads nothing but these three functions:</p>
+<!-- script-api:begin module:music -->
+<!-- Generated by `flint script api --book` from the engine's declarations (crates/flint-script/src/api/, or the ScriptModule of a feature that owns its module): edit the doc there, not here. CI's headless job runs --check-book. -->
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Returns</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>music_beat()</code></td><td><code>num</code>: beats; negative in the count-in, -1.0 with no music playing</td><td>Beats since the music’s first beat, with the fraction, across tempo changes.</td></tr>
+<tr><td><code>music_bar()</code></td><td><code>int</code>: the bar; -1 with no music playing</td><td>The bar the music is in, counted from 0.</td></tr>
+<tr><td><code>music_section()</code></td><td><code>str</code>: the section’s name; “” before the first or with no music</td><td>The name of the section the music is in.</td></tr>
+</tbody>
+</table>
+</div>
+<!-- script-api:end -->
+<p>In play the beat is the audio clock’s, compensated for the measured output latency, so a light that flashes on the beat flashes when the ear hears it. Under <code>--frame-step</code>, in <code>flint render --scripts</code>, and with no sound device, it is the game clock’s: the session’s two-beat count-in, then the suite, so a capture lands each beat on the same frame every run, and <code>flint render flint-examples/music_clock.scene.toml --scripts --time 8.4</code> shows bar 3 every time. With no music in the scene the functions return <code>-1.0</code>, <code>-1</code> and <code>""</code>.</p>
+<p>In the browser the suite plays in the <code>AudioWorklet</code>, on the audio thread, with the rest of the game’s sound, and its stems and bus changes land on the same samples as on the desktop. The clock the beat is read from comes back from the worklet every 1024 frames (about 21 ms) and is carried forward between reports. If the worklet can’t run, the page mixes on the main thread and the suite starts again there. The mixer underneath is <code>flint_music::clocked</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0135-clocked-content-plays-on-a-mixer-seam.md">ADR 0135</a>).</p>
 <h2 id="verb-space"><a class="header" href="#verb-space">Verb Space</a></h2>
 <p>Charts never see buttons. The capture thread maps physical controls onto a small <strong>verb space</strong>, and the chart is written in those verbs:</p>
 <div class="table-wrapper">
@@ -202,7 +225,7 @@
 </tbody>
 </table>
 </div>
-<p>Which of these the pad produces is a <strong>verb map</strong> (ADR 0030, full verb map capture):</p>
+<p>Which of these the pad produces is a <strong>verb map</strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0030-full-verb-map-capture.md">ADR 0030</a>, full verb map capture):</p>
 <ul>
 <li><code>prototype</code> (default): left stick is <code>lean</code>; South button <em>or</em> right trigger is <code>pulse</code>. Byte-identical to the earliest builds.</li>
 <li><code>full</code>: left stick is <code>lean</code>, South is <code>pulse</code>, triggers become <code>pressure_l</code>/<code>pressure_r</code> streams with <code>press</code> onsets, right stick becomes <code>sway</code> plus the flick detector. The right trigger no longer emits a plain pulse.</li>
@@ -242,17 +265,38 @@ file = "stems/harmony.wav"
 [buses.texture]
 silent = true
 </code></pre>
-<p>The bus set is fixed at six: <code>foundation</code>, <code>harmony</code>, <code>world_voice</code>, <code>home_theme</code>, <code>child_motif</code>, <code>texture</code>. <code>home_theme</code> and <code>child_motif</code> are the <em>motif</em> buses and must stay isolated (never share a file with another bus). Optional <code>[[degraded_alternates]]</code> entries name a pre-composed degraded take for a bus over a sample range (ADR 0032, degraded alternate playback).</p>
+<p>The buses are the manifest’s own: as many as the suite has, named as it likes, built and mixed in the order the manifest declares them. Each has a <code>file</code> or <code>silent = true</code>, and at least one must have a file. Optional <code>[[degraded_alternates]]</code> entries name a pre-composed degraded take for a bus over a sample range (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0032-degraded-alternate-playback.md">ADR 0032</a>, degraded alternate playback). A suite that only plays music needs nothing else: no <code>[reintegration]</code> and no <code>pulse_window_ms</code>, as in this one, which the showcase film’s <code>flint-examples/film/music/*.suite.toml</code> are like:</p>
+<pre><code class="language-toml">[[sections]]
+name = "a"
+start_sample = 0
+
+[buses.pad]
+file = "stems/pad.wav"
+[buses.drums]
+file = "stems/drums.wav"
+</code></pre>
+<h3 id="the-rhythm-contract"><a class="header" href="#the-rhythm-contract">The rhythm contract</a></h3>
+<p>A suite a chart is judged against keeps <code>flint-rhythm</code>’s contract on top of that (<code>flint_rhythm::validate_manifest</code>, which runs the general checks first):</p>
+<ul>
+<li><strong>Six buses</strong>, exactly: <code>foundation</code>, <code>harmony</code>, <code>world_voice</code>, <code>home_theme</code>, <code>child_motif</code>, <code>texture</code> (<code>MissingBus</code>, <code>UnknownBus</code>). <code>home_theme</code> and <code>child_motif</code> are the <em>motif</em> buses and must stay isolated, never sharing a file with another bus (<code>MotifBusShared</code>).</li>
+<li><strong><code>[reintegration]</code></strong> (<code>MissingReintegration</code>): <code>re_entry_sections</code> naming declared sections, a <code>lead_bus</code> that is a motif bus, <code>reassembly_bars</code> of 1 or 2.</li>
+<li><strong>A judgment window</strong> on every section, <code>pulse_window_ms</code> (<code>PulseWindowMissing</code>; a non-positive one is <code>PulseWindowInvalid</code> in either layer).</li>
+</ul>
+<p><code>flint music validate</code> holds a suite to the rhythm contract when it declares <code>[reintegration]</code>, when it is given a <code>--chart</code>, or with <code>--rhythm</code>; otherwise to the general one.</p>
 <p>The <strong>chart</strong> (<code>*.chart.toml</code>) says what the player should do, in beats:</p>
 <ul>
 <li><code>[[curves]]</code> keys: <code>channel</code>, <code>beat</code>, <code>value</code> (one or two numbers), <code>interp</code> in <code>linear</code> | <code>hold</code> | <code>smooth</code>.</li>
 <li><code>[[pulses]]</code>: <code>beat</code>, <code>kind</code> in <code>pulse</code> | <code>press</code> | <code>flick</code>, optional <code>window_ms</code>, <code>strength</code>, <code>direction</code>.</li>
-<li><code>[[cues]]</code>: <code>beat</code>, <code>cue</code> name, optional <code>params</code> table. Cues reach scripts through <code>conducted_cues()</code> (ADR 0033, cue params and conducted cues).</li>
+<li><code>[[cues]]</code>: <code>beat</code>, <code>cue</code> name, optional <code>params</code> table. Cues reach scripts through <code>conducted_cues()</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0033-chart-cues-fire-with-params.md">ADR 0033</a>, cue params and conducted cues).</li>
 <li><code>[[intensity]]</code> keys: <code>beat</code>, <code>value</code>.</li>
 </ul>
-<p>Both parsers are shape-tolerant on purpose. Unknown bus names, channels or kinds parse fine and are reported by <code>flint validate-suite</code> as coded issues; only structurally unreadable input fails to parse.</p>
+<p>Both parsers are shape-tolerant on purpose. Unknown channels or kinds, and buses outside a rhythm suite’s six, parse fine and are reported by <code>flint music validate</code> as coded issues; only structurally unreadable input fails to parse.</p>
 <h2 id="the-music_session-component"><a class="header" href="#the-music_session-component">The <code>music_session</code> Component</a></h2>
-<p>Add the component to any entity in the scene. Its schema file lives in the <em>game’s</em> <code>schemas/components/</code> directory, not in the engine’s, so the engine reads it by name and validates the fields itself:</p>
+<p>Add the component to any entity in the scene (<code>flint schema music_session</code> lists its fields). Only <code>manifest</code> is needed for music; <code>chart</code> makes it a rhythm game, and the fields after it are the rhythm layer’s:</p>
+<pre><code class="language-toml">[entities.conductor.music_session]
+manifest = "flint-examples/music/clock.suite.toml"
+events = "flint-examples/music/clock.events.toml"
+</code></pre>
 <pre><code class="language-toml">[entities.conductor.music_session]
 manifest = "music/prologue.suite.toml"
 chart = "music/prologue.chart.toml"
@@ -268,37 +312,39 @@ quit_on_finish = false
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>manifest</code></td><td>string</td><td>required</td><td>Suite manifest, relative to the game root</td></tr>
-<tr><td><code>chart</code></td><td>string</td><td>required</td><td>Beatmap chart</td></tr>
-<tr><td><code>lean_mode</code></td><td>string</td><td><code>"arrival"</code></td><td><code>arrival</code> judges gross motion toward beat-anchored targets (ADR 0013, arrival lean mode); <code>track</code> judges the stick against the curve on a fine grid</td></tr>
+<tr><td><code>manifest</code></td><td>string</td><td>required</td><td>Suite manifest, from the project root</td></tr>
+<tr><td><code>events</code></td><td>string</td><td></td><td>Event script of bus changes on the musical grid (<code>*.events.toml</code>, as <code>flint music render</code> plays)</td></tr>
+<tr><td><code>chart</code></td><td>string</td><td></td><td>Beatmap chart: judge the player against it (the rhythm layer, the player’s <code>rhythm</code> feature)</td></tr>
+<tr><td><code>lean_mode</code></td><td>string</td><td><code>"arrival"</code></td><td><code>arrival</code> judges gross motion toward beat-anchored targets (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0013-arrival-lean-mode.md">ADR 0013</a>, arrival lean mode); <code>track</code> judges the stick against the curve on a fine grid</td></tr>
 <tr><td><code>input_map</code></td><td>string</td><td><code>"prototype"</code></td><td>Verb map, <code>prototype</code> or <code>full</code></td></tr>
 <tr><td><code>coherence_config</code></td><td>string</td><td><code>config/coherence.toml</code> if present</td><td>Explicit path must load; the default is optional</td></tr>
 <tr><td><code>ladder_config</code></td><td>string</td><td><code>config/ladder.toml</code> if present</td><td>Same contract</td></tr>
 <tr><td><code>gradient_config</code></td><td>string</td><td><code>config/gradient.toml</code> if present</td><td>Same contract; absent means inert</td></tr>
 <tr><td><code>haptics_config</code></td><td>string</td><td><code>config/haptics.toml</code> if present</td><td>Same contract; absent never emits an event</td></tr>
 <tr><td><code>bars</code></td><td>integer</td><td>play the suite out</td><td>Stop after this many bars</td></tr>
-<tr><td><code>quit_on_finish</code></td><td>bool</td><td><code>false</code></td><td>Exit the player when the session finishes (ADR 0036)</td></tr>
+<tr><td><code>quit_on_finish</code></td><td>bool</td><td><code>false</code></td><td>Exit the player when the session finishes (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0036-quit-on-finish.md">ADR 0036</a>)</td></tr>
 <tr><td><code>tuning_config</code></td><td>string</td><td></td><td>Parsed and logged, not yet read</td></tr>
 <tr><td><code>bindings</code></td><td>string</td><td></td><td>Declarative only. The script named here must be loaded through an ordinary <code>script</code> component; the session warns if the file does not exist</td></tr>
 </tbody>
 </table>
 </div>
-<p>Paths are resolved against the game root (the scene’s <code>base_dir</code>), the same place <code>scripts/</code> and <code>audio/</code> live.</p>
+<p>Paths are from the project root (the folder of the scene’s <code>flint.toml</code>). A suite that fails flint-music’s validation, or whose stems are missing, is reported on the console and doesn’t play; the scene runs on without it.</p>
 <h2 id="lifecycle"><a class="header" href="#lifecycle">Lifecycle</a></h2>
+<p>The session is a player subsystem (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0117-player-subsystems-and-one-game-step.md">ADR 0117</a>), built when a scene with the component is entered and dropped when it unloads. A suite with no chart takes steps 1, 2 and 4 below; a chart adds the gamepad handoff and the judgment.</p>
 <ol>
-<li><strong>Shared audio manager.</strong> The session opens on the player’s existing Kira manager rather than its own (ADR 0017, shared audio manager). Stems and <code>audio_source</code> sounds share one device, one clock. If there is no audio device the session is skipped with a console notice and everything else in the scene runs.</li>
-<li><strong>Timing offsets.</strong> Measured output latency and tap calibration are read from the newest files under <code>logs/latency/</code> in the game root. Missing values are announced loudly on the console: run the latency harness for the former and <code>flint calibrate</code> for the latter.</li>
-<li><strong>Gamepad handoff.</strong> The capture thread takes the pad for the session’s duration (ADR 0018, gilrs handoff and InputState downsample). The same event stream is down-sampled into the ordinary <code>InputState</code> so <code>is_action_pressed</code> and friends keep working frame-quantised, with a pulse press released on the <em>next</em> tick so edge detection sees a full down/up pair.</li>
-<li><strong>Teardown</strong> fades the stems over 50 ms and restores the scene’s authored post-processing values.</li>
+<li><strong>Shared audio manager.</strong> The session opens on the player’s existing Kira manager rather than its own (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0017-one-shared-audio-manager.md">ADR 0017</a>, shared audio manager). Stems and <code>audio_source</code> sounds share one device, one clock. If there is no audio device the session is skipped with a console notice and everything else in the scene runs.</li>
+<li><strong>Timing offsets.</strong> Measured output latency and tap calibration are read from the newest files under <code>logs/latency/</code> in the game root. Missing values are announced loudly on the console: run the latency harness for the former and <code>flint music calibrate</code> for the latter.</li>
+<li><strong>Gamepad handoff.</strong> The capture thread takes the pad for the session’s duration (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0018-gamepad-handoff-and-inputstate-downsample.md">ADR 0018</a>, gilrs handoff and InputState downsample). The same event stream is down-sampled into the ordinary <code>InputState</code> so <code>is_action_pressed</code> and friends keep working frame-quantised, with a pulse press released on the <em>next</em> tick so edge detection sees a full down/up pair.</li>
+<li><strong>Teardown</strong> fades the stems over 50 ms, before the player clears its audio, and restores the scene’s authored post-processing values. On the web, where there is no device until the Begin click, the session starts on the first frame after it.</li>
 </ol>
 <blockquote>
-<p><strong>While a session is active only <code>lean</code> and <code>pulse</code> reach <code>InputState</code>.</strong> Every other pad control is dropped inside the capture crate. Keyboard input stays on winit throughout. This is an accepted gap of ADR 0018; design your session scenes so that nothing else needs the pad.</p>
+<p><strong>While a session is active only <code>lean</code> and <code>pulse</code> reach <code>InputState</code>.</strong> Every other pad control is dropped inside the capture crate. Keyboard input stays on winit throughout. This is an accepted gap of <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0018-gamepad-handoff-and-inputstate-downsample.md">ADR 0018</a>; design your session scenes so that nothing else needs the pad.</p>
 </blockquote>
-<p>The session ticks once per frame from the player’s frame loop. Each tick drains capture events, judges them, advances coherence, observes the ladder, runs the reintegration sequencer, applies the resolved mixer state, and publishes a <code>ConductedSnapshot</code> for scripts.</p>
+<p>A chart session ticks once per frame, first, before the game clock ticks and in place of the player’s own pad polling. Each tick drains capture events, judges them, advances coherence, observes the ladder, runs the reintegration sequencer and applies the resolved mixer state; then, before the scripts run, it publishes a <code>ConductedSnapshot</code> and the music clock.</p>
 <h2 id="coherence"><a class="header" href="#coherence">Coherence</a></h2>
-<p>Everything downstream sees one number in [0, 1] (ADR 0010, coherence model). It is a leaky integrator with asymmetric, bar-denominated time constants: the continuous tracking signal sets a per-step target and the value eases toward it, rising with <code>rise_bars</code> and falling with <code>fall_bars</code>. Judged pulses enter as bounded impulses: a hit nudges up by how clean it was, a miss down by <code>miss_penalty</code>, a spurious pulse by <code>spurious_penalty</code> (default 0, because this is flow, not evaluation). The <code>sway</code> and pressure channels have weights that default to 0, so an unmodified config produces bit-identical values on any chart. All of it is plain <code>f64</code> arithmetic in a fixed order: same records in, same value out. Every knob is in <code>config/coherence.toml</code> and reloadable mid-session.</p>
+<p>Everything downstream sees one number in [0, 1] (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0010-coherence-as-asymmetric-leaky-integrator.md">ADR 0010</a>, coherence model). It is a leaky integrator with asymmetric, bar-denominated time constants: the continuous tracking signal sets a per-step target and the value eases toward it, rising with <code>rise_bars</code> and falling with <code>fall_bars</code>. Judged pulses enter as bounded impulses: a hit nudges up by how clean it was, a miss down by <code>miss_penalty</code>, a spurious pulse by <code>spurious_penalty</code> (default 0, because this is flow, not evaluation). The <code>sway</code> and pressure channels have weights that default to 0, so an unmodified config produces bit-identical values on any chart. All of it is plain <code>f64</code> arithmetic in a fixed order: same records in, same value out. Every knob is in <code>config/coherence.toml</code> and reloadable mid-session.</p>
 <h2 id="the-ladder"><a class="header" href="#the-ladder">The Ladder</a></h2>
-<p>The disintegration ladder (ADR 0015, disintegration ladder config) is ordered rungs, each with a coherence threshold and a full description of the degraded state. It is data, <code>config/ladder.toml</code>, hot-reloadable:</p>
+<p>The disintegration ladder (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0015-disintegration-ladder-as-data.md">ADR 0015</a>, disintegration ladder config) is ordered rungs, each with a coherence threshold and a full description of the degraded state. It is data, <code>config/ladder.toml</code>, hot-reloadable:</p>
 <pre><code class="language-toml">schema_version = 0
 arm_above = 0.8
 
@@ -346,7 +392,7 @@ lead_in_beats = 0.0
 <li><strong>One writer.</strong> The resolved <code>LadderParams</code> for the current rung is the single source of truth. The audio half is applied as idempotent Kira tweens on the mixer; the visual half rides on the frame to the post-processing stack.</li>
 </ul>
 <h2 id="full-fail-and-reintegration"><a class="header" href="#full-fail-and-reintegration">Full Fail and Reintegration</a></h2>
-<p>Below <code>full_fail.enter_below</code>, held for <code>hold_ms</code>, the reintegration sequencer takes over (ADR 0014, reintegration seam mechanism). The state machine is <code>Playing → Failing → Reassembling → Playing</code>:</p>
+<p>Below <code>full_fail.enter_below</code>, held for <code>hold_ms</code>, the reintegration sequencer takes over (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0014-reintegration-seam-on-one-clock-tick.md">ADR 0014</a>, reintegration seam mechanism). The state machine is <code>Playing → Failing → Reassembling → Playing</code>:</p>
 <ol>
 <li><strong>Rewind.</strong> For <code>seam.rewind_beats</code> the whole world spins down like a record played backwards, a playback-rate ramp on every stem landing at <code>rewind_drop_semitones</code>, mirrored visually. The gesture is measured in beats so it starts on a beat and ends exactly at the seam.</li>
 <li><strong>Pickup.</strong> In the last <code>pickup_beats</code> before the seam the lead bus plays the re-entry material winding up from the spin-down rate to full speed, arriving on the re-entry downbeat.</li>
@@ -357,16 +403,16 @@ lead_in_beats = 0.0
 <h2 id="audio-gradient-and-haptics"><a class="header" href="#audio-gradient-and-haptics">Audio Gradient and Haptics</a></h2>
 <p>Two optional drivers sit beside the ladder, both pure evaluators that feed the same single mixer writer:</p>
 <ul>
-<li><strong>Gradient</strong> (ADR 0024, error-driven audio gradient; <code>config/gradient.toml</code>). <em>Tune</em>: lean error drives the depth of a zero-mean pitch LFO on one degradable bus, so off the lean the voice wavers and on it the voice settles. <em>Sink</em>: at stick-neutral the mix thins by per-bus gain trims. Scripts are read-only toward audio by design; the gradient never goes through Rhai.</li>
-<li><strong>Haptics</strong> (ADR 0026, haptic entrainment architecture; <code>config/haptics.toml</code>). Pre-beat tick, pulse-landing thump, rewind grind, pickup ticks. The driver is event-shaped: it never sees coherence or lean error, because a buzz-when-wrong reads as punishment. Motor writes happen in <code>flint-input-capture</code>’s rumble engine over direct XInput (ADR 0025, rumble spike direct XInput), fired early by a feel-tuned lead.</li>
+<li><strong>Gradient</strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0024-error-driven-audio-gradient.md">ADR 0024</a>, error-driven audio gradient; <code>config/gradient.toml</code>). <em>Tune</em>: lean error drives the depth of a zero-mean pitch LFO on one degradable bus, so off the lean the voice wavers and on it the voice settles. <em>Sink</em>: at stick-neutral the mix thins by per-bus gain trims. Scripts are read-only toward audio by design; the gradient never goes through Rhai.</li>
+<li><strong>Haptics</strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0026-haptic-entrainment-architecture.md">ADR 0026</a>, haptic entrainment architecture; <code>config/haptics.toml</code>). Pre-beat tick, pulse-landing thump, rewind grind, pickup ticks. The driver is event-shaped: it never sees coherence or lean error, because a buzz-when-wrong reads as punishment. Motor writes happen in <code>flint-input-capture</code>’s rumble engine over direct XInput (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0025-rumble-through-direct-xinput.md">ADR 0025</a>, rumble spike direct XInput), fired early by a feel-tuned lead.</li>
 </ul>
 <h2 id="post-processing-integration"><a class="header" href="#post-processing-integration">Post-Processing Integration</a></h2>
-<p>The rung’s visual half maps onto three <a href="post-processing.html">post-processing</a> fields (ADR 0021, post-stack desaturation and blur mapping): <code>blur</code> becomes radial blur scaled by 0.6, <code>chromatic</code> and <code>desaturate</code> map 1:1. Each frame the session writes <code>authored + rung × scale</code> into any slot a script has <em>not</em> overridden, so script overrides win, preroll leaves the world untouched, and a ladder that recovers to clean restores the authored look. The F4 menu’s “Freeze script post overrides” switch stops these stamps so panel edits stick while tuning.</p>
+<p>The rung’s visual half maps onto three <a href="post-processing.html">post-processing</a> fields (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0021-ladder-visuals-through-the-post-stack.md">ADR 0021</a>, post-stack desaturation and blur mapping): <code>blur</code> becomes radial blur scaled by 0.6, <code>chromatic</code> and <code>desaturate</code> map 1:1. Each frame the session writes <code>authored + rung × scale</code> into any slot a script has <em>not</em> overridden, so script overrides win, preroll leaves the world untouched, and a ladder that recovers to clean restores the authored look. The F4 menu’s “Freeze script post overrides” switch stops these stamps so panel edits stick while tuning.</p>
 <h2 id="scripts"><a class="header" href="#scripts">Scripts</a></h2>
-<p>A running session publishes a <code>ConductedSnapshot</code> every frame and the <code>conducted_*</code> family in <a href="scripting.html">Scripting</a> reads it (ADR 0020, conducted parameters script surface): <code>conducted_lean()</code>, <code>conducted_target()</code>, <code>conducted_next_target()</code>, <code>conducted_next_pulse()</code>, <code>conducted_coherence()</code>, <code>conducted_beat_phase()</code>, <code>conducted_bar()</code>, <code>conducted_section()</code>, <code>conducted_pulses()</code>, <code>conducted_cues()</code>, <code>conducted_desaturate()</code>, <code>conducted_blur()</code>, <code>conducted_chromatic()</code>, <code>conducted_reassembly()</code>, <code>conducted_rewind()</code>, <code>conducted_no_input()</code>, <code>conducted_preroll()</code>. With no session running the snapshot is neutral (coherence and reassembly 1.0, lookaheads effectively infinite), so a script binding <code>1 - conducted_coherence()</code> to fog shows nothing.</p>
+<p>Any session sets the music clock (<code>music_beat()</code>, <code>music_bar()</code>, <code>music_section()</code>, under <a href="#keeping-time">Keeping Time</a>). A running chart session also publishes a <code>ConductedSnapshot</code> every frame and the <code>conducted_*</code> family in <a href="scripting.html">Scripting</a> reads it (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0020-conducted-parameters-script-surface.md">ADR 0020</a>, conducted parameters script surface): <code>conducted_lean()</code>, <code>conducted_target()</code>, <code>conducted_next_target()</code>, <code>conducted_next_pulse()</code>, <code>conducted_coherence()</code>, <code>conducted_beat_phase()</code>, <code>conducted_bar()</code>, <code>conducted_section()</code>, <code>conducted_pulses()</code>, <code>conducted_cues()</code>, <code>conducted_desaturate()</code>, <code>conducted_blur()</code>, <code>conducted_chromatic()</code>, <code>conducted_reassembly()</code>, <code>conducted_rewind()</code>, <code>conducted_no_input()</code>, <code>conducted_preroll()</code>. With no session running the snapshot is neutral (coherence and reassembly 1.0, lookaheads effectively infinite), so a script binding <code>1 - conducted_coherence()</code> to fog shows nothing. The family is the <code>conducted</code> module, enabled only in a scene whose <code>music_session</code> has a chart (#698): in a scene without one a call is a script error saying the module is not enabled.</p>
 <p>Scripts are read-only toward the session. Nothing in Rhai can change a bus gain, a rung, or the chart.</p>
 <h2 id="recording-replay-and-offline-render"><a class="header" href="#recording-replay-and-offline-render">Recording, Replay and Offline Render</a></h2>
-<p>Every judgment is logged, and the input stream can be recorded to <code>logs/sessions/&lt;name&gt;.session.jsonl</code>: one JSON header line (suite, chart, sample rate, both offsets, config snapshots) then one event per line, each stamped with its compensated suite sample. Because the stamp is already musical time, <code>flint replay-chart</code> feeds the identical judgment and coherence code with no clock, no audio and no gamepad, and produces the same numbers. Synthetic profiles (<code>perfect</code>, <code>late:&lt;ms&gt;</code>, <code>neglect</code>) generate a stream from the chart alone. <code>flint render-suite</code> plays a scripted <code>*.events.toml</code> (bus gain, low-pass and detune changes at <code>bar:N</code>, <code>beat:F</code> or <code>sample:N</code> times) through the real scheduler and mixer into a WAV, deterministically.</p>
+<p>Every judgment is logged, and the input stream can be recorded to <code>logs/sessions/&lt;name&gt;.session.jsonl</code>: one JSON header line (suite, chart, sample rate, both offsets, config snapshots) then one event per line, each stamped with its compensated suite sample. Because the stamp is already musical time, <code>flint music chart replay</code> feeds the identical judgment and coherence code with no clock, no audio and no gamepad, and produces the same numbers. Synthetic profiles (<code>perfect</code>, <code>late:&lt;ms&gt;</code>, <code>neglect</code>) generate a stream from the chart alone. <code>flint music render</code> plays a scripted <code>*.events.toml</code> (bus gain, low-pass and detune changes at <code>bar:N</code>, <code>beat:F</code> or <code>sample:N</code> times) through the real scheduler and mixer into a WAV, deterministically.</p>
 <h2 id="debug-surfaces"><a class="header" href="#debug-surfaces">Debug Surfaces</a></h2>
 <p>All of these compile only with the player’s <code>debug-hud</code> cargo feature (on by default) and never ship in the felt experience:</p>
 <div class="table-wrapper">
@@ -376,21 +422,22 @@ lead_in_beats = 0.0
 </thead>
 <tbody>
 <tr><td><code>`</code> (backquote)</td><td><strong>Music Guide</strong>: upcoming pulse, press and flick windows with a countdown, per-channel targets beside the live stick and trigger state (ADR 0035, music guide debug panel)</td></tr>
-<tr><td><code>\</code> (backslash)</td><td><strong>Manifest Map</strong>: a full-width bottom strip of the whole suite, with sections, bar ruler, tempo changes, re-entry points, a playhead and this run’s judged pulses and seams (ADR 0037)</td></tr>
+<tr><td><code>\</code> (backslash)</td><td><strong>Manifest Map</strong>: a full-width bottom strip of the whole suite, with sections, bar ruler, tempo changes, re-entry points, a playhead and this run’s judged pulses and seams (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0037-manifest-map-timeline-panel.md">ADR 0037</a>)</td></tr>
 <tr><td><code>F9</code></td><td><strong>Force fail</strong>: trigger the full rewind, seam and reassembly without playing down to it. Routed through the ordinary trigger path so it exercises the real failure code</td></tr>
 </tbody>
 </table>
 </div>
-<p>With no gamepad visible, a debug-hud build arms a <strong>keyboard fallback</strong> (ADR 0064, debug keyboard input fallback): arrow keys are <code>lean</code>, Space is <code>pulse</code>. Prototype verbs only; it is a plumbing check, not a feel surface.</p>
+<p>They are the <code>music_guide</code>, <code>manifest_map</code> and <code>music_force_fail</code> debug keys: an input config’s <a href="physics-and-runtime.html#debug-keys"><code>[debug_keys]</code></a> moves them, and in a scene with no charted session (or where the game binds the key) they are ordinary keys.</p>
+<p>With no gamepad visible, a debug-hud build arms a <strong>keyboard fallback</strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0064-debug-keyboard-fallback-for-music-sessions.md">ADR 0064</a>, debug keyboard input fallback): arrow keys are <code>lean</code>, Space is <code>pulse</code>. Prototype verbs only; it is a plumbing check, not a feel surface.</p>
 <h2 id="workflow"><a class="header" href="#workflow">Workflow</a></h2>
 <p>The CLI harnesses form a pipeline; each is documented in the <a href="../cli-reference/music.html">Music CLI reference</a>:</p>
 <ol>
-<li><code>flint validate-suite</code> cross-checks manifest, chart and stem files.</li>
-<li><code>flint play-suite</code> plays the stems sample-locked with a console readout of position and per-bus state.</li>
-<li><code>flint calibrate</code> records the player’s median tap offset to <code>logs/latency/</code>.</li>
-<li><code>flint play-chart</code> runs the full reactive loop with live capture; <code>--window</code> adds wordless visual cues, <code>--record</code> writes a session file.</li>
-<li><code>flint replay-chart</code> re-judges a recorded or synthetic session headlessly.</li>
-<li><code>flint render-suite</code> renders a scripted session to WAV for listening tests and automated evidence.</li>
+<li><code>flint music validate</code> cross-checks manifest, chart and stem files.</li>
+<li><code>flint music play</code> plays the stems sample-locked with a console readout of position and per-bus state.</li>
+<li><code>flint music calibrate</code> records the player’s median tap offset to <code>logs/latency/</code>.</li>
+<li><code>flint music chart play</code> runs the full reactive loop with live capture; <code>--window</code> adds wordless visual cues, <code>--record</code> writes a session file.</li>
+<li><code>flint music chart replay</code> re-judges a recorded or synthetic session headlessly.</li>
+<li><code>flint music render</code> renders a scripted session to WAV for listening tests and automated evidence.</li>
 </ol>
 <p>Once the suite plays well in the harness, the <code>music_session</code> component brings the same session into <code>flint play</code>.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>

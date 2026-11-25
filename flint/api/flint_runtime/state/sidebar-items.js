@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["SystemPolicy"],"struct":["GameState","GameStateMachine","StateConfig"]};
+window.SIDEBAR_ITEMS = {"constant":["ANIMATION","AUDIO","BUILTIN_SYSTEMS","PARTICLES","PHYSICS","SCRIPTS"],"enum":["StateError","SystemPolicy"],"struct":["GameState","GameStateMachine","StateConfig"]};

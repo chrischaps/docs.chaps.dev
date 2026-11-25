@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["clear_entity_style","entity_style","per_entity_styles","set_entity_style","set_style_param"]};
+window.SIDEBAR_ITEMS = {"fn":["clear_entity_style","drawn_style","entity_style","per_entity_styles","set_entity_style","set_style_param","style_setting","tween_endpoints"],"struct":["DrawnStyle","ParamSet","TweenEnds"]};

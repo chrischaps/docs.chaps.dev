@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["find_crate_dirs","parse_crate"],"struct":["CrateMeta"]};
+window.SIDEBAR_ITEMS = {"fn":["find_crate_dirs","parse_crate","short_cfg"],"struct":["CrateMeta","InternalDep"]};

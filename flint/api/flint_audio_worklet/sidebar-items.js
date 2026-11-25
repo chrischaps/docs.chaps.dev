@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["protocol"],"struct":["Mixer"]};
+window.SIDEBAR_ITEMS = {"constant":["LOWPASS_OPEN"],"mod":["bus_filter","protocol"],"struct":["Mixer"]};

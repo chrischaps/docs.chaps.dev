@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Need","Step"],"struct":["DecodeQueue","Decoded","Decoding"]};
+window.SIDEBAR_ITEMS = {"enum":["Need","Step"],"fn":["decode_all"],"struct":["DecodeQueue","Decoded","Decoding"]};

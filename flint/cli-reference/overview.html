@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -187,45 +187,438 @@
 <tr><th>Command</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>flint init &lt;name&gt;</code></td><td>Initialize a new project</td></tr>
+<tr><td><code>flint init &lt;name&gt;</code></td><td>Start a game project: manifest, lit scene, HUD script, input config, agent guide (<a href="#the-init-command">below</a>)</td></tr>
 <tr><td><code>flint entity create</code></td><td>Create an entity in a scene</td></tr>
 <tr><td><code>flint entity delete</code></td><td>Delete an entity from a scene</td></tr>
 <tr><td><code>flint scene create</code></td><td>Create a new scene file</td></tr>
 <tr><td><code>flint scene list</code></td><td>List scene files</td></tr>
 <tr><td><code>flint scene info</code></td><td>Show scene metadata and entity count</td></tr>
 <tr><td><code>flint query "&lt;query&gt;"</code></td><td>Query entities with the Flint query language</td></tr>
-<tr><td><code>flint schema &lt;name&gt;</code></td><td>Inspect a component or archetype schema</td></tr>
-<tr><td><code>flint validate &lt;scene&gt;</code></td><td>Validate a scene against constraints</td></tr>
+<tr><td><code>flint package list [--json]</code></td><td>The engine’s packages, from their manifests (<code>packages/&lt;name&gt;/package.toml</code>): each one’s tier, version, requirements, build features, and the crates, components, archetypes, scene tables, script modules and commands it owns; <code>--built</code> lists only those this <code>flint</code> was compiled with (<a href="#the-package-command">The <code>package</code> Command</a>)</td></tr>
+<tr><td><code>flint build [--release] [--dry-run]</code></td><td>Build the project’s <code>flint-player</code> and <code>flint</code> with the packages its <code>flint.toml</code> lists: the cargo command it runs and where the binaries land; <code>--dry-run</code> builds nothing (<a href="#the-build-command">The <code>build</code> Command</a>)</td></tr>
+<tr><td><code>flint env [--json]</code></td><td>Every <code>FLINT_*</code> environment switch, what it accepts and its value now; exit 1 on a value it can’t take (<a href="environment.html">Environment Switches</a>)</td></tr>
+<tr><td><code>flint schema &lt;name&gt;</code></td><td>Inspect a component or archetype schema; an unknown name exits 1. <code>--list</code> names every one loaded (<code>--json</code>); <code>--format json</code> is the schemas as data; <code>--format json-schema [--output file]</code> is a JSON Schema for a <code>.scene.toml</code>, for editor completion (<a href="../concepts/schemas.html#introspecting-schemas">Introspecting Schemas</a>)</td></tr>
+<tr><td><code>flint script api</code></td><td>Every function a script can call, with its parameters and a one-line doc, and the callbacks; <code>--json</code> for the same as data, <code>--filter &lt;text&gt;</code> for names or modules containing it. A function a game’s extension registers on the Rhai engine directly is listed with its parameter types only. <code>--book</code> writes the book’s <a href="../reference/script-api.html">Script API Reference</a> and the generated tables in its chapters; <code>--check-book</code> fails when they are stale or a chapter calls a function that doesn’t exist (CI runs it) (<a href="../concepts/scripting.html#api-reference">Scripting</a>)</td></tr>
+<tr><td><code>flint script check [dir|scene|file.rhai]</code></td><td>Compile every script and the modules it imports, and check each call’s name and argument count against the script API, each callback’s name and parameters, and each import, reported as <code>file:line:col</code>. Exits 1 on an error; <code>--json</code>; <code>--allow</code> / <code>--api</code> for a game’s own functions (<a href="../concepts/scripting.html#checking-your-scripts">Checking your scripts</a>)</td></tr>
+<tr><td><code>flint check [dir|scene]</code></td><td>The pre-flight: everything wrong with a project, or with one scene, in one run. Schemas, entity references, every asset and file a scene names (with the paths tried), styles and looks, constraints, scripts. Exits 1 on any error; <code>--json</code> (<a href="#the-check-command">The <code>check</code> Command</a>)</td></tr>
+<tr><td><code>flint frame show &lt;capture&gt;</code></td><td>A frame capture’s summary (scene, adapter, size, GPU time by pass, draws and triangles, memory), and <code>--passes</code>, `–draws [–pass P] [–entity E] [–sort tris</td></tr>
+<tr><td><code>flint profile explain &lt;trace&gt; [frame]</code></td><td>Why a frame was slow, as a sentence first: each scope of a <code>--trace</code> file against its median over the trace’s normal frames, the deepest scope that carries the excess named in the first line, then what ran only in that frame. <code>flint profile top &lt;trace&gt;</code> lists the scopes by total, self time, worst call or calls (<code>--thread</code>, <code>--frames a..b</code>); <code>flint profile frame &lt;trace&gt; &lt;n|worst|hitch&gt;</code> prints that frame’s scope tree; <code>flint profile diff &lt;a&gt; &lt;b&gt;</code> compares two traces scope by scope and marks the deltas the frames’ own spread explains. Reads only the file; <code>--json</code> (<a href="#the-profile-command">The <code>profile</code> Command</a>)</td></tr>
+<tr><td><code>flint validate &lt;scene&gt;</code></td><td>Check one scene against its schemas (every unknown archetype, component and field, every value of the wrong type, every entity reference to nothing and every missing asset, in one run: <a href="../concepts/schemas.html#scene-diagnostics">Scene Diagnostics</a>), its constraints, and its <code>[wooze]</code> table. Exits 1 on any error; <code>--strict</code> makes an unknown field one; <code>--format text|json</code>; <code>--fix</code> applies what a constraint can fix</td></tr>
+<tr><td><code>flint examples</code></td><td>List the engine’s example scenes by topic, each with its purpose (<code>--topic</code>, <code>--json</code>); <code>--check</code> fails when one is missing from <a href="https://github.com/chrischaps/flint-examples/blob/main/index.toml"><code>flint-examples/index.toml</code></a> or fails validation</td></tr>
 <tr><td><code>flint asset import</code></td><td>Import a file into the asset store</td></tr>
 <tr><td><code>flint asset list</code></td><td>List assets in the catalog</td></tr>
 <tr><td><code>flint asset info</code></td><td>Show details for a specific asset</td></tr>
 <tr><td><code>flint asset resolve</code></td><td>Check asset references in a scene</td></tr>
+<tr><td><code>flint asset where &lt;kind&gt; &lt;name&gt; [--scene x] [--json]</code></td><td>Print the file the engine would load for an asset name and the paths it tried first; exits 1 with the list when there is none. See <a href="../concepts/assets.html#where-the-engine-looks-for-a-file">Assets</a></td></tr>
 <tr><td><code>flint asset generate</code></td><td>Generate an asset using AI providers</td></tr>
 <tr><td><code>flint asset validate</code></td><td>Validate a generated model against style constraints</td></tr>
 <tr><td><code>flint asset manifest</code></td><td>Generate a build manifest of all generated assets</td></tr>
 <tr><td><code>flint asset regenerate</code></td><td>Regenerate an existing asset with new parameters</td></tr>
-<tr><td><code>flint asset job status</code></td><td>Check status of an async generation job</td></tr>
+<tr><td><code>flint asset costs [--since DATE]</code></td><td>What AI calls have cost, from the project’s <code>.flint/ai_costs.jsonl</code>: assets, procgen specs and looks together</td></tr>
+<tr><td><code>flint asset job status</code></td><td>Check status of a generation job (a Meshy model)</td></tr>
 <tr><td><code>flint asset job list</code></td><td>List all generation jobs</td></tr>
+<tr><td><code>flint asset job resume &lt;id&gt;</code></td><td>Finish a job a generate didn’t see through: wait, download, register; nothing new is paid for</td></tr>
 <tr><td><code>flint edit &lt;file&gt;</code></td><td>Unified interactive editor (auto-detects file type)</td></tr>
-<tr><td><code>flint play &lt;scene&gt;</code></td><td>Play a scene with first-person controls and physics</td></tr>
+<tr><td><code>flint play [scene]</code></td><td>Play a scene with first-person controls and physics; with no scene, the project’s default (<code>flint.toml</code>’s <code>[project] scene</code>)</td></tr>
+<tr><td><code>flint playtest &lt;scene&gt;</code></td><td>Play a scene headless on a fixed clock, with an input script’s <code>expect</code> / <code>wait</code> lines and the scripts’ <code>test_*</code> calls; one JSON report, the same bytes every run, exit 1 on a failure (<a href="../guides/playtesting.html">Playtesting</a>)</td></tr>
+<tr><td><code>flint capture &lt;shots.toml&gt;</code></td><td>Capture a shot list as deterministic frame sequences, each take a stepped <code>flint play</code>; <code>--verify</code> runs each twice and names the frames that differ, <code>--encode mp4</code> (<a href="../guides/filming-a-showcase.html">Filming a Showcase</a>)</td></tr>
 <tr><td><code>flint render &lt;scene&gt;</code></td><td>Render a scene to PNG (headless)</td></tr>
+<tr><td><code>flint dxc status</code></td><td>What DX12 compiles shaders with here, and why: DXC is linked into the binary (<a href="#dx12s-shader-compiler">DX12’s shader compiler</a>); <code>flint dxc notices</code> writes DXC’s licence and notices for a Windows build you ship</td></tr>
+<tr><td><code>flint goldens &lt;file&gt;.goldens.toml</code></td><td>Render a list of scenes and gate each against its golden PNG; <code>--bless</code> rewrites them (<a href="../guides/headless-rendering.html#golden-suites">Golden Suites</a>)</td></tr>
 <tr><td><code>flint gen &lt;spec&gt;</code></td><td>Run a procedural generation spec to produce meshes or textures</td></tr>
 <tr><td><code>flint prefab view &lt;template&gt;</code></td><td>Preview a prefab template in the viewer</td></tr>
-<tr><td><code>flint validate-suite &lt;manifest&gt;</code></td><td>Validate a musical suite manifest and optional chart (<a href="music.html">music commands</a>)</td></tr>
-<tr><td><code>flint play-suite &lt;manifest&gt;</code></td><td>Play a suite’s stems sample-locked, no judgment</td></tr>
-<tr><td><code>flint calibrate &lt;manifest&gt;</code></td><td>Tap-to-beat latency calibration, written to <code>logs/latency/</code></td></tr>
-<tr><td><code>flint play-chart &lt;manifest&gt;</code></td><td>Play a suite against its chart with live gamepad capture</td></tr>
-<tr><td><code>flint replay-chart &lt;manifest&gt;</code></td><td>Replay a recorded or synthetic session through judgment, headless</td></tr>
-<tr><td><code>flint render-suite &lt;manifest&gt;</code></td><td>Render a suite offline and deterministically: a music <code>.suite.toml</code> to WAV, or a <code>.goldens.toml</code> of scenes gated against golden PNGs (<a href="../guides/headless-rendering.html#golden-suites">Headless Rendering</a>)</td></tr>
-<tr><td><code>flint spike-rumble</code></td><td>Time the gamepad rumble command paths</td></tr>
+<tr><td><code>flint bundle &lt;game&gt;</code></td><td>Pack a game folder into <code>.flintpack</code> bundles for the web player, running <code>flint check</code>’s file and load checks over the packed files first. Given a <code>.scene.toml</code>, it packs that scene alone with only what it reaches (<a href="../guides/publishing-to-the-web.html#one-scene-flint-bundle-scene">One scene</a>)</td></tr>
+<tr><td><code>flint export web &lt;game&gt;</code></td><td>A folder any static server plays the game from: the web player, the bundles and <code>games.json</code> (<a href="../guides/publishing-to-the-web.html">Publishing to the Web</a>)</td></tr>
+<tr><td><code>flint music validate &lt;manifest&gt;</code></td><td>Validate a musical suite manifest and optional chart (<a href="music.html">music commands</a>)</td></tr>
+<tr><td><code>flint music play &lt;manifest&gt;</code></td><td>Play a suite’s stems sample-locked, no judgment</td></tr>
+<tr><td><code>flint music calibrate &lt;manifest&gt;</code></td><td>Tap-to-beat latency calibration, written to <code>logs/latency/</code></td></tr>
+<tr><td><code>flint music chart play &lt;manifest&gt;</code></td><td>Play a suite against its chart with live gamepad capture</td></tr>
+<tr><td><code>flint music chart replay &lt;manifest&gt;</code></td><td>Replay a recorded or synthetic session through judgment, headless</td></tr>
+<tr><td><code>flint music render &lt;manifest&gt;</code></td><td>Render a music <code>.suite.toml</code> to WAV, offline and deterministically</td></tr>
+<tr><td><code>flint goldens &lt;file&gt;.goldens.toml</code></td><td>Render a list of scenes and gate each against its golden PNG (<a href="../guides/headless-rendering.html#golden-suites">Golden Suites</a>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>The seven music commands are documented on their own page: <a href="music.html">Music Commands</a>.</p>
+<p>The music commands are documented on their own page: <a href="music.html">Music Commands</a>. Until #709 they were top-level (<code>validate-suite</code>, <code>play-suite</code>, <code>calibrate</code>, <code>play-chart</code>, <code>replay-chart</code>, <code>render-suite</code>); those names ran for one release and are gone since #1141, as is <code>spike-rumble</code>: the rumble spike is an example program now.</p>
+<h2 id="machine-readable-output"><a class="header" href="#machine-readable-output">Machine-readable output</a></h2>
+<p>Every command that doesn’t open a window takes <code>--json</code>, a global flag that goes anywhere on the line. With it the command prints exactly one JSON document on stdout, and every other line it would have printed (progress, warnings, what it wrote) goes to stderr, so <code>flint &lt;cmd&gt; --json | jq</code> always has one value to read:</p>
+<pre><code class="language-bash">flint check --json                          # the report: valid, errors, diagnostics...
+flint scene info scenes/main.scene.toml --json
+flint gen specs/stone_wall.procgen.toml -o wall.png --json   # the variants it made, and their files
+flint render scenes/main.scene.toml --json  # the render's report (--report json)
+</code></pre>
+<p>The exit status says whether the command succeeded: 0, or 1 on any failure. A command that answers with a report prints it whether or not it failed, so <code>flint check</code> of a broken project prints its <code>"valid": false</code> report and exits 1. Any other failure prints an error document instead, with the message and the errors that caused it:</p>
+<pre><code class="language-json">{ "error": { "message": "no component, scene table or archetype named `nope`", "causes": [] } }
+</code></pre>
+<p>A mistake on the command line itself (an unknown flag or subcommand) is an error document too, <code>{"error": {"message", "usage"}}</code>, with clap’s exit status 2; <code>--help</code> and <code>--version</code> print as always. A command that opens a window (<code>play</code>, <code>edit</code> other than a model’s or effect’s <code>--render</code>, <code>prefab view</code>, <code>music play</code>, <code>music calibrate</code>, <code>music chart play</code>) refuses <code>--json</code> with an error document rather than opening one. <code>flint render --watch</code> refuses it too, since it never finishes.</p>
+<p>Where a command already had its own form, <code>--json</code> is that form: <code>validate</code>’s <code>--format json</code>, <code>query</code>’s and <code>entity list/show</code>’s <code>--format json</code>, <code>schema</code>’s <code>--format json</code> (a <code>--format json-schema</code> stays a JSON Schema), <code>render</code>’s <code>--report json</code>. <code>flint gen --report json</code> still prints a JSON line a variant; with <code>--json</code> the variants are one document’s <code>variants</code> list instead. Paths in the documents use <code>/</code> on every platform. <code>crates/flint-cli/tests/json_cli.rs</code> runs every command <code>--help</code> lists with <code>--json</code> and parses what it prints, so a new command has a JSON form or is named as a window.</p>
+<h2 id="the-init-command"><a class="header" href="#the-init-command">The <code>init</code> Command</a></h2>
+<pre><code class="language-bash">flint init my_game                       # the walk template, naming this engine checkout by path
+flint init my_game --template 2d         # walk | blank | 2d
+flint init my_game --engine subtree      # engine/ inside the game: prints the git subtree add to run
+flint init my_game --engine-path ../Flint
+flint init . --force                     # into a directory with files; existing files are kept
+</code></pre>
+<p>It writes a game project from templates compiled into the binary: <code>flint.toml</code> (<code>[project] id</code>, <code>schemas</code>, <code>scene</code>, <code>input</code>), <code>scenes/main.scene.toml</code> (lit, with a <code>[camera]</code>), <code>scripts/hud.rhai</code> on a <code>hud_controller</code> entity, a pause menu (<code>ui/pause.ui.toml</code> and <code>ui/pause.style.toml</code>, opened by Escape or a pad’s Start), <code>config/input.toml</code>, <code>bundle.toml</code>, <code>.gitignore</code>, an empty <code>schemas/</code> for the game’s own components, <code>renders/</code>, and <code>CLAUDE.md</code> + <code>AGENTS.md</code> for coding agents. Then it prints the commands to run next, none of which needs <code>--schemas</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--template walk|blank|2d</code></td><td>The first scene. <code>walk</code> (default): a first-person player facing a lit ring of stones. <code>blank</code>: a lit ground, one box, no player. <code>2d</code>: sprites under an orthographic camera, one steered by a script</td></tr>
+<tr><td><code>--engine path|subtree|none</code></td><td>Where the engine’s schemas come from. <code>path</code> (default): a Flint checkout on this machine, named by absolute path in <code>flint.toml</code>; the printed commands work at once. <code>subtree</code>: <code>engine/schemas</code>, the game-repo pattern; <code>flint init</code> runs no git, so it prints the <code>git subtree add</code>, and commands stop with <code>schema directory not found</code> until it has run. <code>none</code>: only the game’s own <code>schemas/</code>; scenes validate and render, engine archetypes resolve to nothing, and <code>flint play</code> is not offered</td></tr>
+<tr><td><code>--engine-path &lt;dir&gt;</code></td><td>With <code>--engine path</code>: the checkout to name (default: the one this <code>flint</code> was built from)</td></tr>
+<tr><td><code>--force</code></td><td>Write into a directory that already holds files. A file already there is kept; nothing is overwritten or deleted</td></tr>
+</tbody>
+</table>
+</div>
+<p>No engine schema is copied into the game. One engine file is: with <code>--engine path</code> or <code>none</code> the project carries <code>scripts/lib/menu.rhai</code>, the engine’s menu helpers, which the HUD imports, because a script’s <code>import</code> searches the project and <code>engine/</code> but not a checkout named by path. With <code>--engine subtree</code> the engine’s own is found and nothing is copied. See <a href="../getting-started/first-project.html">Your First Project</a> and <a href="../guides/building-a-game-project.html">Building a Game Project</a>.</p>
+<h2 id="the-package-command"><a class="header" href="#the-package-command">The <code>package</code> Command</a></h2>
+<pre><code class="language-bash">flint package list            # every package: tier, version, what it owns
+flint package list --json     # the same as one JSON document
+flint package list --dir d    # the manifests under another folder
+flint package list --built    # only the packages this flint was compiled with
+flint package used            # the packages the project's scenes and scripts use
+flint package used --write    # ...and add them to [packages] in flint.toml
+</code></pre>
+<p>A package is a name a game will list in its <code>flint.toml</code>, and everything that name brings (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0136-the-package-model.md">ADR 0136</a>). Each has a manifest, <code>packages/&lt;name&gt;/package.toml</code>, that says what it owns, so a tool or an agent can ask what exists without compiling anything. There are seven: <code>engine</code> (the kernel, holding for now the standard parts that have no switch yet: physics, audio, animation, particles, terrain, and the ocean, grass, stylize and panels features), the standard <code>procgen</code> and <code>debug-hud</code>, and the features <code>living</code>, <code>music</code>, <code>rhythm</code> and <code>ai</code>. A game lists the ones it uses under <code>[packages]</code> in its <code>flint.toml</code>, and <code>flint package used</code> says which those are (<a href="../guides/building-a-game-project.html#packages-a-game-uses">Packages a game uses</a>). The <a href="../concepts/packages.html">Packages</a> chapter is the overview.</p>
+<pre><code class="language-text">living     feature   0.1.0  Props that hold and glide, and the wooze field
+           engine     ^0.1
+           requires   procgen
+           features   living
+           crates     flint-living, flint-wooze (2)
+           components living_prop, shallow_wooze (2)
+           tables     [living], [wooze] (2)
+           modules    living, wooze, debug (3)
+</code></pre>
+<p><code>engine</code> is the engine API range a package builds against, <code>requires</code> the packages that come with it, and <code>features</code> the Cargo features of <code>flint-player</code> and <code>flint-cli</code> that build it. The folder read is the project’s engine: <code>engine/packages</code> in a game that carries the engine as a subtree, <code>packages/</code> in an engine checkout, else the tree this <code>flint</code> was built from.</p>
+<p>Under <code>--json</code> it is one document: <code>dir</code>, <code>valid</code>, <code>packages</code> (each with <code>name</code>, <code>tier</code>, <code>version</code>, <code>summary</code>, <code>engine</code>, <code>api</code>, <code>requires</code>, <code>features</code>, <code>file</code>, and the lists <code>crates</code>, <code>components</code>, <code>archetypes</code>, <code>scene_tables</code>, <code>script_modules</code>, <code>commands</code> under the manifest’s own keys) and <code>problems</code>. A manifest with a mistake is left out of the list and named among the problems as a <code>bad-package</code> diagnostic with its file and key, and the command exits 1:</p>
+<pre><code class="language-text">living/package.toml: error[bad-package] field 'package.tier': `feture` is no tier (the tiers are kernel, standard, feature, game) (did you mean `feature`?)
+</code></pre>
+<p>So is an item two manifests provide, a requirement naming no package, and a package in a folder of another name.</p>
+<p>A manifest:</p>
+<pre><code class="language-toml">[package]
+name = "living"            # the key a game lists: [a-z][a-z0-9-]*
+version = "0.1.0"          # semver
+tier = "feature"           # kernel | standard | feature | game
+summary = "Props that hold and glide, and the wooze field"
+engine = "^0.1"            # the engine API range; the kernel states `api` instead
+
+[requires]
+procgen = "*"
+
+[build]
+features = ["living"]
+
+[provides]
+crates = ["flint-living", "flint-wooze"]
+components = ["living_prop", "shallow_wooze"]
+scene_tables = ["living", "wooze"]
+script_modules = ["living", "wooze", "debug"]
+commands = []              # paths below `flint`: "music chart", "asset generate"
+</code></pre>
+<p>Every crate, schema file, script module and command of the engine belongs to exactly one package. A test holds that: a new component, crate, script module or command fails it, naming the file or item, until one manifest lists it.</p>
+<h3 id="which-packages-a-flint-has"><a class="header" href="#which-packages-a-flint-has">Which packages a <code>flint</code> has</a></h3>
+<p><code>flint-cli</code> has a Cargo feature for each package with a switch: <code>living</code>, <code>music</code>, <code>rhythm</code>, <code>procgen</code> and <code>ai</code> (and <code>packages</code>, all five). They are on by default; a build without one links none of that package’s crates. Its commands stay in <code>flint --help</code>, so every build parses the same command lines, but running one exits 2 and names the package:</p>
+<pre><code class="language-text">$ flint music chart play x
+Error: flint music chart play needs the `rhythm` package, and this flint was built without it: list `rhythm = "*"` under [packages] in flint.toml and run `flint build` (`flint package list --built` names the packages this one has)
+</code></pre>
+<p>The same goes for a flag that needs one: <code>gen --ai-create</code> and the other AI steps, <code>render --ai-refine</code> and <code>asset resolve --strategy ai_generate</code> need <code>ai</code>; <code>gen --strip</code> and a <code>render --sweep</code> of <code>wooze.*</code> or <code>living.echoes.*</code> need <code>living</code>; <code>music validate --chart</code> needs <code>rhythm</code>. Under <code>--json</code> the error document carries <code>package</code>. <code>flint package list --built</code> lists what this binary has, each package whose <code>[build] features</code> it was compiled with. A <code>flint-cli --no-default-features</code> build has only the kernel and the debug panels:</p>
+<pre><code class="language-text">$ flint package list --built
+engine     kernel    0.1.0  The kernel, with the standard packages and render features that have no switch yet
+debug-hud  standard  0.1.0  The F3/F4 debug panels and their shared widgets
+2 of 7 packages built into this flint (features: debug-hud, frame-history)
+</code></pre>
+<p>Under <code>--json</code> it is the list’s document with <code>built: true</code> and <code>features</code>, the Cargo features the binary has. A build without <code>living</code> still renders a scene with living props: everything else in it draws as before, and the props, whose models are <code>[living]</code> specs only that package grows, are left out, with one warning at the load. <code>flint check</code> still reads the scene’s <code>[living]</code> table.</p>
+<h2 id="the-build-command"><a class="header" href="#the-build-command">The <code>build</code> Command</a></h2>
+<pre><code class="language-bash">flint build                        # a debug flint-player and flint with the project's packages
+flint build --release              # optimized
+flint build --dry-run              # the plan, the cargo command and where the binaries would land
+flint build --engine-path ../Flint # another engine workspace
+</code></pre>
+<p>It reads <code>[packages]</code> against the engine’s manifests and runs <code>cargo build --no-default-features --features ...</code> in the engine workspace (<code>--engine-path</code>, else the project’s <code>engine/</code>, else the engine its schemas name, else the tree this <code>flint</code> was built from), keeping each crate’s build options (<code>audio</code>, <code>gamepad</code>, <code>frame-history</code>, <code>dialogs</code>). <code>--target &lt;triple&gt;</code> builds for another platform. A project that drops <code>debug-hud</code> builds in two cargo runs, since <code>flint-cli</code> turns that feature on in the player. On Windows each output binary that exists is renamed to <code>&lt;name&gt;.old.exe</code> first, so a running <code>flint.exe</code> or <code>flint-player.exe</code> doesn’t stop the build. The first build of a game is <code>cargo run -p flint-cli -- build</code> from its <code>engine/</code> folder. The guide’s <a href="../guides/building-a-game-project.html#building-the-game-flint-build">Building the game</a> has the output, the JSON and what <code>flint play</code>, <code>flint render</code> and <code>flint check</code> say when a binary lacks a listed package.</p>
+<h2 id="the-check-command"><a class="header" href="#the-check-command">The <code>check</code> Command</a></h2>
+<pre><code class="language-bash">flint check                          # the project in the working directory
+flint check flint-examples/          # every scene under a folder
+flint check scenes/dock.scene.toml   # one scene, and the files it names
+flint check . --json                 # one JSON document on stdout
+</code></pre>
+<p><code>flint check</code> is the gate to run before playing, rendering or bundling. It reads the project and reports <strong>every</strong> problem it finds in one run; it never stops at the first. Each problem is a <a href="../concepts/schemas.html#scene-diagnostics">diagnostic</a>: a severity, a code, the file, the entity and the field when there is one, a message, a hint, and for a missing file every path the engine tried.</p>
+<pre><code>$ flint check
+scenes/dock.scene.toml: 4 errors, 1 warning
+  error[unknown-component] entity 'buoy' component 'lihgt': no component named `lihgt`, so nothing checks it
+      hint: a component a game adds is declared in its schema layer, as components/lihgt.toml
+  error[unknown-archetype] entity 'crate' field 'archetype': no archetype named `porp`, so the entity gets no defaults
+      hint: did you mean `prop`?
+  error[unknown-entity] entity 'gate' joint.parent: no entity named `frame`
+      hint: it names an entity of this scene (a prefab's are `&lt;prefix&gt;_&lt;name&gt;`); leave it "" when a script fills it at run time
+  error[missing-asset] entity 'boat' model.asset: model `boat` is not found (also named by 'spare')
+      hint: `flint asset where models boat --scene scenes/dock.scene.toml` shows the search; the asset catalog and a procgen spec named `boat` were asked first
+      tried:
+        scenes/models/boat.glb
+        scenes/models/boat.gltf
+        models/boat.glb
+        models/boat.gltf
+  warning[constraint] entity 'lantern': Lamp 'lantern' is too bright (constraint `lamps_are_not_blinding`)
+
+schemas/constraints/rules.toml: 1 error
+  error[bad-constraint] field 'query': constraint `lit_props_have_a_place`: `entities where archetype == 'prop' and lamp.brightness &gt; 0` can't be evaluated: Parse error: ...
+      hint: a query is one resource and at most one condition: `entities where archetype == 'door'`; the constraint is not checked until it parses
+
+scenes/torn.scene.toml: 1 error
+  error[toml-parse]: TOML parse error at line 4, column 15
+
+checked 2 scenes and 3 files: 6 errors, 1 warning
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>What it checks</th><th>Codes</th></tr>
+</thead>
+<tbody>
+<tr><td>Each scene reads, parses and expands its prefabs</td><td><code>file-unreadable</code> <code>toml-parse</code> <code>bad-prefab</code></td></tr>
+<tr><td>Archetypes, components and fields against the schemas</td><td><code>unknown-archetype</code> <code>unknown-component</code> <code>unknown-field</code> <code>bad-type</code> <code>bad-enum-value</code> <code>out-of-range</code> <code>missing-field</code> <code>no-schemas</code></td></tr>
+<tr><td>References: every <code>parent</code>, every field a schema types <code>entity</code> (<code>joint.parent</code>, <code>ik_two_bone.target</code> / <code>pole</code> / <code>tip</code>, a game’s own) or <code>asset</code>; an <code>ik_two_bone.tip</code> must be a child of the entity naming it; no entity’s parents may loop</td><td><code>unknown-entity</code> <code>missing-asset</code> <code>not-a-child</code> <code>parent-cycle</code></td></tr>
+<tr><td>The scene builds</td><td><code>scene-load</code></td></tr>
+<tr><td>Every inline <code>particle_emitter</code> against the emitter’s own reader: its keys, and that each value parses and resolves</td><td><code>bad-emitter</code></td></tr>
+<tr><td>The assets a scene names by kind, through the <a href="../concepts/assets.html">one search</a>: <code>model.asset</code>, <code>material.texture</code>, <code>sprite.texture</code>, <code>audio_source.file</code>, <code>script.source</code>, <code>terrain.heightmap</code> / <code>splat_map</code>, <code>grass_ground.mask</code>, <code>spline.file</code>, <code>particle_emitter.texture</code>, <code>[environment] skybox</code>, <code>[scene] input_config</code></td><td><code>missing-asset</code></td></tr>
+<tr><td>The procgen spec behind a model or texture parses</td><td><code>bad-spec</code></td></tr>
+<tr><td>Every UI document (<code>.ui.toml</code>) and its style file, as <code>load_ui</code> reads them: types, anchors, keys, parents, classes, style properties and their values</td><td><code>bad-ui</code></td></tr>
+<tr><td>That spec’s params fit its generator’s schema, at every depth (<code>flint_procgen::validate_params</code>, what <code>flint gen</code> checks before generating; also <code>flint validate</code>)</td><td><code>spec-param</code></td></tr>
+<tr><td>The spline file behind a <code>spline.file</code> parses, its mistake placed by line and column</td><td><code>bad-spline</code></td></tr>
+<tr><td>The input config (the scene’s, else <code>[project] input</code>, else <code>config/input.toml</code>) parses</td><td><code>bad-input-config</code></td></tr>
+<tr><td>Every other file a scene, prefab, particle effect, glyph set, chunk, user style or script names by path</td><td><code>missing-file</code></td></tr>
+<tr><td>User styles load and compile; <code>[post_process.styles]</code>; the look</td><td><code>bad-user-style</code> <code>bad-style-setting</code> <code>bad-look</code></td></tr>
+<tr><td>Every look file (<code>*.look.toml</code>) the project holds reads, named by a scene or not, and each of its tables for a style that isn’t built in names a style some folder that can take the look has, with keys that style takes</td><td><code>bad-look</code> <code>bad-style-setting</code></td></tr>
+<tr><td><code>[wooze]</code> and <code>[living.species]</code></td><td><code>bad-wooze</code> <code>bad-species</code></td></tr>
+<tr><td>Each field a scene declares, <code>[field.&lt;name&gt;]</code>: its keys and its zones</td><td><code>bad-field</code></td></tr>
+<tr><td>Constraints, and that each one can be evaluated</td><td><code>constraint</code> <code>bad-constraint</code></td></tr>
+<tr><td><code>flint.toml</code> reads, its schema directories exist, its start scene is there</td><td><code>bad-manifest</code> <code>bad-schemas</code> <code>missing-asset</code></td></tr>
+<tr><td>A folder’s <code>Cargo.toml</code> (a game with a Rust binary) names every <code>[patch.crates-io]</code> line of the engine it builds by path, since cargo applies only the root workspace’s (<a href="../guides/upgrading-the-engine.html#cargo">Upgrading the Engine</a>)</td><td><code>missing-cargo-patch</code></td></tr>
+<tr><td>That workspace’s <code>Cargo.lock</code> gives gpu-allocator the <code>windows</code> crate wgpu-hal has: a lock moved forward from an engine before wgpu 30 can keep an older one, and wgpu-hal doesn’t compile on Windows (<a href="../guides/upgrading-the-engine.html#cargo">Upgrading the Engine</a>)</td><td><code>stale-cargo-lock</code></td></tr>
+<tr><td>Every script compiles, and its calls, callbacks and imports fit the script API (<a href="../concepts/scripting.html#checking-your-scripts"><code>flint script check</code></a>)</td><td><code>script-syntax</code> <code>unknown-function</code> <code>wrong-arity</code> <code>bad-argument</code> <code>unknown-callback</code> <code>callback-arity</code> <code>missing-module</code> <code>deprecated-function</code> <code>mixed-numbers</code> <code>unknown-global</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A model or texture name counts as found when the asset catalog holds it, when a procgen spec the scene can see is named that, or when the file search finds it, in that order, as at run time. A <code>model</code> with <code>runtime = true</code> has no file to find. A script is checked for the files its string literals name, and held to the script API as <code>flint script check</code> holds it; a script problem has a line and a column (<code>error[wrong-arity] 82:9: ...</code>).</p>
+<p>For a folder, every <code>*.scene.toml</code> under it is checked, and every prefab, particle effect, glyph set, chunk, music suite, user style and script there is read for the files it names, and every glTF model for the textures and buffers it keeps beside it (a model missing one is skipped whole by the player). <code>target/</code>, <code>dist/</code>, dot-folders, <code>docs/</code> and an <code>engine/</code> subtree are skipped (the folders <code>flint bundle</code> never packs); what a game’s <code>bundle.toml</code> excludes from the web build is still checked, since it is still part of the game on disk. For one scene, the scene and the scripts and prefabs it names are checked.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--json</code></td><td>Print one JSON document on stdout and nothing else: <code>valid</code>, <code>summary</code>, <code>errors</code>, <code>warnings</code>, <code>scenes</code>, <code>files</code> and <code>diagnostics</code>, each diagnostic with <code>severity</code>, <code>code</code>, <code>file</code>, <code>entity</code>, <code>component</code>, <code>field</code>, <code>message</code>, <code>hint</code> and <code>tried</code></td></tr>
+<tr><td><code>--strict</code></td><td>A field no schema declares is an error, not a warning (as <code>[project] strict = true</code> does for every run)</td></tr>
+<tr><td><code>--schemas &lt;dir&gt;</code></td><td>Schema directories, repeatable; without it the project’s <code>flint.toml</code> names them</td></tr>
+<tr><td><code>--allow &lt;name&gt;</code></td><td>A script function the game’s binary registers (an extension’s): calls of it pass the script check. Repeatable. <code>flint validate</code> takes it too</td></tr>
+<tr><td><code>--api &lt;file&gt;</code></td><td>The game binary’s own script API listing, in <code>flint script api --json</code>’s shape: its functions pass at their argument counts. Repeatable. <code>flint validate</code> takes it too</td></tr>
+</tbody>
+</table>
+</div>
+<p>The exit code is 1 when there is an error and 0 otherwise. A warning does not fail it.</p>
+<p><code>flint bundle</code> runs the same code over the files it is about to pack, and <code>flint validate</code> over one scene, so the three never disagree about what a problem is. They differ in what they ask: <code>flint bundle</code> asks whether the bundle is whole (every scene loads, every file named is packed, styles and looks load), <code>flint validate</code> asks about one scene’s schemas and constraints and can <code>--fix</code>, and <code>flint check</code> asks everything. <code>flint bundle</code> leaves the scripts’ calls alone; <code>flint validate</code> checks the scene’s scripts.</p>
+<h2 id="the-frame-command"><a class="header" href="#the-frame-command">The <code>frame</code> Command</a></h2>
+<pre><code class="language-bash">flint render levels/dock.scene.toml --frame-capture dock.flintframe   # make one
+flint frame show dock.flintframe                    # the summary
+flint frame show dock.flintframe --passes           # every pass, ran or why not
+flint frame show dock.flintframe --draws --entity "barrel_*" --sort tris
+flint frame show dock.flintframe --targets          # every texture, its memory, who wrote it
+flint frame show dock.flintframe --hitch            # the frame history around it, when it has one
+flint frame diff before.flintframe after.flintframe --out diffs/
+flint frame image dock.flintframe Scene -o scene.png              # HDR, tonemapped
+flint frame image dock.flintframe Scene --target depth -o depth.png
+flint frame image dock.flintframe --all -o dock-images/
+flint frame open dock.flintframe                    # the frame debugger's window
+flint frame open dock.flintframe --pass Scene --screenshot scene.png   # one frame of it, no window
+flint frame replay dock.flintframe                  # draw it again: byte-identical, or how far off
+flint frame replay dock.flintframe --draws 40 --hide barrel_02 --out step.flintframe
+flint frame replay dock.flintframe --draw-times --overdraw --out cost.flintframe   # each draw's GPU time, the overdraw heat map
+</code></pre>
+<p><code>flint frame</code> reads a frame capture: the folder <code>flint render --frame-capture</code> writes, with a <code>manifest.json</code> describing the frame and an image for each target each pass wrote (<a href="../guides/profiling.html#a-frames-images">A frame’s images</a>). Every view but <code>replay</code> reads only that folder: no GPU, no scene, no schemas. So a capture from another machine, or attached to an issue, reads the same as one made here. A <code>--frame-dump</code> JSON file reads too, with no images. <code>replay</code> draws the frame again from the capture’s <code>replay/</code>, so it needs the scene and its assets and a GPU.</p>
+<h3 id="flint-frame-show"><a class="header" href="#flint-frame-show"><code>flint frame show</code></a></h3>
+<p>With no view it prints the summary:</p>
+<pre><code class="language-text">Capture  tests/fixtures/frames/two_crates.flintframe  (flintframe v1, written by flint render at 2026-11-17T01:15:46Z, engine 0.1.0)
+Scene    Crate and Lantern  (tests/fixtures/frames/two_crates.scene.toml)
+Adapter  NVIDIA GeForce RTX 5070 Laptop GPU (DiscreteGpu, Vulkan) (headless)
+Frame    64x36, scene 64x36 (scale 1.0), msaa 1, Rgba8UnormSrgb
+Time     GPU 0.069 ms (holds the capture's copies)
+Draws    3 draws, 36 triangles; shadows 9 draws, 108 triangles
+Passes   8 of 17 ran, 5 timed
+Memory   311.1 KB in 10 targets
+Images   11 images, 12.2 KB on disk
+Lights   1 drawn
+
+Most expensive passes (GPU ms):
+   #  pass       gpu ms  draws  triangles
+  12  Bloom       0.024      0          0
+  10  SSAO        0.021      0          0
+  01  Shadows     0.012      9        108
+  05  Scene       0.007      3         36
+  13  Composite   0.006      0          0
+</code></pre>
+<p><code>#</code> is the pass’s place in the frame, the <code>NN</code> of its image files. <code>--top N</code> lists more or fewer passes. A pass’s draws include its layers’ (the shadow cascades under <code>Shadows</code>). A capture written since #1176 also has a <code>Camera</code> line after <code>Frame</code>: the camera the frame drew with, from the manifest’s <code>camera</code> (a comic panel’s is under its panel), such as <code>Camera   perspective, fov 50°, near 0.1 m, far 1000 m, at (3.4, 1.7, 9) looking at (0.7, 0.7, 4.2)</code>. The frozen fixture above was written before it and has none.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>View</th><th>What it lists</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--passes</code></td><td>Every pass in the order the frame recorded it, a shadow map’s layers indented under it: its GPU ms (<code>untimed</code> for a part the timer has no scope for), draws, triangles, and what it wrote, or <code>skipped:</code> and why</td></tr>
+<tr><td><code>--draws</code></td><td>Every draw, named by its entity: the pass, kind, layer, pipeline, mesh, triangles and instances. <code>--pass &lt;name&gt;</code> keeps one pass’s, <code>--entity &lt;name&gt;</code> one entity’s (<code>*</code> matches any run: <code>tree_*</code>), <code>--sort tris</code> puts the heaviest first, <code>--sort gpu</code> the costliest on the GPU (a replay’s <code>--draw-times</code>, which also adds a <code>GPU ms</code> column), <code>--culled</code> adds the draws a cull set aside with the reason (<code>frustum</code>, <code>lod</code>, <code>draw distance</code>)</td></tr>
+<tr><td><code>--targets</code></td><td>Every texture the frame drew into or read: format, size, layers, samples, memory, its images and the passes that wrote it</td></tr>
+<tr><td><code>--hitch</code></td><td>The player’s frame history around the capture and the hitch that asked for it (<a href="../guides/profiling.html#hitches">Hitches</a>), when the capture holds one. A <code>flint render</code> capture has none, and says so</td></tr>
+</tbody>
+</table>
+</div>
+<p>Views combine (<code>--passes --targets</code>). An entity that draws nothing, or a pass that doesn’t exist, is an error with the nearest name (<code>did you mean </code>lantern<code>?</code>), and an entity a cull set aside says to add <code>--culled</code>.</p>
+<h3 id="flint-frame-diff"><a class="header" href="#flint-frame-diff"><code>flint frame diff</code></a></h3>
+<p><code>flint frame diff &lt;a&gt; &lt;b&gt;</code> says what changed between two captures, pairing passes by name (the second <code>Bloom</code> with the second), entities by name (never by id, which moves between runs) and targets by id:</p>
+<pre><code class="language-text">Frame
+  draws        3 -&gt; 2 (-1)
+  triangles    36 -&gt; 24 (-12)
+  shadow draws 9 -&gt; 6 (-3)
+
+Draws by entity
+  removed  lantern in Shadow cascade 0: 1 draw: shadow
+  removed  lantern in Shadow cascade 1: 1 draw: shadow
+  removed  lantern in Shadow cascade 2: 1 draw: shadow
+  removed  lantern in Scene: 1 draw: pbr
+
+Images (5 of 11 the same)
+  image                                     differing     of     max  diff
+  Scene / hdr_scene                         78 (3.4%)   2304  0.2678  diffs/scene_hdr_scene.diff.png
+  ...
+  Composite / surface                      172 (7.5%)   2304  0.3569  diffs/composite_surface.diff.png
+</code></pre>
+<p>That is the frozen pair in <code>tests/fixtures/frames/</code>, a crate and a lantern and then the crate alone, with the passes and targets sections (unchanged) left out.</p>
+<ul>
+<li><strong>Frame</strong>: the GPU time, draws, triangles, culls and target memory, each a -&gt; b.</li>
+<li><strong>Passes</strong>: those added, removed or moved, those that switched between running and skipped, and each pass whose GPU time, draws or triangles changed.</li>
+<li><strong>Draws by entity</strong>: each entity whose draws appeared or vanished in a pass, or changed pipeline or number.</li>
+<li><strong>Targets</strong>: added, removed, or changed in format, size or memory.</li>
+<li><strong>Images</strong>: for each pass image in both, how many pixels differ and by how much at most (in the image’s own units, 8- and 16-bit steps normalized to 1). <code>--tolerance X</code> lets float values lie X apart and still be the same. <code>--out &lt;dir&gt;</code> writes a picture of each image that differs: the after image dimmed to grey, each changed pixel lit from amber to white by how far it moved.</li>
+</ul>
+<p>The diff is a report, so it exits 0 whatever it finds.</p>
+<h3 id="flint-frame-image"><a class="header" href="#flint-frame-image"><code>flint frame image</code></a></h3>
+<p><code>flint frame image &lt;capture&gt; &lt;pass&gt; -o out.png</code> copies a pass’s image out as a PNG you can look at. An agent can read that PNG; an EXR it can’t. A capture keeps each target exactly as the GPU held it, so the viewable copy is made here:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stored</th><th>Written as</th></tr>
+</thead>
+<tbody>
+<tr><td>8-bit PNG</td><td>the file, byte for byte</td></tr>
+<tr><td>float colour (EXR half)</td><td>exposed at the frame’s <code>exposure</code>, tonemapped with the composite’s ACES curve, sRGB-encoded</td></tr>
+<tr><td>the scene’s depth (EXR <code>Z</code>), in a capture that names its camera</td><td>metres from the camera, through the manifest’s <code>camera</code> near and far planes, on a log scale from the nearest drawn (white) to the farthest (dark); the clear value black. The <code>view</code> line names the range: <code>depth 2.67..86.0 m, log scale, near white</code></td></tr>
+<tr><td>depth in a capture that names no camera (written before #1176), and a shadow map’s layer (a light’s view, linear already)</td><td>grey stretched over the stored depths the frame drew, near white, the clear value black: <code>depth 0.96265..0.99894 stretched</code></td></tr>
+<tr><td>one or two float channels</td><td>grey, or red and green, as stored in 0..1; a measure past 1 (a distance in metres) on a log scale, so a far sky doesn’t black out the rest; centred on mid-grey when a value is negative</td></tr>
+<tr><td>integer ids (the style mask, a u32 target)</td><td>a colour each, spaced round the hue circle; id 0 black</td></tr>
+</tbody>
+</table>
+</div>
+<p>The pass is named as <code>--passes</code> lists it (<code>Scene</code>, <code>Bloom</code>, <code>Shadow cascade 1</code>, <code>Bloom (2)</code> for the second pass of that name), or by an image’s file name (<code>05-hdr_scene.exr</code>). A pass that writes several images gives its first. <code>--target &lt;id&gt;</code> picks another (<code>--target depth</code>), and <code>--step &lt;step&gt;</code> picks one of bloom’s <code>threshold</code>, <code>down</code> and <code>up</code>. <code>--raw</code> copies the stored file (an EXR stays an EXR). <code>--all -o &lt;dir&gt;</code> writes every image of the capture.</p>
+<h3 id="flint-frame-open"><a class="header" href="#flint-frame-open"><code>flint frame open</code></a></h3>
+<p><code>flint frame open &lt;capture&gt;</code> is the frame debugger: a window with the passes as a tree, the selected pass’s image (zoom, pan, a texel readout, channel, exposure and depth range, an A/B wipe against the pass before or the finished frame), its draws as a table linked by entity across passes, and the frame’s CPU phases, GPU passes and frame history along the bottom (<a href="../guides/frame-debugger.html">The Frame Debugger</a>).</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--pass &lt;name&gt;</code></td><td>Open on this pass (<code>Scene</code>, <code>Bloom (2)</code>); else the finished frame. A name the capture lacks is refused before any window, naming the nearest</td></tr>
+<tr><td><code>--target &lt;id&gt;</code></td><td>Open on this of the pass’s images (<code>depth</code>)</td></tr>
+<tr><td><code>--entity &lt;name&gt;</code></td><td>Select this entity (any part of its name): its draws are marked in every pass</td></tr>
+<tr><td><code>--wipe previous</code>, <code>--wipe final</code></td><td>Open with an A/B wipe against the previous pass’s image or the finished frame</td></tr>
+<tr><td><code>--screenshot &lt;png&gt;</code></td><td>Draw one frame of the window into a PNG and exit, with no window; <code>--json</code> answers <code>{"written": [path]}</code>. Without it the command is a window and refuses <code>--json</code></td></tr>
+<tr><td><code>--width</code>, <code>--height</code></td><td>The window’s size in points (1600 x 1000); a screenshot’s in pixels</td></tr>
+<tr><td><code>--scale &lt;x&gt;</code></td><td>A screenshot’s pixels per point</td></tr>
+<tr><td><code>--replay</code></td><td>Draw the frame again as it opens (R in the window): needs the capture’s <code>replay/</code>, the scene and a GPU</td></tr>
+<tr><td><code>--draws &lt;n&gt;</code>, <code>--hide &lt;name&gt;</code>, <code>--skip &lt;pass&gt;</code>, <code>--outline &lt;name&gt;</code></td><td>Replay it with a pass stopped after N draws (the <code>--pass</code> shown when it is a shadow layer, <code>Style mask</code> or <code>Style albedo</code>, else the scene pass), without an entity, without a pass, with an entity’s pixels outlined (each implies <code>--replay</code>; <code>--hide</code> and <code>--skip</code> repeat). A screenshot waits for the replay</td></tr>
+<tr><td><code>--scene &lt;file&gt;</code>, <code>--schemas &lt;dir&gt;</code></td><td>The replay’s scene, when it isn’t where the capture says, and its schema directories</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="flint-frame-replay"><a class="header" href="#flint-frame-replay"><code>flint frame replay</code></a></h3>
+<p><code>flint frame replay &lt;capture&gt;</code> draws a captured frame again (<a href="../guides/frame-debugger.html#replaying-a-frame">Replaying a frame</a>): the authored scene loaded as <code>flint render</code> loads it, the captured world laid over it by entity name, the renderer’s state put back, no game step run. It writes the replayed frame as a capture, which every other <code>frame</code> view reads, and says whether its final image and its scene pass’s image are byte-identical with the captured ones, or in how many pixels they differ and what the capture draws fresh. A style’s history the capture holds (#1136) is handed back before the draw, and a <code>history:</code> line says, for each part, whether the style took it or drew fresh and why. Each asset is checked against its recorded hash; a missing or changed one is named and the frame still drawn. A capture with no <code>replay/</code> is refused, saying so. <code>--json</code> carries <code>identical</code>, <code>final</code> and <code>scene</code> (<code>pixels</code>, <code>differing</code>), <code>pass</code> (the stepped pass’s own images, summed, when it isn’t the scene’s) and <code>pass_draws</code> (how many draws the capture’s stepped pass has), <code>assets</code> (each <code>same</code>, <code>moved</code>, <code>changed</code> or <code>missing</code>), <code>notes</code>, <code>fresh_only</code>, <code>history</code> (those lines), <code>refused</code> and <code>skippable</code>; with <code>--draw-times</code>, <code>draw_times</code> (<code>timed</code>, <code>drawn</code>, <code>frames</code>, <code>costliest</code>, <code>by_kind</code>), and with <code>--overdraw</code>, <code>overdraw</code> (<code>pixels</code>, <code>empty</code>, <code>max</code>, <code>max_at</code>, <code>mean</code>, <code>over_4</code>, the two images’ files).</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--out &lt;dir&gt;</code></td><td>Where the replay goes (default: beside the capture, <code>&lt;name&gt;.replay.flintframe</code>)</td></tr>
+<tr><td><code>--draws &lt;n&gt;</code></td><td>Stop a pass after its first N draws, counted as <code>flint frame show --draws --pass &lt;name&gt;</code> lists them: the scene pass, or the one <code>--pass</code> names</td></tr>
+<tr><td><code>--pass &lt;name&gt;</code></td><td>The pass <code>--draws</code> steps (#1204): <code>Scene</code> (the default), <code>Shadow cascade 0</code> to <code>2</code>, <code>Spot shadow</code>, <code>Style mask</code> or <code>Style albedo</code>. Every other pass draws whole; a shadow layer’s grass isn’t counted. Another name is refused before the scene loads, naming these</td></tr>
+<tr><td><code>--hide &lt;name&gt;</code></td><td>Draw the frame without this entity in any pass (repeatable)</td></tr>
+<tr><td><code>--skip &lt;pass&gt;</code></td><td>Draw the frame without this pass: <code>Shadows</code>, <code>SSAO</code>, <code>Volumetric</code>, <code>Bloom</code>, <code>FXAA</code>, <code>Fog veil</code>, or a style’s (repeatable). The text answer lists what this capture takes</td></tr>
+<tr><td><code>--outline &lt;name&gt;</code></td><td>Mark this entity’s pixels with the selection outline</td></tr>
+<tr><td><code>--draw-times</code></td><td>Time each scene pass draw on the GPU (#1203): a timestamp before and after it inside the pass, in frames drawn before the captured one (2,048 draws a frame). Each draw’s <code>gpu_ms</code> is in the replay’s manifest, and the answer lists the costliest and the cost by kind. Needs an adapter with timestamps inside passes; without them it says so in <code>refused</code></td></tr>
+<tr><td><code>--overdraw</code></td><td>Add the <code>Overdraw</code> pass after the scene’s (#1203): how many draws shade each pixel (<code>overdraw_count</code>) and its heat map (<code>overdraw</code>; each colour twice the draws of the last, 1 to 31+). The answer gives the mean, the most and where, and the share over 4. Neither flag changes the frame’s pixels</td></tr>
+<tr><td><code>--scene &lt;file&gt;</code></td><td>The scene, when it isn’t where the capture says (found as recorded, else under the capture folder’s parents)</td></tr>
+<tr><td><code>--schemas &lt;dir&gt;</code></td><td>Schema directories, as <code>flint render</code> takes them</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="capture-versions"><a class="header" href="#capture-versions">Capture versions</a></h3>
+<p>A manifest carries an integer <code>version</code> (ADR 0126). <code>flint frame</code> reads its own version and every older one. A field it doesn’t know is ignored, and one an older capture lacks is defaulted. A newer capture is refused, naming both versions: <code>this is a version 2 capture, and this flint reads version 1 and older: read it with a newer engine</code>.</p>
+<h2 id="the-profile-command"><a class="header" href="#the-profile-command">The <code>profile</code> Command</a></h2>
+<pre><code class="language-bash">flint-player flint-examples/hitch_metronome.scene.toml --trace-on-hitch   # make one (traces/)
+flint profile explain traces/hitch_metronome-hitch-t3.000.json      # why the worst frame was slow
+flint profile explain out.json hitch                 # the hitch it was saved for, else the worst
+flint profile frame out.json 412 --min-ms 0.2        # that frame's scope tree
+flint profile top out.json --sort self --thread main --frames 400..500
+flint profile diff before.json after.json            # what moved, and what the spread explains
+</code></pre>
+<p><code>flint profile</code> reads a scope trace: the Chrome trace-event JSON that <code>flint-player --trace</code>, <code>--trace-on-hitch</code>, Shift+F3 and a frame capture’s <code>trace.json</code> hold (<a href="../guides/profiling.html#recording-a-trace">Recording a trace</a>). It reads only that file: no GPU, no scene, no schemas. A frame is named by the trace’s own frame index, the <code>frame</code> each scope carries, which Perfetto shows in its args; <code>worst</code> is the longest frame, and <code>hitch</code> the hitch the file means: for a <code>--trace-on-hitch</code> file the one it was saved for (the hitch at the game time its <code>reason</code> names, else the last on the <code>hitches</code> track), for any other the worst the detector found. The profiler tab of <code>flint frame open</code> opens a trace on the same frame. Every view answers <code>--json</code> with one document carrying the numbers its text shows. A trace of a newer version than the reader knows is refused, naming both.</p>
+<h3 id="flint-profile-explain"><a class="header" href="#flint-profile-explain"><code>flint profile explain</code></a></h3>
+<pre><code class="language-text">frame 525 took 107.28 ms (median 4.57): stall.rhai:on_update 100.09 ms against its median 0.032, +100.06 of the frame's +102.71 ms excess
+  inside tick &gt; run_scripts &gt; script::update &gt; script::on_update &gt; script::call (flint-examples/scripts/stall.rhai) on main
+  the hitch detector: script stall.rhai:on_update 100.1 ms (judged 108.33 ms against 4.17)
+</code></pre>
+<p>The first lines are the answer. The frame (the worst, unless one is named) is held against the trace’s <strong>normal frames</strong>: every frame but the look-back’s first and last (whose scopes may be cut), the hitches the detector found, and any over twice the median frame. Each scope’s time in the frame is compared with its median over those, a frame it didn’t run in counting 0. The answer is found by walking down the frame thread’s tree from the frame’s excess: at each level the walk goes into the child with the largest excess while that child carries at least half its parent’s, so it stops at the deepest scope that still explains the frame, not at <code>tick</code>, which every excess is inside.</p>
+<ul>
+<li>A scope that ran in no normal frame says so: <code>import_model (models/whale.glb) 30.00 ms ran only here</code>.</li>
+<li>When no outermost scope carries the excess, the time was outside any scope, and the phases say where: <code>no scope covers the +40.00 ms excess; the acquire phase took 40.50 ms against its median 0.50</code>, with <code>a wait, not work</code> for <code>acquire</code> and <code>present</code>.</li>
+<li>When the scope found spreads its excess over children too small to carry half each, the answer says so and names <code>flint profile frame</code> to see them.</li>
+</ul>
+<p>Below the answer: the phases against their medians, a table of scopes by <strong>self excess</strong> (the time in a scope less its children’s, over its median, so the culprit is the first row and its ancestors follow), with <code>ran in</code> counting the normal frames each ran in, the scopes that ran in no normal frame, and the frame’s notes. A scope with text detail is counted by its detail too (<code>script::call (scripts/stall.rhai)</code>), so one scope at many files reads as many.</p>
+<h3 id="flint-profile-frame"><a class="header" href="#flint-profile-frame"><code>flint profile frame</code></a></h3>
+<pre><code class="language-text">main: 103.90 ms in its outermost scopes
+  scope                                                   ms  share  self ms  calls
+  tick                                                101.15  97.2%    0.082      1
+    run_scripts                                       100.47  96.6%    0.056      1
+      script::update                                  100.41  96.5%    0.006      1
+        script::on_update                             100.18  96.3%    0.011      1
+          script::call (flint-examples/scripts/stall.rhai)  100.07  96.2%    0.008      1
+            stall.rhai:on_update                      100.06  96.2%   100.06      1
+    (16 more under the threshold)                       0.34   0.3%
+</code></pre>
+<p>One frame’s scopes, thread by thread, indented, each with its ms, its share of the frame and its self time. Siblings of one name under one parent are one row with their call count. <code>--min-ms</code> (default 0.05) leaves short scopes out, and each parent says how many it left out and their time. Then the frame’s phases, its GPU passes and its notes. <code>--thread</code> keeps one thread.</p>
+<h3 id="flint-profile-top"><a class="header" href="#flint-profile-top"><code>flint profile top</code></a></h3>
+<p>Every scope over the trace: calls, total, self, mean per frame (the total over every frame in range, so it reads against the frame’s budget), the worst single call and the frame it was in. <code>--sort total|self|worst|calls</code> (default total), <code>--limit</code> (20), <code>--thread</code>, <code>--frames 400..500</code> (or <code>400..</code>, <code>..500</code>, one frame), and <code>--by-detail</code> to count a scope with text detail by its detail as well. A scope inside one of its own name counts once in a total.</p>
+<h3 id="flint-profile-diff"><a class="header" href="#flint-profile-diff"><code>flint profile diff</code></a></h3>
+<pre><code class="language-text">frame: mean 3.79 -&gt; 16.43 ms (+12.64), p90 3.79 -&gt; 41.29 (+37.50), over 14 and 14 frames
+  the frame time's delta is inside its own spread (+-15.14 ms, 2 standard errors): run both again before believing it
+
+ms a frame, by the size of the mean's delta:
+  scope      a mean  b mean  delta  a p90  b p90  delta p90
+  encode_to    0.40    0.90  +0.50   0.40   0.90      +0.50
+  render       0.80    1.30  +0.50   0.80   1.30      +0.50
+
+  10 scopes moved less than 2 standard errors of their frames' spread: --all lists them, marked ~
+</code></pre>
+<p>(The tests’ two hand-made traces: <code>b</code> has three hitches in sixteen frames, which make its mean frame four times <code>a</code>’s and are still inside the spread, while <code>encode_to</code>’s steady half millisecond is not.)</p>
+<p>Each scope’s time a frame in two traces (every frame but each trace’s first and last, a frame it didn’t run in counting 0): its mean and p90 in each, and the deltas, largest first. Two runs of one build never match exactly, so a delta under twice the standard error of the two means (the frames’ own spread) is left out and counted, and <code>--all</code> lists it marked <code>~</code>; a scope in one trace only says <code>only in a</code> or <code>only in b</code>. The frame time’s own line says when its delta is inside its spread: <code>run both again before believing it</code>. A hitch in one trace is a large mean over few frames, and usually inside the spread for that reason. A note says when the two traces’ scenes, builds, adapters or backends differ.</p>
 <h2 id="the-play-command"><a class="header" href="#the-play-command">The <code>play</code> Command</a></h2>
 <p>Launch a scene as an interactive first-person experience with physics:</p>
-<pre><code class="language-bash">flint play demo/phase4_runtime.scene.toml
+<pre><code class="language-bash">flint play flint-examples/phase4_runtime.scene.toml
 flint play levels/tavern.scene.toml --schemas schemas --fullscreen
+# in a game whose flint.toml names `scene = "scenes/main.scene.toml"`: no argument
+flint play
+# a small companion window in a corner that stays up and leaves the keyboard alone
+flint play scenes/body.scene.toml --width 480 --height 480 --position 1400,560   --borderless --always-on-top --no-activate
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -233,52 +626,144 @@ flint play levels/tavern.scene.toml --schemas schemas --fullscreen
 <tr><th>Flag</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--schemas &lt;path&gt;</code></td><td>Path to schemas directory (repeatable; later paths override earlier). Default: <code>schemas</code></td></tr>
+<tr><td><code>--schemas &lt;path&gt;</code></td><td>Schema directory (repeatable; later paths override earlier). Without it: the project’s <code>flint.toml</code> <code>schemas</code>, else <code>schemas/</code> in the working directory, beside the scene and one level up (<a href="#common-flags">Common Flags</a>)</td></tr>
 <tr><td><code>--fullscreen</code></td><td>Launch in fullscreen mode</td></tr>
+<tr><td><code>--width &lt;px&gt;</code> / <code>--height &lt;px&gt;</code></td><td>Initial window size in physical pixels (default <code>1280</code>x<code>720</code>; ignored with <code>--fullscreen</code>). A narrow or square window keeps the camera’s aspect: it shows less to the sides, never a stretched scene</td></tr>
+<tr><td><code>--position &lt;x,y&gt;</code></td><td>Put the window’s outer top-left corner here, in physical desktop pixels. Negative values reach a monitor left of or above the main one; write them with <code>=</code> (<code>--position=-1920,0</code>). Default: wherever the system puts it</td></tr>
+<tr><td><code>--borderless</code></td><td>No title bar or frame. Esc still exits (unless the game binds it) and Alt+F4 still closes it</td></tr>
+<tr><td><code>--always-on-top</code></td><td>Keep the window above other windows</td></tr>
+<tr><td><code>--no-activate</code></td><td>Open without taking the keyboard from the window that has it, for a companion window beside a terminal. Clicking the window still focuses it. Not with <code>--fullscreen</code>, whose path takes the foreground on Windows</td></tr>
 <tr><td><code>--input-config &lt;path&gt;</code></td><td>Input config overlay path (highest priority, overrides all other layers)</td></tr>
+<tr><td><code>--save-dir &lt;dir&gt;</code></td><td>Keep this run’s save data in <code>&lt;dir&gt;</code>, as <code>&lt;dir&gt;/&lt;slot&gt;.toml</code>, and read no other save. Without it: <code>&lt;config&gt;/&lt;game id&gt;/saves/</code> under the OS user directory, or the project’s <code>save/</code> for a game with no id (see <a href="../concepts/scripting.html#where-saves-live">Where saves live</a>). Also on <code>flint-player</code></td></tr>
 <tr><td><code>--music-volume &lt;f32&gt;</code></td><td>Initial gain for the <code>music</code> mixer bus</td></tr>
 <tr><td><code>--sfx-volume &lt;f32&gt;</code></td><td>Initial gain for the <code>sfx</code> mixer bus</td></tr>
 <tr><td><code>--gpu &lt;name&gt;</code></td><td>GPU adapter to use (case-insensitive substring, e.g. <code>NVIDIA</code>). See <a href="#gpu-selection">GPU Selection</a></td></tr>
 <tr><td><code>--list-gpus</code></td><td>Print available GPU adapters and exit</td></tr>
+<tr><td><code>--list-keys</code></td><td>Print the debug keys after the scene’s input layers (each key, action, owner, what it does, when it acts, and any the game’s bindings take) and exit. F1 shows the same in a running game (<a href="../concepts/physics-and-runtime.html#debug-keys">Debug Keys</a>)</td></tr>
+<tr><td><code>--json</code></td><td>With <code>--list-keys</code>: the table as JSON, for agents. Under <code>flint play</code> this is flint’s global <code>--json</code>, so it may come before <code>play</code> too, and without <code>--list-keys</code> it is refused as for any window command; <code>flint-player</code> takes its own, only with <code>--list-keys</code></td></tr>
+<tr><td><code>--style &lt;name[:k=v,...]&gt;</code></td><td>Turn a registered style on over the scene’s post-processing, as <code>flint render --style</code> does: <code>ascii</code>, <code>ascii:cell=12,ramp=blocks</code>, <code>ascii:off</code> (off everywhere, entities’ own included, #376). Repeatable; a later word wins. Written over every scene again after a transition, so it survives them (#328)</td></tr>
+<tr><td><code>--style-time &lt;s&gt;</code></td><td>Hold the post time animated styles see (shared with the ocean, grain, the tear and the reality styles) at this many seconds</td></tr>
+<tr><td><code>--motion-hold &lt;rate&gt;</code></td><td>Motion on twos for the whole frame (#405): every entity’s drawn position and pose, and the post time styles read, change only this many times a second (12 = on twos at 24 fps). Over every scene’s <code>[post_process] motion_hold</code>, kept through transitions. See <a href="../concepts/stylize-passes.html#motion-on-twos">Motion on twos</a></td></tr>
+<tr><td><code>--expression-timeline &lt;file&gt;</code></td><td>Play expression states from a JSON timeline on the game clock, for scripts’ <code>expression()</code> and <code>on_expression</code> (see <a href="../concepts/scripting.html#expression-api">Expression API</a>)</td></tr>
+<tr><td><code>--expression-listen &lt;ip:port&gt;</code></td><td>Take expression states as newline-delimited JSON over TCP at a loopback address, e.g. <code>127.0.0.1:7777</code>. Off unless given. It opens once the first frame is presented (until then a connect is refused) and says so in one <code>listen</code> line (<a href="../concepts/scripting.html#expression-api">Expression API</a>, #584)</td></tr>
+<tr><td><code>--log-format &lt;text|json&gt;</code></td><td>How the player writes what it says, to stderr: <code>text</code> (default) or <code>json</code>, one object a line with <code>timestamp</code>, <code>level</code>, <code>target</code>, <code>message</code> and the event’s fields (#716)</td></tr>
+<tr><td><code>--quiet</code></td><td>Say only warnings, errors and what a flag asked for (<code>--perf</code>’s lines, the <code>--exit-after</code> report, <code>--inspect-listen</code>’s and <code>--expression-listen</code>’s opening): no load summary, controls line or transitions</td></tr>
+<tr><td><code>--inspect-listen &lt;ip:port&gt;</code></td><td>Answer questions about the live world at a loopback address, e.g. <code>127.0.0.1:7878</code>: <code>flint query --attach</code> and <code>flint entity show --attach</code> ask it. Off unless given (<a href="#asking-a-running-game">Asking a running game</a>)</td></tr>
+<tr><td><code>--dump-world &lt;file&gt;</code></td><td>Write the world as JSON at <code>--dump-world-at</code> times, each entity <code>--dump-query</code> picks with its components’ values (<a href="#asking-a-running-game">Asking a running game</a>)</td></tr>
+<tr><td><code>--dump-world-at &lt;secs&gt;</code></td><td>Game times for <code>--dump-world</code>, repeatable or comma separated (<code>1,2.5</code>), each taken on the first frame at or after it. Default: <code>--exit-after</code>’s time, else the first frame</td></tr>
+<tr><td><code>--dump-query &lt;query&gt;</code></td><td>Which entities <code>--dump-world</code> writes, in <a href="../concepts/queries.html">query</a> grammar. Default <code>entities</code>, all of them</td></tr>
 </tbody>
 </table>
 </div>
 <p><code>--music-volume 0</code> is the quickest way to audition a scene’s sound design
 without its score. See <a href="../concepts/audio.html#mixer-buses">Audio: Mixer Buses</a>.</p>
-<p>The standalone <code>flint-player</code> binary takes the same flags plus <code>--msaa &lt;1|4&gt;</code>
-(default <code>1</code>) for multisample anti-aliasing of the scene passes; <code>flint play</code>
-does not expose <code>--msaa</code>. Its <code>--procgen-defer</code> shows placeholders for a
-scene’s procgen assets at once and generates them over the following frames
-instead of during load (see <a href="../concepts/procgen.html#specs-in-scenes">Specs in Scenes</a>).</p>
+<h3 id="what-the-player-says"><a class="header" href="#what-the-player-says">What the player says</a></h3>
+<p>Everything the player says goes through one log on stderr (#716); stdout is
+left for what a flag asks it to answer (<code>--list-gpus</code>). Each line has a
+target naming what it is about: <code>load</code>, <code>transition</code>, <code>perf</code> (the line
+<code>--perf</code> prints every 10 s), <code>report</code> (the exit report), <code>script</code>, <code>input</code>,
+<code>music</code>, <code>player</code> (debug keys, looks, bundles), <code>inspect</code> (<code>--inspect-listen</code>,
+<code>--dump-world</code>) and <code>listen</code> (<code>--expression-listen</code>’s socket opening). A scene coming up says
+two lines, one for what it loaded and one for the controls it binds:</p>
+<pre><code class="language-text">INFO load: Loaded showcase_game/levels/tavern_hub.scene.toml: 36 entities, 1 model, 3 procgen assets, 15 scripts, 3 skeletal clips, 10 sounds in 6346 ms; no warnings
+INFO input: Controls: interact E, jump Space, move_backward S, move_forward W, move_left A, move_right D, pause Escape, sprint LShift | mouse look, F1 debug keys
+</code></pre>
+<p>The <code>2d</code> template (<code>flint init x --template 2d</code>) has no character controller
+and moves with WASD from its script, so it says
+<code>Controls: move_backward S, move_forward W, move_left A, move_right D, toggle_help H | Esc cursor/exit, F1 debug keys</code>.
+The player’s other keys are the debug-key table’s, which the key named
+there lists over the game (F1 unless <code>[debug_keys]</code> moves it, #717).
+The summary counts the engine’s own warnings and quotes the first three; a
+library’s (the GPU driver’s, a gamepad mapping) is shown as it happens and
+left out of the count.</p>
+<p>The controls are the bound actions the scene uses: those the game’s input
+config (and <code>--input-config</code>) names, those a loaded script spells as a
+string (<code>is_action_pressed("move_left")</code>, <code>action == "jump"</code> in <code>on_action</code>,
+and <code>interact</code> for a script with <code>on_interact</code>), and the character
+controller’s walk, jump and sprint when the scene has one. A built-in action
+nothing uses (<code>fire</code> in a racing game) is left out. It is said again after a
+transition that changes it. Each
+file a load reads is a <code>debug</code> line of target <code>load</code>, counted into the
+summary: <code>RUST_LOG=load=debug</code> lists them all again. <code>RUST_LOG</code> replaces the
+filter whole, under either format; the default is
+<code>warn,load=info,transition=info,perf=info,report=info,script=info,input=info,music=info,player=info,inspect=info,listen=info</code>.
+An agent reading a run takes <code>--log-format json</code> and reads one object a line:</p>
+<pre><code class="language-bash">flint-player scenes/race.scene.toml --exit-after 5 --log-format json 2&gt; run.jsonl
+</code></pre>
+<p>A game binary that embeds <code>PlayerApp</code> gets the same with
+<code>flint_player::logging::init(&amp;LogArgs::default())</code>, or adds
+<code>flint_player::logging::tally_layer()</code> to a subscriber of its own for the
+summary’s counts.</p>
+<p>The standalone <code>flint-player</code> binary is the same player: both flatten one
+set of flags (<code>flint_player::PlayerArgs</code>) and launch through one function
+(<code>flint_player::launch</code>), so their <code>--help</code> differs only by <code>flint-player</code>’s
+<code>--bundle &lt;file&gt;</code>, which plays a game bundle made by <code>flint bundle</code> (#705).
+Every flag below, the capture and quality ones included, works on either, and
+a scene plays the same under both. Among them: <code>--msaa &lt;1|4&gt;</code> (default <code>1</code>)
+for multisample anti-aliasing of the scene passes, <code>--render-scale</code> and
+<code>--quality</code>, <code>--vsync off|mailbox|fifo</code>, <code>--frame-latency 1..3</code> and
+<code>--no-pacing</code> for how frames reach the display (#1149: each over its old
+variable, <code>FLINT_VSYNC</code>, <code>FLINT_FRAME_LATENCY</code> and <code>FLINT_PACING</code>, which are
+read only when the flag isn’t given), and <code>--procgen-defer</code>, which shows placeholders for a scene’s
+procgen assets at once and generates them over the following frames instead
+of during load (see <a href="../concepts/procgen.html#specs-in-scenes">Specs in Scenes</a>).</p>
 <h3 id="player-screenshots-hud-included"><a class="header" href="#player-screenshots-hud-included">Player Screenshots (HUD included)</a></h3>
 <p><code>flint render</code> is headless and never runs scripts, so it cannot show a
-script-drawn HUD. The standalone <code>flint-player</code> can capture the frame it
-actually presents — scene <em>and</em> egui overlay — and exit on its own, which
+script-drawn HUD. The player (<code>flint play</code> or the standalone <code>flint-player</code>)
+can capture the frame it actually presents — scene <em>and</em> egui overlay — and exit on its own, which
 makes it the tool for verifying <code>on_draw_ui</code> output:</p>
-<pre><code class="language-bash">flint-player scenes/race.scene.toml --schemas engine/schemas --schemas schemas   --width 1280 --height 720   --screenshot renders/hud.png --screenshot-at 6 --exit-after 6.5
+<pre><code class="language-bash">flint-player scenes/race.scene.toml   --width 1280 --height 720   --screenshot renders/hud.png --screenshot-at 6 --exit-after 6.5
 </code></pre>
 <p>With <code>--screenshot</code>, <code>--exit-after</code> or <code>--input-script</code>, the run is a capture
 and ignores the real keyboard, mouse and pads, so a stray scroll over its
 window can’t change the shot. Only the input script drives it (see
 <a href="../concepts/input-gates.html#during-a-capture">input gates</a>).</p>
+<p>A run that asks for a screenshot either writes it or fails (#639). A read-back
+or save that fails is warned about and tried again on the next frames (up to
+30), and <code>--exit-after</code> waits for those retries. If the file still isn’t on
+disk when the run ends, the player prints <code>Error: --screenshot &lt;path&gt; was  never written: &lt;why&gt;</code> and exits with status 1. The reason can be the failure,
+or that the run ended before <code>--screenshot-at</code>. With <code>--screenshot-every</code>, a
+lost frame fails the run the same way. A player that fails to start (no GPU
+adapter, no window) also exits 1 now, from <code>flint play</code> too.</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Flag</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--width &lt;px&gt;</code> / <code>--height &lt;px&gt;</code></td><td>Initial window size in physical pixels (default <code>1280</code>x<code>720</code>; ignored with <code>--fullscreen</code>)</td></tr>
 <tr><td><code>--screenshot &lt;path&gt;</code></td><td>Write a PNG of the presented frame (scene + HUD). Parent directories are created</td></tr>
 <tr><td><code>--screenshot-at &lt;secs&gt;</code></td><td>Game time at which to capture: the first frame whose clock reaches this value (default <code>0</code>, the first frame)</td></tr>
 <tr><td><code>--screenshot-every &lt;secs&gt;</code></td><td>Keep capturing every N seconds after <code>--screenshot-at</code> until exit; files are numbered <code>hud_0001.png</code>, <code>hud_0002.png</code>, … next to <code>--screenshot</code></td></tr>
 <tr><td><code>--exit-after &lt;secs&gt;</code></td><td>Exit once game time reaches this value, printing the average frame time and the average draw calls, entity draws, culled draws and triangles per frame (both skip the first 2 s)</td></tr>
-<tr><td><code>--frame-step &lt;secs&gt;</code></td><td>Advance the clock exactly this much per frame, whatever the wall time</td></tr>
+<tr><td><code>--frame-step &lt;secs&gt;</code></td><td>Advance the clock exactly this much per frame, whatever the wall time. With <code>--screenshot-every</code> the same build on the same machine writes byte-identical frames run after run (grass included since #341). egui’s clock steps with it, so a menu opening animates the same on every run. It seeds scripts’ <code>random()</code> too (below)</td></tr>
+<tr><td><code>--seed &lt;n&gt;</code></td><td>Seed scripts’ <code>random()</code> and <code>random_range()</code>: one sequence, shared by every script in the order they run, the same every run. <code>--frame-step</code> seeds it on its own with the seed <code>flint render --scripts</code> uses, so a stepped player run and a scripted render draw the same numbers; <code>--seed</code> names another. Without either the sequence starts from the clock, once, so runs differ but no two draws repeat (#580). A script can reseed it itself with <code>seed_random(n)</code>. The web page takes <code>?seed=</code></td></tr>
+<tr><td><code>--pixels-per-point &lt;f32&gt;</code></td><td>Draw point-sized things (ASCII cells, egui panels, the HUD) at this scale instead of the window’s, so a capture is the same on any display. <code>2</code> at 3840x2160 lays the frame out as 1920x1080 points</td></tr>
+<tr><td><code>--look &lt;name|path&gt;</code></td><td>Play every scene under a look, merged over its <code>[post_process]</code> (and over the look the scene names) as <code>flint render --look</code> merges it: a built-in (<code>flint render --look help</code> lists them) or a <code>styles/&lt;name&gt;.look.toml</code></td></tr>
 <tr><td><code>--input-script &lt;file&gt;</code></td><td>Play timed keys, typed text, axes, gamepad buttons, the wheel and the mouse, one event per line (below). Scripted keys reach egui and the debug keys too, so <code>2.0 tap F2</code> opens the stats overlay</td></tr>
 <tr><td><code>--stats</code></td><td>Open the F2 rendering stats overlay from the first frame. F2 still closes it</td></tr>
 <tr><td><code>--perf</code></td><td>Print a perf line every 10 s: frame p50/p99/max, each phase’s CPU time (mean/max), each pass’s GPU time where the adapter can time, draws and triangles. The same line the web page’s <code>?perf=1</code> copies, so a desktop and a browser can be set side by side</td></tr>
+<tr><td><code>--load-report</code></td><td>Print a table for each load, the start-up, every scene transition and every chunk (#1092): each stage’s ms, share of the load and count (scene read, window, GPU device, audio device, renderer, procgen, models, textures, pipelines, scripts, <code>on_init</code>, physics, audio, the first frame…), what no stage named, and the five slowest assets by name. <code>--perf</code> prints it too (<a href="../guides/profiling.html#load-time">Load time</a>)</td></tr>
+<tr><td><code>--perf-report &lt;file&gt;</code></td><td>With <code>--exit-after</code>: write what the <code>[perf]</code> lines print as JSON when the run ends (#1093), plus each phase’s and script’s mean and max over the run, the GPU’s passes as spreads, the hitch counts and the machine (adapter, backend, present mode, size, build profile, engine commit). Records every frame, times scripts and turns GPU timing on. <code>scripts/perf-compare.py</code> compares two (<a href="../guides/profiling.html#comparing-two-runs">Comparing two runs</a>)</td></tr>
+<tr><td><code>--no-hot-reload</code></td><td>Don’t watch the game’s files: scripts, UI documents, user styles, glyph sets and palettes load once and never reload, and nothing polls the disk (#633)</td></tr>
+<tr><td><code>--capture-frame-at &lt;secs&gt;</code></td><td>Capture the frame at this game time for the frame debugger (#1086): a <code>&lt;scene&gt;-t&lt;secs&gt;.flintframe/</code> folder under <code>--capture-dir</code> with every pass’s image, the frame’s passes, draws and GPU times, the frame history around it and what a replay needs. Repeatable. With <code>--frame-step</code> two runs write the same folder apart from its timings. The run exits 1 when a time is never reached or a capture can’t be written (<a href="../guides/profiling.html#capturing-from-the-running-player">Capturing from the running player</a>)</td></tr>
+<tr><td><code>--capture-on-hitch[=N]</code></td><td>Capture the frame after each of the run’s first N hitches past the start (default 1). Hitches in the first 2 s of game time are passed over, as the exit report and <code>--max-hitches</code> set them apart (#1207); the first one passed over is said on the console. A hitch is over by the time it is found, so the capture is the next frame, and the manifest’s <code>cpu</code> holds the hitch, its cause and the frame history around it. Turns the frame history and script timing on, as <code>--hitch-log</code> does</td></tr>
+<tr><td><code>--capture-on-hitch-startup</code></td><td>Let <code>--capture-on-hitch</code> take the hitches of the first 2 s too, when the load is what you’re chasing. Needs <code>--capture-on-hitch</code></td></tr>
+<tr><td><code>--capture-dir &lt;dir&gt;</code></td><td>Where frame captures go: by default <code>captures/</code> at the project’s root. Shift+F2 and an input script’s <code>capture frame</code> write there too, and so does a <code>capture</code> line on <code>--expression-listen</code> (<a href="../concepts/scripting.html#asking-the-window-for-its-frame">Asking the window for its frame</a>)</td></tr>
+<tr><td><code>--record &lt;dir&gt;</code></td><td>Record the window’s frames as shown, scene and HUD, while the game plays (#583): <code>frame_000001.png</code>, … with <code>frames.jsonl</code> (each frame’s file, game time, wall seconds and Unix milliseconds, for lining a recording up with a transcript) and, at exit, <code>frames.ffconcat</code>, which plays them at the times they were shown: <code>ffmpeg -f concat -i frames.ffconcat -pix_fmt yuv420p out.mp4</code>. The frame never waits for a read-back: it copies the surface in its own encoder and a writer thread encodes and writes, so the scripts’ clock is the same recorded or not. If four frames are still on their way to the disk, the next due one is skipped and counted. The folder is made if it’s missing and refused if it already holds a <code>frames.jsonl</code>. Desktop only</td></tr>
+<tr><td><code>--record-fps &lt;fps&gt;</code></td><td>Frames a second for <code>--record</code> (default 8, at most 240), on the wall clock, or on game time under <code>--frame-step</code>, so a stepped run records the same frames every time</td></tr>
+<tr><td><code>--trace &lt;file&gt;</code></td><td>Record the engine’s scopes and write the last <code>--trace-seconds</code> of them to the file when the run ends (#1097): Chrome trace-event JSON with a track per thread, the frames, the phases, the GPU’s passes, the hitches and the engine’s notes, which <a href="https://ui.perfetto.dev">Perfetto</a> opens. Needs the recorder in the build: every debug build, or a release build with <code>--features trace</code> (<a href="../guides/profiling.html#recording-a-trace">Recording a trace</a>)</td></tr>
+<tr><td><code>--trace-seconds &lt;secs&gt;</code></td><td>How far back the recorder holds (default 5); <code>0</code> keeps the whole session, which grows without bound. Starts the recorder on its own, for Shift+F3</td></tr>
+<tr><td><code>--trace-on-hitch[=N]</code></td><td>Write a trace eight frames after each of the run’s first N hitches past the start (default 1), beside <code>--trace</code>’s file or in <code>traces/</code> at the project’s root</td></tr>
+<tr><td><code>--strict-scripts</code></td><td>Exit 1 when any script failed, to load, to compile or while running (#693). Without it script errors are still counted and <code>--exit-after</code> prints them, a line each with its count (<a href="../concepts/scripting.html#when-a-script-fails-while-running">When a script fails while running</a>)</td></tr>
 </tbody>
 </table>
 </div>
+<p>A stepped run is repeatable as long as its scripts are. <code>--frame-step</code> (or <code>--seed</code>) takes care of <code>random()</code>; a script that reads <code>timestamp()</code> still sees the wall clock. Two stepped runs of <a href="https://github.com/chrischaps/flint-examples/blob/main/seeded_stars.scene.toml"><code>flint-examples/seeded_stars.scene.toml</code></a>, which scatters a sky with <code>random()</code> every second, write byte-identical screenshots; before #635 every run drew its own sky:</p>
+<pre><code class="language-bash">flint-player flint-examples/seeded_stars.scene.toml --frame-step 0.0166667 \
+  --screenshot out/stars.png --screenshot-at 2.5 --exit-after 2.6            # the same PNG every run
+flint-player flint-examples/seeded_stars.scene.toml --frame-step 0.0166667 --seed 2 \
+  --screenshot out/stars_2.png --screenshot-at 2.5 --exit-after 2.6          # another sky, also every run
+</code></pre>
 <p>An input script plays its events at set game times. <code>#</code> starts a comment:</p>
 <pre><code class="language-text">0.0   down    KeyW               # hold a key (names as in input configs)
 2.5   up      KeyW
@@ -300,7 +785,20 @@ window can’t change the shot. Only the input script drives it (see
 9.5   tap     Enter
 10.0  look    40 -10             # raw mouse motion, for mouse-look
 10.5  look    300 0 1.5          # spread over 1.5 s
+11.0  capture frame              # capture the next frame for the frame debugger (#1086)
+11.5  screenshot shots/door.png  # the next frame drawn, scene and HUD, as a PNG (#1191)
+12.0  expect  door door.open == true          # ask the game (flint-query's conditions)
+12.0  wait    player transform.position.z &gt; 9 within 5   # hold what follows until it holds
 </code></pre>
+<p><code>expect</code> and <code>wait</code> ask the game rather than play into it: an <code>expect</code>
+once at its time, a <code>wait</code> every frame until it holds, holding back the
+lines after it (they then play that much later). A failed one is printed
+with the exit report and makes the run exit 1. Their forms (an entity’s
+field, <code>entities where</code>, <code>persist</code>, <code>log</code>, <code>event</code>, and <code>frame</code> for what the
+last frame drew) are in <a href="../guides/playtesting.html">Playtesting</a>, which is
+where they are most use. <code>screenshot &lt;file&gt;</code> writes the next frame drawn to
+the file (from the working directory, as <code>--screenshot</code>); one never written
+fails the run.</p>
 <p><code>pull</code> sets an analog button’s travel, as a real pad’s trigger sends it: a
 <code>gamepad_button</code> binding to <code>RightTrigger2</code> reads 0.6, not the 0 or 1 that
 <code>press</code> gives. It sets the value alone, so add a <code>press</code> and <code>release</code> too
@@ -310,7 +808,7 @@ axis of that name, which a button binding never reads.</p>
 and <code>MouseForward</code>. Pointer positions are physical window pixels, the same
 pixels a screenshot has, so a point read off a capture can be clicked in the
 next one. A glide moves the pointer a little every frame, as a hand would.</p>
-<p>The mouse takes the path a real one does (ADR 0082): egui first, then game
+<p>The mouse takes the path a real one does (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0082-input-script-mouse.md">ADR 0082</a>): egui first, then game
 extensions, then <code>InputState</code> and scripts. So a scripted click can press an
 egui button, drag between egui widgets or open a tooltip, and a click over a
 panel stays out of the world. The wheel goes the same way: turned over a
@@ -320,7 +818,7 @@ however coarse the frames: a button press or a wheel turn in the frame the
 pointer jumped (egui decides who gets a click or a scroll from where the
 pointer was the frame before), and any release in the frame of its press. A
 <code>click</code> therefore takes three frames: move, press, release.</p>
-<p>Keys take the path a real keyboard does too (ADR 0097). egui gets each one
+<p>Keys take the path a real keyboard does too (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0097-input-script-keys-reach-egui.md">ADR 0097</a>). egui gets each one
 as egui-winit would have made it, the key and, on a press, the character it
 types on a US layout (<code>KeyA</code> with Shift held types <code>A</code>; nothing while Ctrl is
 held). Shift, Ctrl, Alt and Super also send a <code>ModifiersChanged</code>, so egui
@@ -335,13 +833,93 @@ a real keyboard: extensions’ <code>on_window_event</code> never sees a scripte
 (winit’s <code>KeyEvent</code> can’t be built outside winit), so read keys in <code>on_key</code>
 to script them, and a scripted Esc doesn’t quit the player. The real cursor still moves the pointer if it crosses the window
 during a capture, so keep it outside.</p>
-<p><code>look</code> feeds raw mouse motion, what <code>mouse_delta_x()</code> / <code>mouse_delta_y()</code> read, at once or spread over the seconds given. As a real mouse’s motion, it reaches the game only while the cursor is captured and no egui field has focus (<a href="../concepts/input-gates.html">Cursor Capture and Input Gates</a>, ADR 0110). The script’s pad plays whether or not the window has focus. A real pad doesn’t.</p>
+<p><code>look</code> feeds raw mouse motion, what <code>mouse_delta_x()</code> / <code>mouse_delta_y()</code> read, at once or spread over the seconds given. As a real mouse’s motion, it reaches the game only while the cursor is captured and no egui field has focus (<a href="../concepts/input-gates.html">Cursor Capture and Input Gates</a>, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0110-capture-and-focus-gates.md">ADR 0110</a>). The script’s pad plays whether or not the window has focus. A real pad doesn’t.</p>
 <p>Times are <code>GameClock</code> seconds (what scripts see via <code>total_time()</code>), not
 wall-clock seconds since launch, so a capture lands on the same gameplay
 moment regardless of load time. The capture reads the swapchain back on the
 GPU, so it requires a surface that advertises <code>COPY_SRC</code>; on adapters that do
 not (some GL/Android surfaces) the player logs a warning and skips the
-screenshot rather than failing. <code>flint play</code> does not expose these flags.</p>
+screenshot rather than failing. <code>flint play</code> takes every one of these flags
+too (#705).</p>
+<h3 id="asking-a-running-game"><a class="header" href="#asking-a-running-game">Asking a running game</a></h3>
+<p>A screenshot shows what a run looks like; most gameplay bugs turn on what it
+<em>is</em>: where the player stands, whether the door is locked. Two flags let a
+run answer that (#713), both in the <a href="../concepts/queries.html">query</a> grammar
+<code>flint query</code> takes for a scene file, and both answered by the same code, so
+a query means the same thing whichever world it is asked of.</p>
+<p><strong>A dump at game times</strong>, for scripted runs. <code>--dump-world &lt;file&gt;</code> writes the
+entities <code>--dump-query</code> picks (all of them by default), each with its
+components’ values, on the first frame at or after each <code>--dump-world-at</code>
+time:</p>
+<pre><code class="language-bash">flint-player flint-examples/phase4_runtime.scene.toml --frame-step 0.0166667 \
+  --input-script flint-examples/walk_to_door.txt --exit-after 5 \
+  --dump-world out/world.json --dump-world-at 0.5,2.5,5 \
+  --dump-query "entities where archetype == 'player'"
+</code></pre>
+<p>prints <code>[dump] out/world.json at t=2.500s (frame 151): 1 entities</code> as each
+snapshot is written, and leaves (the second snapshot, shortened):</p>
+<pre><code class="language-json">{
+  "scene": "flint-examples/phase4_runtime.scene.toml",
+  "query": "entities where archetype == 'player'",
+  "snapshots": [
+    {
+      "at": 2.5,
+      "time": 2.5,
+      "frame": 151,
+      "entities": [
+        {
+          "id": 9,
+          "name": "player",
+          "archetype": "player",
+          "components": ["character_controller", "collider", "rigidbody", "script", "transform"],
+          "data": {
+            "transform": {"position": [-0.0073, 0.86, 4.2899], "rotation": [0, 0, 0], "scale": [1, 1, 1]},
+            "character_controller": {"height": 1.8, "move_speed": 5.0, "...": "..."}
+          }
+        }
+      ]
+    }
+  ]
+}
+</code></pre>
+<p>That run is the reason the dump exists: the input script holds W to walk to
+the front door at z = 10, and a screenshot at 5 s shows the door ahead
+under a <code>[E] Talk to Patron</code> prompt. The dump says the player stopped at
+z = 4.29 by 2.5 s and stayed there, 5.8 m short of the door. A dump of every
+entity (leave out <code>--dump-query</code>) says why: <code>tavern_table_3</code> stands at z = 5
+with a collider 0.8 m deep, so its near edge is at z = 4.6, and the player’s
+capsule is 0.3 m round. <code>patron_1</code>, 1.2 m away, is who the script’s <code>E</code>
+spoke to.</p>
+<p><code>time</code> is the frame’s game time and <code>at</code> the time asked for; <code>frame</code> counts
+the run’s frames from 1. The world is read after the frame’s scripts,
+physics, animation and procgen, and before <code>--exit-after</code>’s check, so a dump
+at the exit time is the run’s last world. The file is written whole again
+after each snapshot. A time the run never reaches fails it, as a screenshot
+does: <code>Error: --dump-world out/world.json: the run ended at t=3.200s, before  --dump-world-at 5</code>, exit 1. With no <code>--dump-world-at</code>, the world is dumped
+at <code>--exit-after</code>’s time, else on the first frame.</p>
+<p><strong>A live question</strong>, for a game you are playing or a long run.
+<code>--inspect-listen 127.0.0.1:&lt;port&gt;</code> opens a loopback socket (only 127.0.0.1
+or ::1 can listen; off unless given), and <code>--attach &lt;port&gt;</code> on <code>flint query</code>
+and <code>flint entity show</code> asks it instead of a file. What they print is what
+they print for a file, so a command line moves between the two by swapping
+<code>--scene</code> for <code>--attach</code>:</p>
+<pre><code class="language-bash">flint play flint-examples/phase4_runtime.scene.toml --inspect-listen 127.0.0.1:7878
+
+# in another terminal, while it runs
+flint query "entities where door.locked == true" --attach 7878
+flint entity show player --attach 7878
+flint query "entities where archetype == 'character'" --attach 7878 --data
+</code></pre>
+<p>Each answer says on stderr when in the run it was read
+(<code>live: flint-examples/phase4_runtime.scene.toml at t=12.483s (frame 749)</code>);
+stdout is the answer alone. The socket speaks one line of JSON each way, so a
+program can ask without <code>flint</code>: send <code>{"query": "entities", "data": true}</code>,
+<code>{"entity": "player"}</code>, or a bare query line, and read back
+<code>{"ok": true, "scene": ..., "time": ..., "frame": ..., "answer": ...}</code> or
+<code>{"ok": false, ..., "error": "Entity 'x' not found"}</code>. The network is read
+and written on threads of its own; the frame answers at most 16 questions,
+at the end of its update, and a question no frame answers within 10 s (a
+game stopped in a debugger) is answered with an error saying so.</p>
 <h3 id="player-controls-defaults"><a class="header" href="#player-controls-defaults">Player Controls (Defaults)</a></h3>
 <p>These are the built-in defaults. Games can override any binding via input config files (see <a href="../concepts/physics-and-runtime.html#input-system">Physics and Runtime: Input System</a>).</p>
 <div class="table-wrapper">
@@ -358,24 +936,24 @@ screenshot rather than failing. <code>flint play</code> does not expose these fl
 <tr><td>E</td><td>Interact with nearby object</td></tr>
 <tr><td>R</td><td>Reload</td></tr>
 <tr><td>1 / 2</td><td>Select weapon slot</td></tr>
-<tr><td>Escape</td><td>Release cursor / Exit</td></tr>
+<tr><td>Escape</td><td>Release cursor / Exit (the game’s own key when its input config binds it, see <a href="../concepts/physics-and-runtime.html#escape">Escape</a>)</td></tr>
+<tr><td>F1</td><td>Show the debug keys: every one, its action and whether it acts in this scene</td></tr>
 <tr><td>F2</td><td>Toggle the render stats overlay (FPS, frame time, draw stats)</td></tr>
 <tr><td>F3</td><td>Toggle the scene debug panels (see below); leaves the Rendering &amp; Effects panel alone</td></tr>
 <tr><td>F4</td><td>Toggle the <strong>Rendering &amp; Effects</strong> menu: every render and post-processing control, including debug shading mode, shadows, and the lighting levers</td></tr>
-<tr><td>F9</td><td>Force a music-session full-fail (debug builds only, needs a running session)</td></tr>
-<tr><td><code>`</code></td><td>Toggle the Music Guide overlay (debug builds only)</td></tr>
-<tr><td><code>\</code></td><td>Toggle the Manifest Map timeline strip (debug builds only)</td></tr>
 <tr><td>F11</td><td>Toggle fullscreen</td></tr>
+<tr><td>F5-F9, <code>`</code>, <code>\</code></td><td>Living props’ and a charted music session’s keys, only in a scene that has them; anywhere else they are the game’s</td></tr>
 </tbody>
 </table>
 </div>
-<p>The per-effect F-keys of earlier releases (F1 debug mode, F4 shadows, F5 bloom, F6 post-processing and so on) are gone; all of those toggles and their parameters live in the F4 menu (see <a href="../concepts/post-processing.html#the-rendering--effects-menu-f4">Post-Processing: The Rendering &amp; Effects menu</a>). F9, <code>`</code> and <code>\</code> exist only when the player is built with the default <code>debug-hud</code> feature.</p>
+<p>These are the debug keys’ defaults. An input config’s <code>[debug_keys]</code> moves, unbinds or turns them off, a key the game binds is the game’s, and <code>--list-keys</code> prints the table (<a href="../concepts/physics-and-runtime.html#debug-keys">Debug Keys</a>; the full list is on <a href="../guides/debug-panels.html#keys">Debug Panels</a>). The per-effect F-keys of earlier releases (F1 debug mode, F4 shadows, F5 bloom, F6 post-processing and so on) are gone; all of those toggles and their parameters live in the F4 menu (see <a href="../concepts/post-processing.html#the-rendering--effects-menu-f4">Post-Processing: The Rendering &amp; Effects menu</a>). F3, F4, F8, F9, <code>`</code> and <code>\</code> exist only when the player is built with the default <code>debug-hud</code> feature.</p>
 <p>Gamepad controllers are also supported when connected. Bindings for gamepad buttons and axes can be configured in input config TOML files.</p>
 <h3 id="debug-panels-f3"><a class="header" href="#debug-panels-f3">Debug Panels (F3)</a></h3>
 <p><code>F3</code> opens live tuning panels for whichever systems the current scene actually
 uses. Each panel is created <strong>only when its driving component is present</strong>, so a
-scene with no ocean never sees an ocean panel and a scene with no panels at all
-logs a note instead. Panels are fold-open headers distributed across up to three
+scene with no ocean never sees an ocean panel, and in a scene with no panels at
+all <code>F3</code> shows a short note at the top of the window (and prints it to the
+console) instead. Panels are fold-open headers distributed across up to three
 size-balanced columns.</p>
 <p>Built-in panels:</p>
 <div class="table-wrapper">
@@ -385,14 +963,10 @@ size-balanced columns.</p>
 </thead>
 <tbody>
 <tr><td>Ocean Debug</td><td><code>ocean</code></td><td>Wave spectrum, colors, foam, contact foam, cel band edges, clarity/turbidity, grid, CPU/GPU parity probe</td></tr>
-<tr><td>Day / Time</td><td><code>time_of_day</code></td><td>Clock readout, 0–24 h scrub slider, preset hours, natural-advance toggle, day counter, day length (with the effective ramped length), sun path tilt</td></tr>
 <tr><td>Camera</td><td><code>camera_tuning</code></td><td>Vertical FOV</td></tr>
 <tr><td>Grass Debug</td><td><code>grass</code></td><td>Density, height, wind, LOD distances</td></tr>
-<tr><td>Weather</td><td><code>weather</code></td><td>Read-only state/wind/sea, <code>forced_state</code> override, one-shot snap / lightning-strike buttons</td></tr>
-<tr><td>Reality</td><td><code>reality</code></td><td>Read-only active render-mode tear and mix, trigger-mode and end-now buttons, mix pin</td></tr>
-<tr><td>Visitor</td><td><code>raft_visitor</code></td><td>Read-only phase/day plus a trigger-visit button</td></tr>
-<tr><td>Dead Calm</td><td><code>dead_calm</code></td><td>Read-only phase/calm plus trigger and end-now buttons</td></tr>
-<tr><td>Rendering &amp; Effects</td><td>(always, when a renderer is active)</td><td>Post chain, SSAO, depth of field, fog, bloom, grade/grain/FXAA, Kuwahara, render mode, dither/volumetric, shadows and resolution, lighting levers, camera FOV, debug shading mode. Owned by <strong>F4</strong>, not F3</td></tr>
+<tr><td>(its schema’s title)</td><td>any component whose schema puts a field on a panel (<code>panel = "status"</code>, <code>"tune"</code>, <code>"trigger"</code>)</td><td>A status line, trigger buttons and tune fields, from the schema alone (<a href="../guides/debug-panels.html#a-panel-from-a-schema">A Panel From a Schema</a>)</td></tr>
+<tr><td>Rendering &amp; Effects</td><td>(always, when a renderer is active)</td><td>Post chain, SSAO, depth of field, fog, bloom, grade/grain/FXAA, Kuwahara, contour, shading boil, tear, dither/volumetric, shadows and resolution, lighting levers, camera FOV, debug shading mode. Owned by <strong>F4</strong>, not F3</td></tr>
 <tr><td>Music Guide</td><td><code>music_session</code></td><td>Upcoming pulse/press/flick windows with countdown, per-channel targets beside the live stick and trigger state (<code>`</code>)</td></tr>
 <tr><td>Manifest Map</td><td><code>music_session</code></td><td>Full-width bottom strip: sections, bar ruler, tempo/meter changes, re-entry points, playhead and this run’s judged pulses and seams (<code>\</code>)</td></tr>
 </tbody>
@@ -403,14 +977,18 @@ size-balanced columns.</p>
 current values back into the scene TOML, so a tuning session ends as a diff
 rather than as notes. Values a game script owns each frame (a day counter, a
 published factor) are deliberately never committed.</p>
-<p>Games can add their own panels for their own components; unknown panels simply
-take a default size weight in the column layout.</p>
+<p>Games get panels for their own components from those components’ schemas,
+with no Rust; a game binary can also add panels through its extension.</p>
 <p><code>Escape</code> releases the mouse so panels can be clicked; clicking the world
 recaptures it.</p>
-<p>The <code>play</code> command requires the scene to have a <code>player</code> archetype entity with a <code>character_controller</code> component. Physics colliders on other entities define the walkable geometry.</p>
+<p>For first-person play the scene needs an entity with a <code>character_controller</code> component (the <code>player</code> archetype bundles one with its collider and rigidbody). Physics colliders on other entities define the walkable geometry. A scene with no such entity plays through its <code>[camera]</code>.</p>
 <h3 id="game-project-pattern"><a class="header" href="#game-project-pattern">Game Project Pattern</a></h3>
-<p>Games that define their own schemas, scripts, and assets use multiple <code>--schemas</code> paths. Game projects typically live in their own repositories with the engine included as a git subtree at <code>engine/</code>. The engine schemas come first, then the game-specific schemas overlay on top:</p>
-<pre><code class="language-bash"># From a game project root (engine at engine/)
+<p>Games that define their own schemas, scripts, and assets load several schema directories. Game projects typically live in their own repositories with the engine included as a git subtree at <code>engine/</code>. The engine schemas come first, then the game-specific schemas overlay on top. The game’s <code>flint.toml</code> says so (<code>[project] schemas = ["engine/schemas", "schemas"]</code>), and then no command needs a flag:</p>
+<pre><code class="language-bash"># From anywhere in a game project (engine at engine/)
+cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
+  scenes/level_1.scene.toml
+
+# Without a manifest, or to override it: the flags, in override order
 cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
   scenes/level_1.scene.toml \
   --schemas engine/schemas \
@@ -419,15 +997,87 @@ cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
 <p>This loads the engine’s built-in components (transform, material, rigidbody, etc.) from <code>engine/schemas/</code>, then adds game-specific components (health, weapon, enemy AI) from the game’s own <code>schemas/</code>. See <a href="../concepts/schemas.html#game-project-schemas">Schemas: Game Project Schemas</a> for directory structure details and <a href="../guides/building-a-game-project.html">Building a Game Project</a> for the full workflow.</p>
 <h3 id="standalone-player-binary"><a class="header" href="#standalone-player-binary">Standalone Player Binary</a></h3>
 <p>The player is also available as a standalone binary for distribution:</p>
-<pre><code class="language-bash">cargo run --bin flint-player -- demo/phase4_runtime.scene.toml --schemas schemas
+<pre><code class="language-bash">cargo run --bin flint-player -- flint-examples/phase4_runtime.scene.toml
 
-# With game project schemas (from a game repo with engine subtree)
+# From a game repo with an engine subtree: its flint.toml names the schemas
 cargo run --manifest-path engine/Cargo.toml --bin flint-player -- \
-  scenes/level_1.scene.toml --schemas engine/schemas --schemas schemas
+  scenes/level_1.scene.toml
 </code></pre>
+<h2 id="the-playtest-command"><a class="header" href="#the-playtest-command">The <code>playtest</code> Command</a></h2>
+<p>Play a scene with no window, GPU or sound device (or, with <code>--render</code>, a
+GPU drawing every frame offscreen), on a fixed clock, and report whether
+it passed: every <code>expect</code> and <code>wait</code> of the input script,
+every <code>test_assert</code>, <code>test_fail</code> and <code>test_pass</code> of the scripts, every script
+error with its file and line, and the engine’s warnings, as one JSON document
+that two runs write byte for byte. Exit 1 on any failure. The whole story is
+<a href="../guides/playtesting.html">Playtesting</a>.</p>
+<pre><code class="language-bash">flint playtest flint-examples/phase4_runtime.scene.toml     --input-script flint-examples/playtests/phase4_runtime.playtest.txt --exit-after 8
+flint playtest scenes/level1.scene.toml --timeout 30 --strict --dump player --json
+flint playtest scenes/level1.scene.toml --test-script playtests/coins.rhai --timeout 30
+flint playtest scenes/level1.scene.toml --render --screenshot shots/t2.png --screenshot-at 2
+flint playtest scenes/menu.scene.toml --save-from saves/v1_halfway.toml --json
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--input-script &lt;file&gt;</code></td><td>Keys, pads and the pointer, and <code>expect</code> / <code>wait</code> lines that check the game</td></tr>
+<tr><td><code>--test-script &lt;file&gt;</code></td><td>A Rhai file of the playtest’s own checks, attached to an entity the run spawns in every scene (<code>playtest</code>; repeatable, <code>playtest_2</code> …): the whole script API and <code>test_*</code>, with nothing added to the scene</td></tr>
+<tr><td><code>--exit-after &lt;s&gt;</code></td><td>End at this game time, passing if nothing failed (10 when neither this nor <code>--timeout</code> is given)</td></tr>
+<tr><td><code>--timeout &lt;s&gt;</code></td><td>End at this game time as a failure: the run should have ended itself (<code>test_pass()</code>, <code>test_fail()</code>, <code>quit_game()</code>)</td></tr>
+<tr><td><code>--frame-step &lt;s&gt;</code></td><td>Game seconds a frame (default 1/60)</td></tr>
+<tr><td><code>--seed &lt;n&gt;</code></td><td><code>random()</code>’s seed (default: every stepped run’s)</td></tr>
+<tr><td><code>--strict</code></td><td>A warning while the scene loads fails the run, and so does anything <code>flint check</code> finds in the scene</td></tr>
+<tr><td><code>--save-from &lt;file&gt;</code></td><td>Start from this save file, loaded as the player loads one (its version and <code>on_persist_migrate</code>, a file that doesn’t parse); the run writes nothing and the file is left as it is</td></tr>
+<tr><td><code>--dump &lt;entity&gt;</code></td><td>Put the entity’s components at the end in the report (repeatable)</td></tr>
+<tr><td><code>--report &lt;file&gt;</code></td><td>Write the JSON report to this file as well</td></tr>
+<tr><td><code>--timings</code></td><td>Wall-clock times in the report (two runs then differ)</td></tr>
+<tr><td><code>--width &lt;w&gt;</code>, <code>--height &lt;h&gt;</code></td><td>The screen scripts see, in points (1280 x 720); with <code>--render</code>, the frame’s pixels</td></tr>
+<tr><td><code>--render</code></td><td>Draw every frame offscreen, scene and HUD, with no window: models load, and screenshots and the input script’s <code>frame</code> lines see what was drawn</td></tr>
+<tr><td><code>--screenshot &lt;file&gt;</code></td><td>Write the frame at <code>--screenshot-at</code> as a PNG (needs <code>--render</code>)</td></tr>
+<tr><td><code>--screenshot-at &lt;s&gt;</code></td><td>The game time of that frame (default 0)</td></tr>
+<tr><td><code>--screenshot-every &lt;s&gt;</code></td><td>Numbered frames every so many game seconds from <code>--screenshot-at</code></td></tr>
+<tr><td><code>--schemas &lt;dir&gt;</code></td><td>Schema directories (repeatable); without it, the project’s</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-capture-command"><a class="header" href="#the-capture-command">The <code>capture</code> Command</a></h2>
+<p>Captures a shot list (<code>[capture]</code> and its <code>[[shot]]</code>s: a scene, <code>seconds</code>,
+optionally a look, a seed, an input script and several takes) as PNG frame
+sequences, each take one run of <code>flint play</code> with the clock stepped exactly
+one frame a frame, so a slow frame changes nothing on screen. The list’s
+keys and what a take is: <a href="../guides/filming-a-showcase.html">Filming a Showcase</a>.</p>
+<pre><code class="language-bash">flint capture showcase_game/trailer.shots.toml
+flint capture showcase_game/trailer.shots.toml --verify --encode mp4
+flint capture flint-examples/film/film.toml --shot 02_type --scale 0.5 --dry-run --json
+</code></pre>
+<h3 id="capture-flags"><a class="header" href="#capture-flags">Capture Flags</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--shot &lt;id&gt;</code></td><td>Only this shot (repeatable)</td></tr>
+<tr><td><code>--take &lt;name&gt;</code></td><td>Only takes of this name (repeatable)</td></tr>
+<tr><td><code>--scale &lt;f&gt;</code></td><td>A fraction of each shot’s size, keeping the point canvas</td></tr>
+<tr><td><code>--width &lt;w&gt;</code>, <code>--height &lt;h&gt;</code></td><td>One frame size for every shot</td></tr>
+<tr><td><code>--out &lt;dir&gt;</code></td><td>Where takes go (default: the list’s <code>out</code>, else <code>captures/&lt;list name&gt;/</code> beside it)</td></tr>
+<tr><td><code>--verify</code></td><td>Capture each take twice and compare the runs; exit 1 when a frame differs</td></tr>
+<tr><td><code>--tolerance &lt;levels&gt;</code></td><td>With <code>--verify</code>: the largest 8-bit difference that still counts as the same</td></tr>
+<tr><td><code>--encode mp4</code></td><td>Also an MP4 a take (H.264, BT.709, no sound; needs ffmpeg on <code>PATH</code>)</td></tr>
+<tr><td><code>--dry-run</code></td><td>Print each take’s frames and <code>flint play</code> command line; capture nothing</td></tr>
+<tr><td><code>--no-disk-check</code></td><td>Capture even when the estimate (8 MB a 4K frame) passes 90% of the free space under <code>--out</code>; without it such a run stops before any take</td></tr>
+<tr><td><code>--schemas &lt;dir&gt;</code></td><td>Schema directories for the player (repeatable; default: the scene’s project’s)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Words after <code>--</code> are added to every take’s <code>flint play</code> command line.</p>
 <h2 id="the-render-command"><a class="header" href="#the-render-command">The <code>render</code> Command</a></h2>
 <p>Render a scene to a PNG image without opening a window:</p>
-<pre><code class="language-bash">flint render demo/phase3_showcase.scene.toml --output hero.png --schemas schemas
+<pre><code class="language-bash">flint render flint-examples/showcase_tavern.scene.toml --output hero.png
 flint render scene.toml -o shot.png --distance 20 --pitch 30 --yaw 45 --target 0,1,0 --no-grid
 </code></pre>
 <div class="table-wrapper">
@@ -441,97 +1091,92 @@ flint render scene.toml -o shot.png --distance 20 --pitch 30 --yaw 45 --target 0
 <tr><td><code>--height &lt;px&gt;</code></td><td><code>1080</code></td><td>Image height</td></tr>
 <tr><td><code>--gpu &lt;name&gt;</code></td><td>(high-perf)</td><td>GPU adapter to use (substring match); <code>--list-gpus</code> prints the names</td></tr>
 <tr><td><code>--list-styles</code></td><td></td><td>Print every registered style, its stage, table, and each parameter’s default and range, then exit; with a scene, its <code>styles/</code> user styles too (<a href="../concepts/stylize-passes.html#listing-the-styles">Stylize Passes</a>)</td></tr>
-<tr><td><code>--json</code></td><td></td><td>With <code>--list-styles</code>: the list as JSON, for agents</td></tr>
+<tr><td><code>--list-effects</code></td><td></td><td>Print every built-in post effect and each of its <code>[post_process]</code> keys with its kind, default, the range it is tuned for and its help, then exit (<a href="../concepts/post-processing.html#listing-the-keys">Post-Processing</a>)</td></tr>
+<tr><td><code>--json</code></td><td></td><td>The <a href="#machine-readable-output">global flag</a>: a render’s report as one document, as <code>--report json</code> prints it; with <code>--list-styles</code>, <code>--list-effects</code> or <code>--list-gpus</code> the list; with <code>--variant</code> the files written</td></tr>
+<tr><td><code>--watch</code></td><td><code>false</code></td><td>Keep running and write <code>--output</code> again after every save to the scene’s folder, its style folders, its schemas or a file a flag names (#432). A still or a <code>--sweep</code> keeps its GPU, scene and renderer, so a user style’s <code>.wgsl</code> save is drawn again on them; anything else (and a <code>.shader.toml</code> whose description changed) loads the scene again on the same GPU. One <code>watch: render &lt;n&gt; in &lt;s&gt;</code> line a render, then each style’s error. Ctrl-C stops it (<a href="../concepts/stylize-passes.html#user-authored-styles">Stylize Passes</a>)</td></tr>
 <tr><td><code>--distance &lt;f32&gt;</code></td><td>(auto)</td><td>Camera distance from target</td></tr>
 <tr><td><code>--yaw &lt;deg&gt;</code></td><td>(auto)</td><td>Horizontal camera angle</td></tr>
 <tr><td><code>--pitch &lt;deg&gt;</code></td><td>(auto)</td><td>Vertical camera angle</td></tr>
 <tr><td><code>--target &lt;x,y,z&gt;</code></td><td>(auto)</td><td>Camera look-at point</td></tr>
 <tr><td><code>--fov &lt;deg&gt;</code></td><td>(auto)</td><td>Field of view</td></tr>
 <tr><td><code>--no-grid</code></td><td><code>false</code></td><td>Disable ground grid</td></tr>
-<tr><td><code>--debug-mode &lt;mode&gt;</code></td><td>(none)</td><td><code>wireframe</code>, <code>normals</code>, <code>depth</code>, <code>uv</code>, <code>unlit</code>, <code>metalrough</code>, <code>style</code></td></tr>
+<tr><td><code>--select &lt;entity&gt;</code></td><td>(none)</td><td>Outline this entity (by name) and its descendants as <code>flint edit</code> does when it is picked</td></tr>
+<tr><td><code>--debug-mode &lt;mode&gt;</code></td><td>(none)</td><td><code>wireframe</code>, <code>wireframe-overlay</code>, <code>normals</code>, <code>depth</code>, <code>uv</code>, <code>unlit</code>, <code>metalrough</code>, <code>style</code>, <code>edges</code></td></tr>
 <tr><td><code>--wireframe-overlay</code></td><td><code>false</code></td><td>Wireframe edges on solid geometry</td></tr>
 <tr><td><code>--show-normals</code></td><td><code>false</code></td><td>Normal direction arrows</td></tr>
 <tr><td><code>--no-tonemapping</code></td><td><code>false</code></td><td>Raw linear output</td></tr>
 <tr><td><code>--no-shadows</code></td><td><code>false</code></td><td>Disable shadow mapping</td></tr>
-<tr><td><code>--shadow-resolution &lt;px&gt;</code></td><td><code>2048</code></td><td>Shadow map resolution per cascade. A real control since the per-resolution texel upload (ADR 0049); earlier builds silently filtered as if 2048</td></tr>
-<tr><td><code>--msaa &lt;n&gt;</code></td><td><code>1</code></td><td>MSAA sample count for the scene passes: <code>1</code> (off) or <code>4</code>. Default 1 keeps headless pixel-diff gates single-sample (ADR 0058)</td></tr>
+<tr><td><code>--shadow-resolution &lt;px&gt;</code></td><td><code>2048</code></td><td>Shadow map resolution per cascade. A real control since the per-resolution texel upload (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0049-upload-shadow-texel-size-per-resolution.md">ADR 0049</a>); earlier builds silently filtered as if 2048</td></tr>
+<tr><td><code>--msaa &lt;n&gt;</code></td><td><code>1</code></td><td>MSAA sample count for the scene passes: <code>1</code> (off) or <code>4</code>. Default 1 keeps headless pixel-diff gates single-sample (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0058-opt-in-4x-msaa-for-scene-passes.md">ADR 0058</a>)</td></tr>
 <tr><td><code>--render-scale &lt;f32&gt;</code></td><td><code>1</code></td><td>Draw the scene at this fraction of the image on each side (0.25–1), upscaled in the composite, as <code>flint-player --render-scale</code> (#122)</td></tr>
-<tr><td><code>--gpu-time &lt;frames&gt;</code></td><td>(none)</td><td>Render the frame this many times with GPU timing on and print each pass’s smoothed time (ADR 0108) before writing the image</td></tr>
-<tr><td><code>--ascii</code></td><td>(off)</td><td>The full-screen ASCII style (#265, <a href="../concepts/stylize-passes.html#ascii">Stylize Passes</a>): one glyph per cell on one screen grid. Any <code>--ascii-*</code> flag below marked <em>style</em> also turns it on</td></tr>
-<tr><td><code>--ascii-font &lt;name&gt;</code></td><td><code>builtin</code></td><td><em>Style:</em> glyph set, <code>builtin</code> or <code>fonts/&lt;name&gt;.glyphs.toml</code> beside the scene (<a href="../concepts/glyph-atlas.html">Glyph Atlas</a>)</td></tr>
-<tr><td><code>--ascii-ramp &lt;name&gt;</code></td><td>the set’s</td><td><em>Style:</em> ramp of that set (built-in: <code>classic</code>, <code>blocks</code>, <code>minimal</code>, <code>detailed</code>)</td></tr>
-<tr><td><code>--ascii-color &lt;mode&gt;</code></td><td><code>source</code></td><td><em>Style:</em> <code>source</code> (the cell’s hue), <code>tint</code> (one colour), <code>raw</code> (the cell’s colour as it is), <code>mono</code> (white on grey) or <code>palette</code> (<a href="../concepts/stylize-passes.html#colour-modes">colour modes</a>)</td></tr>
-<tr><td><code>--ascii-palette &lt;name&gt;</code></td><td><code>phosphor</code></td><td><em>Style:</em> palette for <code>palette</code> mode: <code>cga</code>, <code>cga-warm</code>, <code>cga16</code>, <code>phosphor</code>, <code>amber</code>, <code>mono</code> or <code>palettes/&lt;name&gt;.palette.toml</code> beside the scene; sets <code>--ascii-color palette</code> unless that’s given</td></tr>
-<tr><td><code>--ascii-ground &lt;mode&gt;</code></td><td><code>dim</code></td><td><em>Style:</em> behind the glyph: <code>dim</code> (the mode’s own), <code>black</code> or <code>inverse</code> (ink fills the cell, the glyph is cut out)</td></tr>
-<tr><td><code>--ascii-glow &lt;f32&gt;</code></td><td><code>0</code></td><td><em>Style:</em> halo around bright glyphs (0.6 reads as a phosphor tube)</td></tr>
-<tr><td><code>--ascii-tint &lt;r,g,b&gt;</code></td><td><code>0.35,1,0.45</code></td><td><em>Style:</em> the tint colour; sets <code>--ascii-color tint</code> unless that’s given</td></tr>
-<tr><td><code>--ascii-background &lt;f32&gt;</code></td><td><code>0.15</code></td><td><em>Style:</em> how much of the cell’s colour fills behind its glyph (0 black)</td></tr>
-<tr><td><code>--ascii-brightness &lt;f32&gt;</code> / <code>--ascii-contrast &lt;f32&gt;</code></td><td><code>0</code> / <code>1</code></td><td><em>Style:</em> luminance remap before the ramp: contrast about mid-grey, then an offset</td></tr>
-<tr><td><code>--ascii-ink &lt;f32&gt;</code></td><td><code>1</code></td><td><em>Style:</em> glyph ink brightness</td></tr>
-<tr><td><code>--ascii-dither &lt;f32&gt;</code></td><td><code>0</code></td><td><em>Style:</em> ordered dither before the ramp, fixed to the grid (#277)</td></tr>
-<tr><td><code>--ascii-exposure &lt;f32&gt;</code> / <code>--ascii-normalize &lt;f32&gt;</code></td><td><code>0</code> / <code>0</code></td><td><em>Style:</em> stops of gain on each cell’s colour; stretch each style id’s tone range over the ramp, from this frame (#289)</td></tr>
+<tr><td><code>--gpu-time &lt;frames&gt;</code></td><td>(none)</td><td>Render the frame this many times with GPU timing on and print each pass’s smoothed time (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0108-gpu-timing-from-timestamp-queries.md">ADR 0108</a>) before writing the image</td></tr>
+<tr><td><code>--frame-dump &lt;file.json&gt;</code></td><td>(none)</td><td>Write the rendered frame’s description as JSON (#1084, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0126-what-a-frame-capture-holds-and-how-it-replays.md">ADR 0126</a>): every pass in the order drawn, named as <code>--gpu-time</code>’s rows are, with the targets it read and wrote, its draws by entity, what a cull set aside and why, why a skipped pass was skipped and its GPU time in that frame; then the frame’s settings, targets, lights and stats. Of a <code>--time</code> span, the last frame; not with <code>--frames</code>, <code>--mesh</code> or <code>--sweep</code>. <code>--report json</code> names the file (<a href="../guides/profiling.html#a-frames-description">A frame’s description</a>)</td></tr>
+<tr><td><code>--frame-capture &lt;dir&gt;</code></td><td>(none)</td><td>Capture the rendered frame into a folder (#1085): its description as <code>manifest.json</code>, written last, and under <code>targets/</code> every target each pass wrote, as that pass left it (<code>NN-&lt;target&gt;.&lt;ext&gt;</code>: 8-bit as PNG, float as OpenEXR half, depth as OpenEXR f32). The last <code>surface</code> image is the <code>-o</code> output byte for byte. Of a <code>--time</code> span, the last frame; not with <code>--frames</code>, <code>--mesh</code> or <code>--sweep</code>; a folder holding anything else is refused. <code>--report json</code> names it as <code>frame_capture</code> (<a href="../guides/profiling.html#a-frames-images">A frame’s images</a>)</td></tr>
+<tr><td><code>--load-report</code></td><td>off</td><td>Time the load (#1092), from the scene read to the first capture: the GPU device, the renderer, every model, texture, pipeline and script. Prints the table <code>flint play --load-report</code> prints; <code>--report json</code> carries it as <code>load</code> (<a href="../guides/profiling.html#load-time">Load time</a>)</td></tr>
+<tr><td><code>--frames &lt;n&gt;</code></td><td>(none)</td><td>Draw a sequence of <code>n</code> frames on one renderer, written as <code>&lt;stem&gt;_0000.png</code>… beside <code>--output</code>; temporal styles see consecutive frames (<a href="../guides/headless-rendering.html#frame-sequences">Frame sequences</a>, #345)</td></tr>
+<tr><td><code>--frame-dt &lt;s&gt;</code></td><td><code>1/60</code></td><td>With <code>--frames</code>: seconds between frames; post time, grass wind and particles advance by it</td></tr>
+<tr><td><code>--orbit &lt;deg/s&gt;</code> / <code>--camera-path &lt;file&gt;</code></td><td>(still)</td><td>With <code>--frames</code>: orbit the camera about its target, or follow a TOML of <code>[[key]] time/position/target</code> keys</td></tr>
+<tr><td><code>--flip-stats</code> / <code>--flip-json &lt;file&gt;</code></td><td>(off)</td><td>With <code>--frames</code>: count the ASCII style’s glyph flips and A-B-A reversals from its own grid, printed per frame and in sum, or written as JSON</td></tr>
+<tr><td><code>--no-images</code></td><td><code>false</code></td><td>With <code>--frames</code>: write no PNGs</td></tr>
+<tr><td><code>--last-frame</code></td><td><code>false</code></td><td>With <code>--frames</code>: write only the last frame, to <code>--output</code> itself (not numbered): the sequence’s end, a temporal style’s history settled (#478)</td></tr>
+<tr><td><code>--mesh &lt;entity&gt;=&lt;files&gt;</code></td><td>(none)</td><td>A frame per mesh file (one GLB, a folder, or <code>out/f*.glb</code>, natural order) shown on that entity, all on one renderer; repeatable, frame for frame. <code>-o</code> numbered PNGs, <code>%03d</code>, a <code>.gif</code> at <code>--fps</code>, or <code>--sheet</code> (<a href="../guides/headless-rendering.html#mesh-sequences">Mesh sequences</a>, #222)</td></tr>
+<tr><td><code>--sheet</code></td><td><code>false</code></td><td>With <code>--mesh</code>: one labelled contact sheet, a cell a file</td></tr>
+<tr><td><code>--ascii-text &lt;file&gt;</code></td><td>(none)</td><td>Also write the ASCII grid as UTF-8 text: a line per cell row, a character per cell, matching the PNG (a passed-through cell is a space; #317, <a href="../guides/headless-rendering.html#reading-a-render-as-text">Reading a render as text</a>). Needs the style on; not with <code>--sweep</code></td></tr>
+<tr><td><code>--ascii-text-ansi &lt;file&gt;</code></td><td>(none)</td><td>The same grid with 24-bit ANSI colours, each glyph’s ink over its ground</td></tr>
 <tr><td><code>--pixels-per-point &lt;f32&gt;</code></td><td><code>1</code></td><td>A high-DPI window’s scale factor: styles sized in points (ASCII cells) scale by it</td></tr>
-<tr><td><code>--ascii-cell &lt;n&gt;</code></td><td><code>8</code></td><td>ASCII cell width in points (height follows the font)</td></tr>
-<tr><td><code>--ascii-levels &lt;n&gt;</code></td><td><code>0</code></td><td>ASCII tone bands; <code>0</code> keeps the whole ramp</td></tr>
-<tr><td><code>--ascii-footprint &lt;cells&gt;</code></td><td><code>1</code></td><td>How many cells wide each cell’s tone is averaged over</td></tr>
-<tr><td><code>--ascii-no-edges</code></td><td><code>false</code></td><td>Turn off the line glyphs (<code>─ │ ╱ ╲</code>) drawn on depth, normal and silhouette edges; the style’s <code>edges = 0</code></td></tr>
-<tr><td><code>--ascii-edges &lt;f32&gt;</code></td><td><code>1</code></td><td><em>Style:</em> edge glyph strength over the tone glyph, 0 off to 1 (<a href="../concepts/stylize-passes.html#edges">Edges</a>, #267)</td></tr>
-<tr><td><code>--ascii-edge-threshold &lt;f32&gt;</code></td><td><code>0.5</code></td><td><em>Style:</em> cell widths of edge a cell needs to draw a line glyph (lower finds more)</td></tr>
-<tr><td><code>--ascii-edge-max &lt;f32&gt;</code></td><td><code>3</code></td><td><em>Style:</em> more edge than this is texture (grass) and keeps its tone glyph; a styled entity’s outline ignores it</td></tr>
-<tr><td><code>--ascii-edge-depth &lt;f32&gt;</code></td><td><code>0.6</code></td><td>Relative view-distance step that counts as an edge (lower finds more)</td></tr>
-<tr><td><code>--ascii-edge-normal &lt;f32&gt;</code></td><td><code>2.5</code></td><td>Normal change that counts as a crease (lower finds more)</td></tr>
 <tr><td><code>--no-postprocess</code></td><td><code>false</code></td><td>Disable post-processing</td></tr>
-<tr><td><code>--bloom-intensity &lt;f32&gt;</code></td><td><code>0.04</code></td><td>Bloom strength</td></tr>
-<tr><td><code>--bloom-threshold &lt;f32&gt;</code></td><td><code>1.0</code></td><td>Bloom brightness threshold</td></tr>
-<tr><td><code>--exposure &lt;f32&gt;</code></td><td><code>1.0</code></td><td>Exposure multiplier</td></tr>
-<tr><td><code>--ssao-radius &lt;f32&gt;</code></td><td><code>0.5</code></td><td>SSAO sample radius</td></tr>
-<tr><td><code>--ssao-intensity &lt;f32&gt;</code></td><td><code>1.0</code></td><td>SSAO intensity (0 = disabled)</td></tr>
-<tr><td><code>--ssao-samples &lt;n&gt;</code></td><td><code>64</code></td><td>SSAO hemisphere samples per pixel, 1–64; the kernel is strided so lower counts keep full radius coverage. <code>16</code> is ~4x cheaper</td></tr>
-<tr><td><code>--fog-density &lt;f32&gt;</code></td><td><code>0.02</code></td><td>Fog density (0 = disabled)</td></tr>
-<tr><td><code>--fog-color &lt;r,g,b&gt;</code></td><td><code>0.7,0.75,0.82</code></td><td>Fog color</td></tr>
-<tr><td><code>--fog-height-falloff &lt;f32&gt;</code></td><td><code>0.1</code></td><td>Fog height falloff (enables height fog)</td></tr>
-<tr><td><code>--dither-intensity &lt;f32&gt;</code></td><td><code>0.03</code></td><td>Ordered dither strength (enables dither; 0 = disabled)</td></tr>
-<tr><td><code>--volumetric-density &lt;f32&gt;</code></td><td><code>1.0</code></td><td>Volumetric light density (enables god rays)</td></tr>
-<tr><td><code>--volumetric-samples &lt;n&gt;</code></td><td><code>32</code></td><td>Volumetric ray-march sample count</td></tr>
-<tr><td><code>--desaturate &lt;f32&gt;</code></td><td><code>0</code></td><td>Drain colour toward ash-grey (0 = full colour, 1 = fully drained)</td></tr>
-<tr><td><code>--dof &lt;f32&gt;</code></td><td><code>0</code></td><td>Depth-of-field strength (0 = sharp, 1 = full defocus)</td></tr>
-<tr><td><code>--dof-focus &lt;f32&gt;</code></td><td><code>10.0</code></td><td>Focus plane distance in world units</td></tr>
-<tr><td><code>--dof-range &lt;f32&gt;</code></td><td><code>5.0</code></td><td>Focus half-width in world units</td></tr>
-<tr><td><code>--kuwahara-radius &lt;n&gt;</code></td><td><code>4</code></td><td>Kuwahara filter radius in pixels (enables Kuwahara)</td></tr>
-<tr><td><code>--kuwahara-sharpness &lt;f32&gt;</code></td><td><code>8.0</code></td><td>Kuwahara sector sharpness</td></tr>
-<tr><td><code>--kuwahara-hardness &lt;f32&gt;</code></td><td><code>8.0</code></td><td>Kuwahara sector hardness</td></tr>
-<tr><td><code>--kuwahara-anisotropy &lt;f32&gt;</code></td><td><code>1.0</code></td><td>Kuwahara anisotropy (0 = isotropic, 1 = full)</td></tr>
-<tr><td><code>--edge-depth &lt;f32&gt;</code> / <code>--edge-normal &lt;f32&gt;</code></td><td><code>0.6</code> / <code>2.5</code></td><td>The <a href="../concepts/stylize-passes.html#shared-edges">shared geometry edges</a>’ silhouette and crease thresholds, for every style that reads them</td></tr>
-<tr><td><code>--film-grain &lt;f32&gt;</code></td><td><code>0</code></td><td>Animated film grain (0 = off; 0.02–0.05 is subtle)</td></tr>
-<tr><td><code>--grain-time &lt;s&gt;</code></td><td><code>0.0</code></td><td>Post time for grain and render-mode animation. Deterministic: two renders at the same value are identical</td></tr>
-<tr><td><code>--style &lt;name[:k=v,...]&gt;</code></td><td>(none)</td><td>Turn on any registered style over the scene’s post-processing: <code>ascii</code>, <code>ascii:cell=12,ramp=blocks</code>, <code>invert:strength=0.5</code>, <code>kuwahara:radius=6</code>, <code>ascii:off</code>. Repeatable; a later word wins; <code>--style help</code> lists every style and its keys (<a href="../concepts/stylize-passes.html#using-a-style">Stylize Passes</a>)</td></tr>
+<tr><td><code>--boil-time &lt;f64&gt;</code></td><td><code>0</code></td><td>Seconds of the wooze field to run, which picks the drawing</td></tr>
+<tr><td><code>--grain-time &lt;s&gt;</code></td><td><code>0.0</code></td><td>Post time for grain and the styles’ animation. Deterministic: two renders at the same value are identical</td></tr>
+<tr><td><code>--look &lt;name|path&gt;</code></td><td>(none)</td><td>A look merged over the scene’s <code>[post_process]</code>, key by key: a built-in, a <code>styles/&lt;name&gt;.look.toml</code> beside the scene, or a path. <code>--look help</code> lists every look and what to tune</td></tr>
+<tr><td><code>--set &lt;key=value&gt;</code></td><td>(none)</td><td>Set one key as the scene would write it (#708), repeatable, in the order given. <code>post.&lt;key&gt;=v</code> is a <code>[post_process]</code> key: <code>post.exposure=1.5</code>, <code>post.fog_color=0.7,0.75,0.82</code>, <code>post.fxaa=true</code>. <code>&lt;style&gt;.&lt;key&gt;=v</code> is a key of a style’s table (<code>ascii.cell=12</code>), leaving the style on or off as it was. <code>--list-effects</code> and <code>--list-styles</code> list the keys</td></tr>
+<tr><td><code>--style &lt;name[:k=v,...]&gt;</code></td><td>(none)</td><td>Turn on any registered style over the scene’s post-processing: <code>ascii</code>, <code>ascii:cell=12,ramp=blocks</code>, <code>invert:strength=0.5</code>, <code>kuwahara:radius=6</code>, <code>ascii:off</code> (off everywhere, entities’ own included, #376). Repeatable; a later word wins; <code>--style help</code> lists every style and its keys (<a href="../concepts/stylize-passes.html#using-a-style">Stylize Passes</a>)</td></tr>
 <tr><td><code>--style-time &lt;s&gt;</code></td><td><code>0.0</code></td><td>Post time animated styles read; the same clock as <code>--grain-time</code>, and it wins when both are given</td></tr>
 <tr><td><code>--particle-time &lt;s&gt;</code></td><td>(none)</td><td>Simulate particle emitters and effects for this long at a fixed 1/60 s step before capturing. Deterministic; without it no particles are drawn</td></tr>
-<tr><td><code>--grade-lift &lt;r,g,b&gt;</code></td><td><code>0,0,0</code></td><td>Colour-grade lift (per-channel add after ACES)</td></tr>
-<tr><td><code>--grade-gamma &lt;r,g,b&gt;</code></td><td><code>1,1,1</code></td><td>Colour-grade gamma (per-channel curve)</td></tr>
-<tr><td><code>--grade-gain &lt;r,g,b&gt;</code></td><td><code>1,1,1</code></td><td>Colour-grade gain (per-channel multiply)</td></tr>
-<tr><td><code>--fxaa</code></td><td><code>false</code></td><td>Enable the FXAA anti-aliasing pass</td></tr>
+<tr><td><code>--anim-time &lt;s&gt;</code></td><td>(none)</td><td>Run the scene’s animation (skeletal clips, layers, sequences, property tweens, node and sprite clips, then IK) to this time at a fixed 1/60 s step before capturing, as the player poses it there. Deterministic; with <code>--time</code> or <code>--frames</code> it runs on with the clock. Without it skinned meshes draw in their bind pose. See <a href="../guides/headless-rendering.html#posed-characters">Headless Rendering</a></td></tr>
+<tr><td><code>--time &lt;s&gt;</code> or <code>&lt;a..b&gt;</code></td><td>(none)</td><td>Capture at this game time, with living props, the wooze field and the other clocks there, matching the player. A span (<code>0..4</code>) writes an animated <code>--output x.gif</code>, or a PNG a frame to <code>--output frames/f-%05d.png</code>; either runs in about one frame’s memory however long. See <a href="../guides/headless-rendering.html#a-chosen-moment">Headless Rendering</a></td></tr>
+<tr><td><code>--frame-step &lt;s&gt;</code></td><td><code>1/60</code></td><td>With <code>--time</code> or <code>--script-time</code>: how far each clock tick moves, as <code>flint-player --frame-step</code></td></tr>
+<tr><td><code>--scripts</code></td><td><code>false</code></td><td>Run the scene’s scripts, a clock step at a time through the player’s own frame (its game core), deterministically (seeded <code>random()</code>, no wall clock). Commands go through the player’s dispatcher, so styles, tweens, style reads, looks and the camera apply as in the player; what a capture can’t do (sound, the window, other scenes, physics) is named in a warning. See <a href="../guides/headless-rendering.html#scripts-and-an-expression-timeline">Headless Rendering</a></td></tr>
+<tr><td><code>--script-time &lt;t&gt;</code></td><td>(none)</td><td><code>--scripts --time &lt;t&gt;</code> in one flag, beside <code>--particle-time</code> and <code>--anim-time</code>: run the scene’s scripts to game time <code>t</code> and capture there, so a look a script sets is in the picture. Takes what <code>--time</code> takes (a span, a list)</td></tr>
+<tr><td><code>--expression-timeline &lt;file&gt;</code></td><td>(none)</td><td>Feed scripts’ <code>expression()</code> and <code>on_expression</code> from a JSON timeline on the render’s clock. Implies <code>--scripts</code></td></tr>
+<tr><td><code>--strict-scripts</code></td><td><code>false</code></td><td>Exit 1, after writing the picture, when any script failed to load, to compile or while running (#693). Implies <code>--scripts</code>. Either way a scripted render prints each error once with its count, and <code>--report json</code> lists them as <code>script_errors</code></td></tr>
+<tr><td><code>--fps &lt;n&gt;</code></td><td><code>12</code></td><td>With a <code>--time</code> span: GIF frames per second of game time, up to 50</td></tr>
+<tr><td><code>--strip</code></td><td><code>false</code></td><td>With a <code>--time</code> span or list: one PNG contact sheet of it instead of a GIF, a tile a moment, each labelled with its time; each tile is the pixels of <code>--time &lt;t&gt;</code> rendered alone at the tile’s size (640 x 360 by default). See <a href="../guides/headless-rendering.html#a-span-as-a-contact-sheet">A span as a contact sheet</a> (#574)</td></tr>
+<tr><td><code>--every &lt;s&gt;</code></td><td><code>1</code></td><td>With <code>--strip</code> and a span: seconds of game time between tiles; the span’s end is a tile when a step lands on it. At most 100 tiles</td></tr>
+<tr><td><code>--columns &lt;n&gt;</code></td><td>about square</td><td>With <code>--strip</code>: tiles a row (alias: cols)</td></tr>
+<tr><td><code>--label &lt;on|off&gt;</code></td><td><code>on</code></td><td>With <code>--strip</code>: <code>off</code> draws only the tiles, 4 pixels apart, no title, times or borders</td></tr>
+<tr><td><code>--sweep &lt;knob=a,b,...&gt;</code></td><td>(none)</td><td>The same moment once per value, as labelled columns: <code>wooze.glide=0,0.25,0.5,1</code>. Takes <code>wooze.amplitude</code>, <code>.step</code>, <code>.glide</code>, <code>.jitter</code>, <code>.preset</code>, and the scene’s <code>[living] echoes</code> as <code>living.echoes.count</code>, <code>.spread</code>, <code>.alpha</code> (#531)</td></tr>
+<tr><td><code>--report json</code></td><td>(none)</td><td>One JSON object on stdout: each living prop’s lineage seed, pose indices, the wooze values it read, and every species value with the layer that set it, and <code>script_errors</code>, each script error of the run with its entity, callback, line and count. Everything else moves to stderr</td></tr>
 <tr><td><code>--oren-nayar &lt;f32&gt;</code></td><td><code>0</code></td><td>Oren-Nayar diffuse blend (0 = Lambert, 1 = full); see <a href="../concepts/lighting.html">Lighting</a></td></tr>
 <tr><td><code>--sheen-strength &lt;f32&gt;</code></td><td><code>0</code></td><td>Charlie-sheen rim strength (keep at or below about 0.3)</td></tr>
 <tr><td><code>--sheen-color &lt;r,g,b&gt;</code></td><td><code>1,1,1</code></td><td>Charlie-sheen rim tint</td></tr>
-<tr><td><code>--render-mode &lt;n&gt;</code></td><td><code>0</code></td><td>Stylized render mode: 1 Matrix, 2 blood, 3 drunk, 4 Tron, 5 underwater</td></tr>
-<tr><td><code>--mode-mix &lt;f32&gt;</code></td><td><code>0.0</code></td><td>Render mode blend strength, 0–1</td></tr>
-<tr><td><code>--mode-params &lt;x,y,z,w&gt;</code></td><td><code>0,0,0,0</code></td><td>Per-mode parameters (see <a href="../concepts/post-processing.html#render-modes">Render Modes</a>)</td></tr>
-<tr><td><code>--schemas &lt;path&gt;</code></td><td><code>schemas</code></td><td>Schemas directory (repeatable)</td></tr>
+<tr><td><code>--schemas &lt;path&gt;</code></td><td>manifest, else discovered</td><td>Schemas directory (repeatable; see <a href="#common-flags">Common Flags</a>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>When no camera flags are given, the render starts from the scene’s <code>[camera]</code> block if it has one. The camera and post flags override the scene’s authored <code>[camera]</code> and <code>[post_process]</code> values.</p>
+<p>The old render-mode flags (deprecated by #746) are hidden from the help but still work for one release, each mode drawn as the style that replaced it: 1 matrix, 2 blood, 3 drunk, 4 tron, 5 underwater, 6 the tear alone (<a href="../concepts/post-processing.html#the-old-render-modes">The old render modes</a>).</p>
+<p>When no camera flags are given, the render starts from the scene’s <code>[camera]</code> block if it has one. The camera flags override the scene’s authored <code>[camera]</code>.</p>
+<p><strong>Post-processing and styles are keys, not flags.</strong> Any <code>[post_process]</code> key is <code>--set post.&lt;key&gt;=&lt;value&gt;</code>, and a style is turned on with its keys by <code>--style &lt;name&gt;:&lt;key&gt;=&lt;value&gt;,...</code>. They apply over the scene’s block and <code>--look</code>, <code>--set</code> in the order given and <code>--style</code> last, so the command line wins:</p>
+<pre><code class="language-bash">flint render scene.toml -o warm.png --set post.exposure=1.2 --set post.grade_gain=1.04,1,0.94 --set post.film_grain=0.03
+flint render scene.toml -o fog.png --set post.fog_enabled=true --set post.fog_density=0.05
+flint render scene.toml -o dof.png --set post.dof_strength=0.6 --set post.dof_focus_distance=8 --set post.dof_focus_range=3
+flint render scene.toml -o painted.png --style kuwahara:radius=6 --style contour:width=1.5
+flint render scene.toml -o glyphs.png --style ascii:ramp=blocks,palette=phosphor,color=palette --set ascii.cell=12
+</code></pre>
+<p>A key that turns an effect on is its own key: <code>post.fog_density</code> alone leaves fog off in a scene that has <code>fog_enabled = false</code>, and likewise bloom, dither, height fog and volumetric light. A colour in a <code>--style</code> word is <code>r/g/b</code> or <code>#rrggbb</code>, since commas separate its keys. <code>flint render --list-effects</code> lists every <code>[post_process]</code> key with its kind, default and tuned range, <code>--list-styles</code> every style’s keys, <code>--look help</code> the looks, and <code>flint render --help</code> every flag by heading. The per-effect flags these replaced went in #1144: given one, <code>flint render</code> stops with an unknown-flag error naming its <code>--set</code> or <code>--style</code> spelling.</p>
 <blockquote>
-<p><strong><code>flint render</code> runs no scripts.</strong> Anything your game drives from a script —
-a render mode, a time of day, a floating hull, an animated character — will
-not happen. The render-mode flags exist precisely so a stylized frame can be
-captured without one. For script-driven world state, bake a fixture scene
-with the values you want; for animation, note that skinned meshes render at
-<strong>bind pose</strong> headlessly. To capture a posed frame of a rigged model, use the
-model previewer instead: <code>flint edit model.glb --render out.png --anim-time 1.5</code>
-(optionally with <code>--clip</code>, <code>--layer</code> or <code>--sequence</code>). Particles are the
-exception: <code>--particle-time 2</code> steps every emitter before the capture.</p>
+<p><strong><code>flint render</code> runs no scripts unless you pass <code>--scripts</code> (or <code>--script-time &lt;t&gt;</code>),</strong>
+and a render of a scene with scripts says so on stderr, naming them. Without it,
+anything your game drives from a script — a render mode, a time of day, a
+floating hull, an animated character — will not happen. With it, what scripts
+write to the world, Living Props and the wooze field is drawn, but physics,
+particles, render modes and the HUD still aren’t (a warning names them). The
+render-mode flags exist so a stylized frame can be captured without a script.
+For animation, note that skinned meshes render at
+<strong>bind pose</strong> headlessly unless you pass <code>--anim-time 1.5</code>, which poses every
+animated entity as the player has it at that time. For one rigged model on its
+own, the model previewer does it too: <code>flint edit model.glb --render out.png  --anim-time 1.5</code> (optionally with <code>--clip</code>, <code>--layer</code> or <code>--sequence</code>). Particles
+step the same way with <code>--particle-time 2</code>, and living props draw at time 0 or
+at <code>--time</code>.</p>
 </blockquote>
 <h2 id="the-edit-command"><a class="header" href="#the-edit-command">The <code>edit</code> Command</a></h2>
 <p>Unified interactive editor that auto-detects file type and opens the appropriate tool:</p>
@@ -560,6 +1205,62 @@ flint edit fx/fire.particles.toml              # Particle effect editor (created
 </tbody>
 </table>
 </div>
+<h3 id="one-host-the-same-flags"><a class="header" href="#one-host-the-same-flags">One host, the same flags</a></h3>
+<p>Every editor runs in one host (<code>flint_viewer::host</code>, #712): it opens the
+window, the GPU and egui, feeds the orbit camera, watches the file and draws
+the <code>--render</code> still. The orbit camera is one controller for all of them, the
+scene viewer and track editor included (#1153), so a drag, a scroll, WASD/QE
+and the O turntable turn every 3D view at the same speeds. <code>--watch</code> is the
+host’s too: the scene viewer asks it for the scene’s folder and the schema
+folders with everything under them. A flag means the same in every editor that takes it,
+and one an editor doesn’t take is an error that names the editors it applies
+to, before anything opens:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Editors</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--width</code>, <code>--height</code>, <code>--watch</code>, <code>--render</code></td><td>every editor</td></tr>
+<tr><td><code>--no-grid</code>, <code>--distance</code>, <code>--yaw</code>, <code>--pitch</code>, <code>--target</code>, <code>--fov</code></td><td>the ones with a 3D view: scene, track (<code>--spline</code>), procgen mesh, terrain, model, particles</td></tr>
+<tr><td><code>--auto-orbit</code></td><td>the same, but the track editor</td></tr>
+<tr><td><code>--seed</code></td><td>procgen specs, texture pipelines, terrain</td></tr>
+<tr><td><code>--schemas</code></td><td>scene, track</td></tr>
+<tr><td><code>--no-inspector</code></td><td>scene</td></tr>
+<tr><td><code>--style</code>, <code>--style-time</code></td><td>scene; a model’s or effect’s <code>--render</code> still</td></tr>
+<tr><td><code>--motion-hold</code></td><td>scene, model</td></tr>
+<tr><td><code>--anim-time</code></td><td>a model’s or effect’s <code>--render</code> still</td></tr>
+<tr><td><code>--clip</code>, <code>--layer</code>, <code>--sequence</code>, <code>--sequence-loop</code>, <code>--anim-speed</code>, <code>--no-animate</code>, <code>--pose-bone</code>, <code>--show-skeleton</code></td><td>model</td></tr>
+<tr><td><code>--preset</code></td><td>particles</td></tr>
+</tbody>
+</table>
+</div>
+<p>The camera flags lay themselves over the editor’s own framing (the model
+auto-fitted, the terrain from above, the scene’s <code>[camera]</code>), so a flag left
+out keeps that part of it.</p>
+<p><strong>F1 lists the debug keys, in every editor</strong> (#1170), as it does in the
+player: the same card, the host’s key for each of them. An editor’s own
+function keys are a table like the player’s (<a href="../guides/debug-panels.html#keys">Debug Panels</a>),
+each with an owner and an action name, and the host looks a press up in it;
+no editor matches an F-key of its own. The scene viewer’s are F2 to F4 and
+the procgen previewer’s F2 to F5 (the tables below); the other editors have
+none yet, so their card shows F1 alone. A held key doesn’t repeat its
+action. The editors read no input config, so <code>[debug_keys]</code> rebinds the
+player’s keys only.</p>
+<p><code>--render out.png</code> writes what the window would show, without the panels, at
+<code>--width</code> x <code>--height</code>, for every kind of file:</p>
+<pre><code class="language-bash">flint edit flint-examples/specs/grove_oak.procgen.toml --render oak.png --yaw 60   # the mesh, auto-framed
+flint edit flint-examples/specs/tavern_plank.procgen.toml --render plank.png       # albedo, normal, roughness side by side
+flint edit flint-examples/rolling_meadow.terrain.toml --render meadow.png          # the terrain from above
+flint edit flint-examples/stylize_props.scene.toml --render props.png --no-grid    # the scene viewer's frame
+</code></pre>
+<p>A texture generator’s or a texture pipeline’s still is its output maps side by
+side, in the order the editor’s tabs list them, and the command prints that
+order. The track editor’s still is the scene from the editor’s camera with the
+spline over it, as the window draws it: the curve, the thin polygon joining
+its control points, and each point as a numbered white disc.</p>
+<pre><code class="language-bash">flint edit flint-examples/sweep_garden.scene.toml --spline --render track.png  # the track and its handles
+</code></pre>
 <h3 id="gpu-selection"><a class="header" href="#gpu-selection">GPU Selection</a></h3>
 <p>Both windowed (<code>play</code>, <code>flint-player</code>, editors) and headless (<code>render</code>)
 contexts choose their wgpu adapter through the same chain, first match wins:</p>
@@ -572,31 +1273,105 @@ contexts choose their wgpu adapter through the same chain, first match wins:</p>
 <p>The name is a case-insensitive substring of the adapter name; if nothing
 matches, the engine warns with the available names and falls back to the
 power preference. <code>--list-gpus</code> prints every adapter with its type and backend.
-Run with <code>RUST_LOG=info</code> to see which adapter was picked:</p>
-<pre><code>INFO flint_render::gpu_select: GPU adapter: NVIDIA GeForce RTX 5070 Laptop GPU (DiscreteGpu, Vulkan, ...)
+<code>flint render</code> prints the adapter it drew on as its <code>GPU:</code> line, and
+<code>RUST_LOG=info</code> logs the pick with its driver:</p>
+<pre><code>GPU: NVIDIA GeForce RTX 4070 (DiscreteGpu, Vulkan)
 </code></pre>
 <p>The default matters on dual-GPU laptops: before this, <code>PowerPreference::None</code>
 let the backend hand back whichever adapter enumerated first, usually the
 integrated GPU.</p>
-<h2 id="common-flags"><a class="header" href="#common-flags">Common Flags</a></h2>
+<h4 id="dx12s-shader-compiler"><a class="header" href="#dx12s-shader-compiler">DX12’s shader compiler</a></h4>
+<p>On DX12, every shader is compiled by one of Microsoft’s two compilers before it
+draws. Flint uses <strong>DXC</strong> by default and keeps <strong>FXC</strong> only as the fallback.
+FXC is old and slow. On Flint’s ASCII style, a debug <code>flint render</code> on an RTX 4070
+took 26-27 s on FXC and 5 s on DXC (1.1 s on Vulkan). FXC is also where Flint’s
+DX12-only miscompiles came from.</p>
+<p><strong>DXC is linked into Flint’s binaries.</strong> No <code>dxcompiler.dll</code> or <code>dxil.dll</code> sits
+beside them, and there is nothing to install. Where each compiler comes from:</p>
+<ul>
+<li><strong>FXC</strong> is part of Windows (<code>d3dcompiler_47.dll</code>).</li>
+<li><strong>DXC</strong> is Microsoft’s open-source DirectX Shader Compiler, v1.9.2609. Microsoft
+publishes it only as DLLs, so Flint builds it from Microsoft’s source as one
+static library, with a one-line change (<code>tools/dxc-static</code>). The <code>static DXC</code>
+workflow builds it and publishes it as a release asset of the Flint repository,
+and every Windows build links it (flint-render’s default <code>static-dxc</code> feature,
+through wgpu’s). Since DXC 1.8.2505 the compiler signs what it compiles itself,
+so <code>dxil.dll</code> isn’t needed.</li>
+</ul>
+<p>The first build on a machine downloads that archive once (80 MB) into
+<code>%LOCALAPPDATA%\flint\static-dxc\</code>, and checks its SHA-256 against the pinned
+value. Every target directory and worktree on the machine then reuses it. With no
+network and nothing cached, the build stops and names the URL. Put the file in
+that folder, or point <code>FLINT_STATIC_DXC_ARCHIVE</code> at a copy of it.
+<code>FLINT_STATIC_DXC_CACHE</code> moves the folder. Linking it needs Visual Studio’s C++
+tools at least as new as the ones that built it; the build says so if yours are
+older. Static DXC is linked on x86_64 Windows with MSVC only. On other Windows
+targets, Flint loads a <code>dxcompiler.dll</code> it finds by name, the executable’s folder
+first, else uses FXC.</p>
+<p>DX12 takes wgpu’s own default, <code>Dx12Compiler::Auto</code>, which picks the linked DXC.
+Every adapter line says which compiler DX12 uses, and why. These lines come from
+<code>flint render</code>‘s <code>GPU:</code> line, <code>flint goldens</code>’ <code>adapter:</code> line, <code>flint dxc status</code>,
+the player’s F3 overlay and its <code>--perf</code> line (which shows only <code>DXC</code>, <code>FXC</code> or
+<code>FXC fallback</code>):</p>
+<pre><code>GPU: NVIDIA GeForce RTX 4070 (DiscreteGpu, Dx12, shaders DXC (static, v1.9.2609))
+GPU: NVIDIA GeForce RTX 4070 (DiscreteGpu, Dx12, shaders FXC (WGPU_DX12_COMPILER=fxc))
+</code></pre>
+<ul>
+<li><strong><code>WGPU_DX12_COMPILER</code></strong> overrides the choice. wgpu reads it: <code>fxc</code> forces FXC,
+to work around a driver or DXC bug; <code>dxc</code> loads <code>dxcompiler.dll</code> by name instead;
+<code>staticdxc</code> and <code>auto</code> give the default. If the DLL it asks for doesn’t load,
+DX12 gets FXC and the line says <code>FXC (fallback: ...)</code>.</li>
+<li><strong>A shader that DXC rejects</strong> is not retried with FXC. Its pipeline fails, as on
+any other backend.</li>
+<li><code>flint dxc status</code> prints the linked DXC’s version, the commit it was built from,
+how it was built, and the compiler DX12 would use.</li>
+</ul>
+<h5 id="shipping-dxc-with-your-game"><a class="header" href="#shipping-dxc-with-your-game">Shipping DXC with your game</a></h5>
+<p>DXC comes under its own open-source licence, not Microsoft’s binary terms: the
+LLVM Release License (University of Illinois/NCSA), plus the notices for what it
+incorporates. No <code>dxil.dll</code> is in Flint’s build, so the DLL release’s
+<code>LICENSE-MS.txt</code> doesn’t apply. That’s Flint’s reading, not legal advice. A
+Windows build of your game that carries Flint ships DXC’s notices beside its
+executable:</p>
+<pre><code class="language-bash">flint dxc notices --to dist/win   # writes THIRD-PARTY-NOTICES-DXC.txt
+flint dxc notices                 # or prints it
+</code></pre>
+<p>The file names the DXC release and the commit it was built from, then carries
+DXC’s <code>LICENSE.TXT</code> and <code>ThirdPartyNotices.txt</code>. <code>flint export</code> has no desktop
+target yet, so nothing copies it into a build for you.</p>
+<h3 id="edit-flags"><a class="header" href="#edit-flags">Edit Flags</a></h3>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>--schemas &lt;path&gt;</code></td><td><code>schemas</code></td><td>Schemas directory (repeatable)</td></tr>
-<tr><td><code>--width &lt;px&gt;</code></td><td>(auto)</td><td>Window width</td></tr>
-<tr><td><code>--height &lt;px&gt;</code></td><td>(auto)</td><td>Window height</td></tr>
-<tr><td><code>--no-grid</code></td><td><code>false</code></td><td>Disable ground grid</td></tr>
+<tr><td><code>--schemas &lt;path&gt;</code></td><td>manifest, else discovered</td><td>Schemas directory (repeatable; see <a href="#common-flags">Common Flags</a>)</td></tr>
+<tr><td><code>--width &lt;px&gt;</code></td><td>per editor (scene viewer and track editor <code>1600</code>)</td><td>Window width in physical pixels</td></tr>
+<tr><td><code>--height &lt;px&gt;</code></td><td>per editor (scene viewer and track editor <code>900</code>)</td><td>Window height in physical pixels</td></tr>
+<tr><td><code>--no-grid</code></td><td><code>false</code></td><td>Disable the ground grid, in every editor including the scene viewer and <code>--spline</code></td></tr>
 <tr><td><code>--watch</code></td><td><code>false</code></td><td>Watch for file changes</td></tr>
 <tr><td><code>--seed &lt;u64&gt;</code></td><td>(auto)</td><td>Override seed (procgen)</td></tr>
 <tr><td><code>--no-inspector</code></td><td><code>false</code></td><td>Hide egui inspector (scene)</td></tr>
 <tr><td><code>--spline</code></td><td><code>false</code></td><td>Open the spline/track editor instead of the viewer (scene)</td></tr>
 <tr><td><code>--auto-orbit</code></td><td><code>false</code></td><td>Start with the turntable auto-orbit on (scene/model/procgen); toggle with <strong>O</strong>, speed with <code>[</code> / <code>]</code></td></tr>
+<tr><td><code>--motion-hold &lt;rate&gt;</code></td><td>(the scene’s)</td><td>Motion on twos for the whole frame (#871), as <code>--set post.motion_hold=&lt;rate&gt;</code> is on <code>flint render</code>: the scene viewer and the model previewer draw positions and poses on ticks, this many a second (0 = off). See <a href="../concepts/stylize-passes.html#motion-on-twos">Motion on twos</a></td></tr>
+<tr><td><code>--log-format &lt;text|json&gt;</code></td><td><code>text</code></td><td>How the editor writes what it says, to stderr, as the player does: <code>json</code> is one object a line with <code>timestamp</code>, <code>level</code>, <code>target</code>, <code>message</code> and the event’s fields (#1164)</td></tr>
+<tr><td><code>--quiet</code></td><td><code>false</code></td><td>Say only warnings and errors: no load summary or the window’s notices</td></tr>
 </tbody>
 </table>
 </div>
+<p>The editors write what they say through the player’s log (see
+<a href="#what-the-player-says">What the player says</a>): a scene, in the viewer or the
+track editor, says its load in one line once its models are in, and again
+after each hot reload,</p>
+<pre><code class="language-text">INFO load: Loaded tests/fixtures/scenes/stylize_props.scene.toml: 8 entities, 2 models, 2 particle effects in 140 ms; no warnings
+</code></pre>
+<p>and the window’s own notices (saves, reloads, undo, the F4 toggles, the
+auto-orbit speed) are info lines of target <code>viewer</code>. The default filter is
+<code>warn,rfd=off,load=info,script=info,viewer=info</code>; <code>RUST_LOG=load=debug</code> lists each
+file a load reads again. A <code>--render</code> still answers <code>Rendered ...</code> on stdout
+as before.</p>
 <h3 id="model-previewer-flags"><a class="header" href="#model-previewer-flags">Model Previewer Flags</a></h3>
 <div class="table-wrapper">
 <table>
@@ -616,8 +1391,11 @@ integrated GPU.</p>
 <tr><td><code>--sequence &lt;file.sequence.toml&gt;</code></td><td>(none)</td><td>Play a sequence of timestamped animator events</td></tr>
 <tr><td><code>--sequence-loop</code></td><td><code>false</code></td><td>Loop the sequence regardless of its <code>loop</code> setting</td></tr>
 <tr><td><code>--anim-time &lt;s&gt;</code></td><td>(none)</td><td>With <code>--render</code>: sample the animation (or replay the sequence) at this time</td></tr>
+<tr><td><code>--pose-bone &lt;joint:x,y,z&gt;</code></td><td>(none)</td><td>Turn a joint in its own frame, in degrees; repeatable. Works without a clip</td></tr>
+<tr><td><code>--show-skeleton</code></td><td>off</td><td>Draw the skeleton over the model, posed joints and everything past them in orange</td></tr>
 <tr><td><code>--render &lt;path&gt;</code></td><td>(none)</td><td>Render to PNG instead of opening a window</td></tr>
 <tr><td><code>--style &lt;name[:k=v,...]&gt;</code> / <code>--style-time &lt;s&gt;</code></td><td>(none)</td><td>With <code>--render</code>: a registered style over the snapshot, as on <code>flint render</code> (also for <code>.particles.toml</code>)</td></tr>
+<tr><td><code>--motion-hold &lt;rate&gt;</code></td><td>off</td><td>Hold the pose on ticks of the clip’s own time, playing and scrubbing (#871); the Animation panel’s <strong>Hold</strong> switch and rate change it live</td></tr>
 </tbody>
 </table>
 </div>
@@ -658,8 +1436,8 @@ integrated GPU.</p>
 <tr><th>Input</th><th>Action</th></tr>
 </thead>
 <tbody>
-<tr><td>Left-click</td><td>Select entity / pick gizmo axis</td></tr>
-<tr><td>Left-drag</td><td>Orbit camera (or drag gizmo if axis selected)</td></tr>
+<tr><td>Left-click</td><td>Select entity / pick gizmo axis (a press that moves more than a few pixels is a drag, and picks nothing)</td></tr>
+<tr><td>Left-drag</td><td>Orbit camera (or drag gizmo if axis selected; a press on a gizmo handle never orbits)</td></tr>
 <tr><td>Right-drag</td><td>Pan camera</td></tr>
 <tr><td>Scroll</td><td>Zoom</td></tr>
 <tr><td>W / A / S / D</td><td>Orbit camera (when no entity is selected)</td></tr>
@@ -668,18 +1446,46 @@ integrated GPU.</p>
 <tr><td>Space</td><td>Return to the scene’s authored <code>[camera]</code> framing (viewer default if the scene has none)</td></tr>
 <tr><td>O</td><td>Toggle auto-orbit</td></tr>
 <tr><td><code>[</code> / <code>]</code></td><td>Slow down / speed up auto-orbit</td></tr>
-<tr><td>Ctrl+S</td><td>Save scene to disk</td></tr>
-<tr><td>Ctrl+Z</td><td>Undo position change</td></tr>
-<tr><td>Ctrl+Shift+Z</td><td>Redo position change</td></tr>
+<tr><td>Ctrl+S</td><td>Save scene to disk: only the fields that differ from the file are written (a prefab’s entity into its instance’s overrides), and each is a line in <code>.flint/viewer-edits.jsonl</code> (<a href="../getting-started/viewing.html#what-you-changed">What you changed</a>); with nothing changed the file isn’t touched</td></tr>
+<tr><td>Ctrl+Z</td><td>Undo the last edit</td></tr>
+<tr><td>Ctrl+Shift+Z / Ctrl+Y</td><td>Redo it</td></tr>
 <tr><td>Escape</td><td>Cancel gizmo drag / exit</td></tr>
-<tr><td>F2</td><td>Toggle the render stats overlay</td></tr>
-<tr><td>F3</td><td>Toggle normal arrows</td></tr>
-<tr><td>F4</td><td>Toggle the <strong>Rendering &amp; Effects</strong> menu (all render and post toggles and parameters, debug shading mode, shadows, an authored-vs-viewer-default post switch, DoF follow, and the live Particles controls)</td></tr>
+<tr><td>F1</td><td>Show or hide the list of debug keys (<code>keys</code>, the host’s)</td></tr>
+<tr><td>F2</td><td>Toggle the render stats overlay (<code>stats</code>)</td></tr>
+<tr><td>F3</td><td>Toggle normal arrows (<code>normal_arrows</code>)</td></tr>
+<tr><td>F4</td><td>Toggle the <strong>Rendering &amp; Effects</strong> menu (all render and post toggles and parameters, debug shading mode, shadows, an authored-vs-viewer-default post switch, DoF follow, and the live Particles controls; <code>render_panel</code>)</td></tr>
 </tbody>
 </table>
 </div>
 <p>The viewer applies the scene’s <code>[post_process]</code> block on load; the F4 menu’s “authored” switch flips between those values and the viewer defaults. The earlier F1 (debug mode), F2 (wireframe overlay) and F4 (shadows) keys were folded into the F4 menu.</p>
 <p>When an entity is selected, a <strong>translate gizmo</strong> appears with colored axis arrows (red = X, green = Y, blue = Z) and plane handles. Click and drag an axis or plane to move the entity. Position changes can be undone/redone and saved back to the scene file.</p>
+<h3 id="procgen-previewer-controls"><a class="header" href="#procgen-previewer-controls">Procgen Previewer Controls</a></h3>
+<p>The previewer of a mesh or texture spec (<code>flint edit specs/oak_tree.procgen.toml</code>):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Action</th></tr>
+</thead>
+<tbody>
+<tr><td>Left-drag, right-drag, scroll, W/A/S/D, Q/E</td><td>Orbit, pan, zoom (Q/E zoom a texture too)</td></tr>
+<tr><td>O, <code>[</code> / <code>]</code></td><td>Toggle auto-orbit, slower / faster</td></tr>
+<tr><td>Space</td><td>Fit the camera to the mesh; a texture back to 1x, centred</td></tr>
+<tr><td>R</td><td>A new random seed</td></tr>
+<tr><td>T</td><td>Tile the texture</td></tr>
+<tr><td>Tab</td><td>Hide or show the panels</td></tr>
+<tr><td>Ctrl+S / Ctrl+Shift+S</td><td>Save the spec / save it as (only the changed params are written)</td></tr>
+<tr><td>Ctrl+E</td><td>Export the output</td></tr>
+<tr><td>F1</td><td>Show or hide the list of debug keys (<code>keys</code>, the host’s)</td></tr>
+<tr><td>F2</td><td>Wireframe over the mesh, or back to shaded (<code>wireframe</code>)</td></tr>
+<tr><td>F3</td><td>Normal arrows (<code>normal_arrows</code>)</td></tr>
+<tr><td>F4</td><td>The skeleton overlay, for a mesh with a skeleton (<code>skeleton</code>)</td></tr>
+<tr><td>F5</td><td>The next debug shading mode: PBR, wireframe, normals, depth, UV, … (<code>debug_mode</code>)</td></tr>
+<tr><td>Escape</td><td>Exit</td></tr>
+</tbody>
+</table>
+</div>
+<p>F2 to F5 act on a mesh; with a texture spec the card shows them dimmed. F5
+was F1 until #1170 gave F1 one meaning in every tool.</p>
 <h3 id="spline-editor-controls---spline"><a class="header" href="#spline-editor-controls---spline">Spline Editor Controls (<code>--spline</code>)</a></h3>
 <div class="table-wrapper">
 <table>
@@ -693,6 +1499,8 @@ integrated GPU.</p>
 <tr><td>Middle-drag</td><td>Orbit camera</td></tr>
 <tr><td>Right-drag</td><td>Pan camera</td></tr>
 <tr><td>Scroll</td><td>Zoom</td></tr>
+<tr><td>O, <code>[</code> / <code>]</code></td><td>Toggle auto-orbit, slower / faster</td></tr>
+<tr><td>F1</td><td>Show or hide the list of debug keys; the scene viewer’s F2 to F4 work here too</td></tr>
 <tr><td>Tab / Shift+Tab</td><td>Cycle through control points</td></tr>
 <tr><td>I</td><td>Insert a new control point after selected</td></tr>
 <tr><td>Delete</td><td>Remove selected control point</td></tr>
@@ -702,7 +1510,7 @@ integrated GPU.</p>
 </table>
 </div>
 <blockquote>
-<p><strong>Legacy aliases:</strong> <code>flint serve</code>, <code>flint preview</code>, <code>flint gen-preview</code>, <code>flint tex-edit</code>, <code>flint terrain-edit</code>, and <code>flint spline-edit</code> still work. They are hidden subcommands that open the same tools <code>flint edit</code> dispatches to; they are omitted from <code>flint --help</code>.</p>
+<p><strong>Legacy aliases:</strong> <code>flint serve</code>, <code>flint preview</code>, <code>flint gen-preview</code>, <code>flint tex-edit</code>, <code>flint terrain-edit</code>, and <code>flint spline-edit</code> still work (<code>serve</code> has no code of its own: it opens the scene viewer <code>flint edit &lt;scene&gt;</code> does). They are hidden subcommands that open the same tools <code>flint edit</code> dispatches to; they are omitted from <code>flint --help</code>.</p>
 </blockquote>
 <h2 id="the-asset-generate-command"><a class="header" href="#the-asset-generate-command">The <code>asset generate</code> Command</a></h2>
 <p>Generate assets using AI providers:</p>
@@ -736,7 +1544,13 @@ flint gen specs/stone_wall.procgen.toml -o wall.png
 flint gen specs/oak_tree.procgen.toml --dry-run
 flint gen specs/oak_tree.procgen.toml --seed 42 -o tree.glb
 flint gen specs/oak_tree.procgen.toml --batch 10 --seed-start 0
+flint gen --list-generators                 # every generator a spec may name
+flint gen --describe tree_v1                # its parameters: type, range, default, what each does
+flint gen --describe texture_v1 --json      # the schema itself, and every pipeline op with its ports
 </code></pre>
+<p>Before anything is generated, the spec’s params are checked against its generator’s schema at every depth (<code>ops[2].columns</code>, <code>materials.shell.roughness</code>): a value the generator can’t use (wrong type, out of range, not a choice, a required key missing) stops the run naming the key and what it allows, and a key it would ignore is a warning.</p>
+<p><code>flint gen</code> also previews a glyph set: <code>flint gen fonts/terminal.glyphs.toml -o sheet.png</code> writes the atlas, each ramp’s ink and a specimen as one sheet, and <code>-o out/</code> writes the pieces as well. See <a href="../concepts/glyph-atlas.html#looking-at-a-set">Glyph Atlas</a>.</p>
+<p>It also bakes a terrain spec, with no window: a <code>.terrain.toml</code> is a <code>terrain_v1</code> spec (#1168), so <code>flint gen flint-examples/rolling_meadow.terrain.toml -o terrain/meadow.png</code> writes the 16-bit heightmap as <code>terrain/meadow_height.png</code> and the splat map as <code>terrain/meadow_splat.png</code>, the bytes the terrain editor’s Ctrl+E export writes. Every flag above works on one: <code>--register</code>, <code>--batch</code>, <code>--validate</code>, <code>--strict</code>, <code>--print-spec</code> (the same recipe as a <code>*.procgen.toml</code>) and the AI steps (<code>--ai-generator terrain_v1</code>). See <a href="../concepts/terrain.html#generating-terrain-from-a-spec">Terrain</a>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -753,6 +1567,9 @@ flint gen specs/oak_tree.procgen.toml --batch 10 --seed-start 0
 <tr><td><code>--force</code></td><td><code>false</code></td><td>With <code>--register</code>, regenerate even if this spec + seed is stored</td></tr>
 <tr><td><code>--validate</code></td><td><code>false</code></td><td>Validate output after generation</td></tr>
 <tr><td><code>--strict</code></td><td><code>false</code></td><td>Treat warnings as failures</td></tr>
+<tr><td><code>--list-generators</code></td><td><code>false</code></td><td>List every generator: output, revision, parameter count, whether it can live (no spec)</td></tr>
+<tr><td><code>--describe &lt;generator&gt;</code></td><td>(none)</td><td>Print every parameter a generator reads, grouped by the mode that reads it, a nested table’s keys under the key that holds it (<code>bones[].name</code>); <code>texture_v1</code>’s ops too (no spec). With the global <code>--json</code>, either catalog is one document: <code>--describe</code>’s is the schema itself</td></tr>
+<tr><td><code>--markdown</code></td><td><code>false</code></td><td>With <code>--describe</code>: Markdown tables, as the flint-procgen README’s catalog</td></tr>
 <tr><td><code>--style-guide &lt;path&gt;</code></td><td>(none)</td><td>Style guide TOML for validation constraints</td></tr>
 <tr><td><code>--report &lt;fmt&gt;</code></td><td><code>human</code></td><td>Validation report format: <code>human</code>, or <code>json</code> (one object per variant on stdout, with each check’s <code>actual</code> and <code>limit</code>; human output moves to stderr). Requires <code>--validate</code></td></tr>
 </tbody>
@@ -781,14 +1598,14 @@ flint gen --cost-report --since 2026-10-01
 <tr><td><code>--print-spec</code></td><td><code>false</code></td><td>Print the final spec as TOML on stdout (the summary moves to stderr)</td></tr>
 <tr><td><code>--save-spec &lt;path&gt;</code></td><td>(none)</td><td>Write the final spec to a file</td></tr>
 <tr><td><code>--max-cost &lt;USD&gt;</code></td><td>(none)</td><td>Refuse any AI call that could take the run past this amount</td></tr>
-<tr><td><code>--cost-report</code></td><td><code>false</code></td><td>Summarize <code>.flint/procgen_costs.json</code> by provider, model and spec</td></tr>
+<tr><td><code>--cost-report</code></td><td><code>false</code></td><td>Summarize the project’s <code>.flint/ai_costs.jsonl</code> by provider, model and spec or asset (the same report as <code>flint asset costs</code>)</td></tr>
 <tr><td><code>--since &lt;date&gt;</code></td><td>(none)</td><td>With <code>--cost-report</code>: only calls from <code>YYYY-MM-DD</code> on</td></tr>
 </tbody>
 </table>
 </div>
 <h2 id="the-prefab-view-command"><a class="header" href="#the-prefab-view-command">The <code>prefab view</code> Command</a></h2>
 <p>Preview a prefab template in the interactive viewer:</p>
-<pre><code class="language-bash">flint prefab view prefabs/kart.prefab.toml --schemas engine/schemas --schemas schemas
+<pre><code class="language-bash">flint prefab view prefabs/kart.prefab.toml
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -797,12 +1614,12 @@ flint gen --cost-report --since 2026-10-01
 </thead>
 <tbody>
 <tr><td><code>--prefix &lt;string&gt;</code></td><td><code>"preview"</code></td><td>Prefix for <code>${PREFIX}</code> substitution</td></tr>
-<tr><td><code>--schemas &lt;path&gt;</code></td><td><code>schemas</code></td><td>Schemas directory (repeatable)</td></tr>
+<tr><td><code>--schemas &lt;path&gt;</code></td><td>manifest, else discovered</td><td>Schemas directory (repeatable; see <a href="#common-flags">Common Flags</a>)</td></tr>
 </tbody>
 </table>
 </div>
 <p>This command loads the <code>.prefab.toml</code> template, performs variable substitution, builds a synthetic scene from the expanded entities, and launches the viewer for visual inspection. Useful for verifying prefab structure and appearance without creating a full scene.</p>
-<h2 id="common-flags-1"><a class="header" href="#common-flags-1">Common Flags</a></h2>
+<h2 id="common-flags"><a class="header" href="#common-flags">Common Flags</a></h2>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -810,9 +1627,11 @@ flint gen --cost-report --since 2026-10-01
 </thead>
 <tbody>
 <tr><td><code>--scene &lt;path&gt;</code></td><td>Path to scene file</td></tr>
-<tr><td><code>--schemas &lt;path&gt;</code></td><td>Path to schemas directory (repeatable for multi-schema layering; default: <code>schemas</code>)</td></tr>
+<tr><td><code>--schemas &lt;path&gt;</code></td><td>Schema directory, repeatable on every command that loads schemas (<code>play</code>, <code>render</code>, <code>validate</code>, <code>query</code>, <code>entity</code>, <code>schema</code>, <code>edit</code>, <code>prefab view</code>, <code>flint-player</code>); later paths override earlier. When given, the flags are the whole list. Without it: the <code>schemas</code> list of the project’s <code>flint.toml</code>; else <code>schemas/</code> in the working directory, beside the scene and one level up. A directory named by a flag or the manifest that doesn’t exist is an error naming it</td></tr>
+<tr><td><code>--project &lt;dir&gt;</code></td><td>The project root, instead of the one found by walking up; its <code>flint.toml</code> is the manifest read</td></tr>
 <tr><td><code>--format &lt;fmt&gt;</code></td><td>Output format: <code>json</code>, <code>toml</code>, or <code>text</code></td></tr>
-<tr><td><code>--fix</code></td><td>Apply auto-fixes (with <code>validate</code>)</td></tr>
+<tr><td><code>--fix</code></td><td>Apply auto-fixes (with <code>validate</code>). The exit code is 1 if an error is left afterwards</td></tr>
+<tr><td><code>--strict</code></td><td>With <code>validate</code>: a field no schema declares is an error, not a warning (<code>[project] strict = true</code> in <code>flint.toml</code> does it for every run)</td></tr>
 <tr><td><code>--dry-run</code></td><td>Preview changes without applying</td></tr>
 </tbody>
 </table>
@@ -836,7 +1655,7 @@ flint query "entities where archetype == 'door'" --scene levels/tavern.scene.tom
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../guides/particle-editor.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../reference/script-api.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -850,7 +1669,7 @@ flint query "entities where archetype == 'door'" --scene levels/tavern.scene.tom
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../guides/particle-editor.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../reference/script-api.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

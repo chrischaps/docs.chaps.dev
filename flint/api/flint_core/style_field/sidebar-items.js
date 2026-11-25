@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_FIELD_SHAPES"],"enum":["FieldShape"],"struct":["StyleField"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["catmull_rom","catmull_rom_scalar","compute_gap_ranges","gap_at","is_in_gap","rotate_around_axis","sample_closed_spline","sample_open_spline","segment_spans"],"struct":["Span","SplineControlPoint","SplineSample"]};

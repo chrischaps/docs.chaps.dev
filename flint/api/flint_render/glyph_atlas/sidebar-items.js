@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["ATLAS_COLUMNS","CELL_PADDING"],"enum":["GlyphError"],"fn":["printable_ascii"],"mod":["set"],"struct":["GlyphAtlas","GpuGlyphAtlas"]};
+window.SIDEBAR_ITEMS = {"constant":["ATLAS_COLUMNS","CELL_PADDING","QUADRANT_BLOCKS"],"enum":["GlyphError"],"fn":["braille_char","braille_dot","printable_ascii","stack_pixels"],"mod":["set","specimen"],"struct":["GlyphAtlas","GpuGlyphAtlas","GpuGlyphStack"]};

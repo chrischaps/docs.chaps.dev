@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["parse_flux_response"],"struct":["FluxProvider"]};
+window.SIDEBAR_ITEMS = {"fn":["megapixels","parse_flux_response"],"struct":["FluxProvider"]};

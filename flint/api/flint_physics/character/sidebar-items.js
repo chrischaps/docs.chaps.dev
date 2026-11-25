@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["CharacterController"]};
+window.SIDEBAR_ITEMS = {"constant":["ACTIONS","JUMP","MOVE_BACKWARD","MOVE_FORWARD","MOVE_LEFT","MOVE_RIGHT","SPRINT"],"struct":["CharacterController"]};

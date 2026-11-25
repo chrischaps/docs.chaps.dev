@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["CATALOG_DIR","CONFIG_FILE","GENERATED_DIR","JOBS_DIR","PROCGEN_DIR","STORE_DIR"],"enum":["Found"],"fn":["set_override"],"struct":["Project"]};
+window.SIDEBAR_ITEMS = {"constant":["CONFIG_FILE","GENERATED_DIR","JOBS_DIR","PROCGEN_DIR"],"enum":["Found","ProjectError"],"fn":["set_override"],"struct":["Project"],"trait":["ProjectStore"]};

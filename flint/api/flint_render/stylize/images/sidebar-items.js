@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["IMAGE_FORMAT","MAX_LAYERS","MAX_LEVELS","MAX_SIDE","NO_IMAGE","PAPERS","STROKES"],"enum":["ImageUse"],"fn":["assign_layers","measure","mip_chain","names_image","neutralize"],"struct":["Assignment","ImageStack","ImageStats","LayerInfo","Stacked","StackedImages"]};

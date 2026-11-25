@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-82612fbe.js"></script>
+        <script src="toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,12 +179,12 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="contributing"><a class="header" href="#contributing">Contributing</a></h1>
-<p>The five numbered engine phases (ECS, constraints, PBR rendering, runtime, AI assets) are long complete. Since then the engine has grown by feature programmes tracked in numbered Architecture Decision Records (ADRs 0001-0067, kept in the Starchild game repo) rather than phases: the ocean and sky pipelines, render modes, the music-session runtime, the clay-look shading levers, the consolidated F4 render menu, animation layers and sequences, and the player-app decomposition. Contributions are welcome in these areas:</p>
+<p>The five numbered engine phases (ECS, constraints, PBR rendering, runtime, AI assets) are long complete. Since then the engine has grown by feature programmes tracked in numbered Architecture Decision Records rather than phases, each a file in <a href="https://github.com/chrischaps/Flint/tree/main/docs/adr"><code>docs/adr/</code></a> (the early records were written in the Starchild game repo, which is gone; they were rebuilt from the commits that cite them, #374): the ocean and sky pipelines, render modes, the music-session runtime, the clay-look shading levers, the consolidated F4 render menu, animation layers and sequences, and the player-app decomposition. Contributions are welcome in these areas:</p>
 <ul>
 <li><strong>Bug reports</strong> — file issues on GitHub</li>
 <li><strong>Schema definitions</strong> — new component and archetype schemas</li>
 <li><strong>Documentation</strong> — improvements to this guide</li>
-<li><strong>Test coverage</strong> — additional unit and integration tests (1,107 tests across the 24 default workspace crates; 6 ignored)</li>
+<li><strong>Test coverage</strong> — additional unit and integration tests (<code>cargo test</code> runs them; CI does not yet, so a PR says what it ran)</li>
 <li><strong>Constraint kinds</strong> — new validation rule types</li>
 <li><strong>Physics</strong> — additional collider shapes, improved character controller behavior</li>
 <li><strong>Rendering</strong> — post-processing effects, LOD, additional debug views</li>
@@ -201,29 +201,47 @@ cd flint
 cargo build
 cargo test
 cargo clippy
-cargo fmt --check
+cargo fmt --all
+bash scripts/ci.sh        # what a PR must pass: formatting (--full adds clippy and the wasm check)
 </code></pre>
-<h2 id="running-the-demo"><a class="header" href="#running-the-demo">Running the Demo</a></h2>
+<h2 id="running-the-examples"><a class="header" href="#running-the-examples">Running the Examples</a></h2>
+<p>The curated scenes are their own repository, <a href="https://github.com/chrischaps/flint-examples">flint-examples</a>, each listed in its <a href="https://github.com/chrischaps/flint-examples/blob/main/index.toml"><code>index.toml</code></a> with a topic and a one-line purpose. Clone it into the checkout (<a href="getting-started/installation.html#getting-the-examples">Getting the Examples</a>):</p>
+<pre><code class="language-bash">git clone https://github.com/chrischaps/flint-examples
+cargo run --bin flint -- examples --dir flint-examples                  # every example, by topic
+cargo run --bin flint -- examples --dir flint-examples --topic stylize   # one topic
+cargo run --bin flint -- examples --dir flint-examples --check           # what its CI runs: indexed and valid
+</code></pre>
+<p>A new example needs an entry in the index, and is a pull request to flint-examples. An entry whose scene needs a package beyond the kernel says so, <code>packages = ["living"]</code>: a <code>flint</code> built without it passes over that example in <code>--check</code>, by name (<code>SKIP grove.scene.toml: needs the living package, ...</code>), rather than failing it. The examples are free to change: the render goldens load frozen copies under <code>tests/fixtures/scenes/</code>, never an example, so improving one never means re-blessing a golden. A scene only a test needs goes in <code>tests/fixtures/scenes/</code>, with every file it loads.</p>
+<p>An engine feature that comes with an example bench is two pull requests: the engine’s first, with its tests on fixtures, then flint-examples’, which takes the merged engine (<code>git subtree pull --prefix=engine flint-engine main --squash</code>) and adds the bench. Until the second lands, the engine PR can name the bench only as a link to its branch.</p>
 <pre><code class="language-bash"># Scene viewer with hot-reload
-cargo run --bin flint -- edit demo/phase4_runtime.scene.toml --watch
+cargo run --bin flint -- edit flint-examples/phase4_runtime.scene.toml --watch
 
 # First-person walkable scene
-cargo run --bin flint -- play demo/phase4_runtime.scene.toml
+cargo run --bin flint -- play flint-examples/phase4_runtime.scene.toml
 
 # Headless snapshot (the primary validation tool for agents)
-cargo run --release --bin flint -- render demo/showcase_tavern.scene.toml -o tavern.png --schemas schemas
+cargo run --release --bin flint -- render flint-examples/showcase_tavern.scene.toml -o tavern.png
 </code></pre>
 <p>Release builds are strongly recommended for <code>render</code>, <code>play</code>, and the full test suite; debug builds of <code>flint-cli</code> need the 8 MB main-thread stack that <code>.cargo/config.toml</code> links on Windows.</p>
 <h2 id="code-style"><a class="header" href="#code-style">Code Style</a></h2>
 <ul>
-<li>Run <code>cargo fmt</code> before committing</li>
+<li>Run <code>cargo fmt --all</code> before committing. CI’s <code>rustfmt</code> job and <code>scripts/issue.sh land</code> both refuse an unformatted file</li>
 <li>Run <code>cargo clippy</code> and address warnings</li>
 <li>Each crate has its own error type using <code>thiserror</code></li>
 <li>Tests live alongside the code they test (<code>#[cfg(test)]</code> modules)</li>
 <li>Prefer explicit over clever; readability over brevity</li>
 </ul>
+<h2 id="the-changelog"><a class="header" href="#the-changelog">The Changelog</a></h2>
+<p>Games carry the engine as a squashed subtree, so the changelog is how they learn what an update changed. A change a game can notice (a scene or schema key, a script function, a CLI flag, a file format, a Cargo feature, a change in look or behaviour) gets an entry, and each pull request writes its own file:</p>
+<pre><code class="language-bash">bash scripts/changelog.sh new 123 look-takes-a-path   # writes changelog.d/123-look-takes-a-path.md
+</code></pre>
+<p>Fill it in: a <code>### &lt;title&gt; (#123)</code> line naming the key, function or flag as a game author types it, then <strong>What changed.</strong> and <strong>What to do.</strong>, about 150 words in all. Two PRs never write the same file, so entries never conflict. After the merge, the <code>Changelog</code> workflow moves the entry into <code>changelog/YYYY-MM.md</code> under the merge’s date and deletes the fragment; <code>CHANGELOG.md</code> is a short page that links the months.</p>
+<p>CI’s <code>changelog</code> job fails a PR that touches <code>schemas/</code>, the script API or the scene format with no fragment. If no game can notice the change, a commit-message line waives it:</p>
+<pre><code>Changelog: none (reason)
+</code></pre>
+<p><code>bash scripts/changelog.sh since &lt;YYYY-MM-DD&gt;</code> prints every entry from that day on, fragments included; <code>bash scripts/changelog-test.sh</code> tests the scripts.</p>
 <h2 id="architecture"><a class="header" href="#architecture">Architecture</a></h2>
-<p>The project is a 27-member Cargo workspace: 26 crates under <code>crates/</code> plus the <code>tools/arch-analyzer</code> static analyzer. See the <a href="architecture/overview.html">Architecture Overview</a> and <a href="architecture/crate-graph.html">Crate Dependency Graph</a> for how the crates relate to each other. Key principles:</p>
+<p>The project is a 34-member Cargo workspace: 33 crates under <code>crates/</code> plus the <code>tools/arch-analyzer</code> static analyzer. See the <a href="architecture/overview.html">Architecture Overview</a> and <a href="architecture/crate-graph.html">Crate Dependency Graph</a> for how the crates relate to each other. Key principles:</p>
 <ul>
 <li>Dependencies flow in one direction (binary crates at the top, <code>flint-core</code> at the bottom)</li>
 <li>Components are dynamic <code>toml::Value</code>, not Rust types — schemas are runtime data</li>

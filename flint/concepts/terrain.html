@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="terrain"><a class="header" href="#terrain">Terrain</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>: every game has it. Its terrain is grouped in the engine’s manifest as the package it becomes in a later phase, with no switch yet (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Flint’s terrain system provides heightmap-based outdoor environments via the <code>flint-terrain</code> crate. Rolling hills, mountains, valleys, and open landscapes are defined by a grayscale heightmap image and textured with up to four blended surface layers controlled by an RGBA splat map.</p>
 <h2 id="how-it-works"><a class="header" href="#how-it-works">How It Works</a></h2>
 <p>A single <code>terrain</code> component on an entity defines the entire terrain surface:</p>
@@ -189,7 +192,7 @@
                                                    cascaded shadows
 
 Splat Map PNG                                    flint-physics
-  RGBA channels  ──►  4-layer texture blend      Rapier trimesh
+  RGBA channels  ──►  4-layer texture blend      Rapier heightfield
   R=grass G=dirt       tiled from world pos       collision collider
   B=rock  A=sand
 </code></pre>
@@ -257,6 +260,17 @@ texture_tile = 16.0
 <li><strong>Steep slopes / high peaks</strong> — rock (blue channel)</li>
 <li><strong>Very low areas</strong> — sand (alpha channel)</li>
 </ul>
+<h2 id="generating-terrain-from-a-spec"><a class="header" href="#generating-terrain-from-a-spec">Generating Terrain From a Spec</a></h2>
+<p>A <code>.terrain.toml</code> spec describes both maps as a recipe: <code>[geometry]</code> (size, height and resolution), a list of <code>[[height_layers]]</code> run in order (<code>op = "noise"</code>, <code>"flatten"</code> or <code>"erosion"</code>), and <code>[[splat_rules]]</code> that paint each layer by height, slope and noise. <a href="https://github.com/chrischaps/flint-examples/blob/main/rolling_meadow.terrain.toml"><code>flint-examples/rolling_meadow.terrain.toml</code></a> is one. Shape it by eye in the terrain editor (<code>flint edit x.terrain.toml</code>), or bake it from the command line:</p>
+<pre><code class="language-bash">flint gen flint-examples/rolling_meadow.terrain.toml -o terrain/meadow.png   # terrain/meadow_height.png + meadow_splat.png
+flint gen flint-examples/rolling_meadow.terrain.toml -o terrain/             # terrain/output_height.png + output_splat.png
+flint gen flint-examples/rolling_meadow.terrain.toml --seed 12 --dry-run     # what it would write, and the cost
+flint gen flint-examples/rolling_meadow.terrain.toml -o terrain/meadow.png --register   # kept in the project's store, reused
+flint gen --describe terrain_v1                                              # every key, its default and range
+</code></pre>
+<p>A terrain spec is a procgen spec for the <code>terrain_v1</code> generator (Flint#1168). <code>flint gen</code> reads a <code>.terrain.toml</code> as one: <code>[meta]</code> and <code>[seed]</code> stay where they are, and the other tables are its <code>[params]</code>, so <code>--print-spec</code> writes the same recipe as a <code>*.procgen.toml</code> (<code>generator = "terrain_v1"</code>, <code>[params.geometry]</code>, <code>[[params.height_layers]]</code>), which bakes the same maps. Everything a procgen spec has, a terrain spec has: <code>--register</code> keeps both maps in the project’s store and hands them back while the spec, seed and generator are unchanged; <code>--batch</code> makes variants by seed; <code>--validate</code> reads the written maps back; and the AI steps write and refine recipes (<code>flint gen --ai-create "rolling hills with a river valley" --ai-generator terrain_v1 -o terrain/</code>, where a word such as hills, mountains or valley picks <code>terrain_v1</code> without the flag).</p>
+<p>The heightmap is a 16-bit greyscale PNG and the splat map an RGBA8 PNG at the same resolution, written as <code>&lt;stem&gt;_height.png</code> and <code>&lt;stem&gt;_splat.png</code>; point the <code>terrain</code> component’s <code>heightmap</code> and <code>splat_map</code> at them. Both are the bytes the editor’s Ctrl+E export writes (the one bake, <code>flint_terrain::bake</code>, makes both), and the same spec and seed bake the same bytes every run. The summary says how much of the ground each layer covers.</p>
+<p>The spec is checked against <code>terrain_v1</code>’s schema before anything is baked, by path. A key nothing reads is a warning with the key it was probably meant to be (<code>warning: `height_layers[1].octave` is not a parameter of the noise layer (did you mean `octaves`?)</code>), and <code>--strict</code> makes it an error. A value the bake can’t use is an error that stops the run: a splat rule for a layer past 3, a <code>noise_type</code> that isn’t one, a resolution over 4096. The terrain editor lists the same lines under its Save buttons while the file has them.</p>
 <h2 id="texture-tiling"><a class="header" href="#texture-tiling">Texture Tiling</a></h2>
 <p>Layer textures are <strong>tiled</strong> across the terrain surface based on world position, not the terrain UV. The <code>texture_tile</code> field controls how many times the texture repeats per 100 world units:</p>
 <div class="table-wrapper">
@@ -279,7 +293,7 @@ texture_tile = 16.0
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>heightmap</code></td><td>string</td><td></td><td>Path to grayscale PNG (relative to scene directory)</td></tr>
+<tr><td><code>heightmap</code></td><td>string</td><td></td><td>Path to grayscale PNG, from the scene’s directory or any directory above it up to the project root (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>)</td></tr>
 <tr><td><code>width</code></td><td>f32</td><td>256.0</td><td>World-space extent along X axis</td></tr>
 <tr><td><code>depth</code></td><td>f32</td><td>256.0</td><td>World-space extent along Z axis</td></tr>
 <tr><td><code>height_scale</code></td><td>f32</td><td>50.0</td><td>Maximum height in world units</td></tr>
@@ -340,26 +354,30 @@ depth = 384.0
 <tr><td><code>grass.density_source</code></td><td>string</td><td>“splat”</td><td><code>splat</code> reads the splat map; <code>map</code> is reserved for a dedicated density texture</td></tr>
 <tr><td><code>grass.density_layer</code></td><td>i32</td><td>0</td><td>Which splat channel drives density (0 = R, 1 = G, 2 = B, 3 = A)</td></tr>
 <tr><td><code>grass.density_threshold</code></td><td>f32</td><td>0.1</td><td>Minimum splat weight before a blade may spawn</td></tr>
+<tr><td><code>grass.wooze</code></td><td>bool</td><td>false</td><td>Sway on the scene’s <code>[wooze]</code> field instead of the wall clock, and comb the tips each beat. See <a href="procgen.html#woozy-grass">Woozy grass</a></td></tr>
+<tr><td><code>grass.wooze_amplitude</code></td><td>f32</td><td>0.12</td><td>Metres a woozy blade’s tip leans at full swing, times the field’s amplitude. 0 keeps only the clock</td></tr>
+<tr><td><code>grass.wooze_wavelength</code></td><td>f32</td><td>2.5</td><td>Metres from one combed patch to the next</td></tr>
 </tbody>
 </table>
 </div>
 <p>How it works, per frame:</p>
 <ol>
-<li>A <strong>compute pass</strong> walks the cells within <code>max_distance</code> of the camera on a grid whose spacing is <code>1 / sqrt(density)</code>, samples the splat map’s <code>density_layer</code> at each cell, skips cells under <code>density_threshold</code>, applies a probabilistic falloff between <code>fade_start</code> and <code>max_distance</code>, and writes a 32-byte instance (position on the heightmap, rotation, height scale, packed tint) into a storage buffer. A blade’s root takes the heightmap’s bilinear blend at its spot, the same blend <code>sample_height</code> makes, so the blades stand on the terrain’s surface (ADR 0098).</li>
-<li>A <strong>render pass</strong> draws one shared blade mesh per instance. The vertex shader sways blades by a time-driven wind term and pushes them away from up to eight entity positions within <code>bend_radius</code>; the fragment shader blends <code>color_base</code> to <code>color_tip</code> along the blade, mixes in <code>color_dry</code>, and shades with the same lighting levers and PCSS shadows as other geometry. The player feeds the camera position as the bend entity.</li>
+<li>A <strong>compute pass</strong> walks the cells within <code>max_distance</code> of the camera on a grid whose spacing is <code>1 / sqrt(density)</code>, samples the splat map’s <code>density_layer</code> at each cell, skips cells under <code>density_threshold</code>, applies a probabilistic falloff between <code>fade_start</code> and <code>max_distance</code>, and writes a 32-byte instance (position on the heightmap, rotation, height scale, packed tint) into a storage buffer, in grid order, so the buffer is the same every run (a count, a scan and a write; see <a href="grass-ground.html">Grass on Any Ground</a>). A blade’s root takes the heightmap’s bilinear blend at its spot, the same blend <code>sample_height</code> makes, so the blades stand on the terrain’s surface (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0098-grass-stands-on-blended-heights.md">ADR 0098</a>).</li>
+<li>A <strong>render pass</strong> draws one shared blade mesh per instance. The vertex shader sways blades by a time-driven wind term (on the wall clock, or the wooze field’s with <code>grass.wooze</code>) and pushes them away from up to eight entity positions within <code>bend_radius</code>; the fragment shader blends <code>color_base</code> to <code>color_tip</code> along the blade, mixes in <code>color_dry</code>, and shades with the same lighting levers and PCSS shadows as other geometry. The player feeds the camera position as the bend entity.</li>
 <li>The <strong>shadow pass</strong> renders the instances into the nearest two cascades, so grass darkens the ground under it.</li>
 </ol>
-<p>The pipeline participates in MSAA when the player runs with <code>--msaa 4</code>, and grass appears in <code>flint render</code> snapshots at time zero, so the wind is frozen but the field is fully populated.</p>
+<p>The pipeline participates in MSAA when the player runs with <code>--msaa 4</code>, and grass appears in <code>flint render</code> snapshots at time zero, so the wind is frozen but the field is fully populated. <code>--time</code> sways it as the player would at that moment.</p>
 <p>The grass isn’t tied to a terrain. A game with mesh ground gives it a density mask and a height instead: see <a href="grass-ground.html">Grass on Any Ground</a>.</p>
 <p>The <strong>Grass Debug</strong> panel (<code>F3</code> in the player, see <a href="../guides/debug-panels.html">Debug Panels</a>) exposes every field above live and can commit them back to the scene file, which is how the meadow demo’s numbers were found.</p>
 <h2 id="physics-collision"><a class="header" href="#physics-collision">Physics Collision</a></h2>
-<p>Terrain automatically gets a <strong>trimesh physics collider</strong> via Rapier. The mesh geometry is exported as vertices and triangle indices, then registered as a fixed (immovable) rigid body. This means:</p>
+<p>Terrain automatically gets a <strong>heightfield physics collider</strong> via Rapier: the chunks’ vertex grid as one grid of heights, on a fixed (immovable) rigid body. This means:</p>
 <ul>
 <li>Characters walk on the terrain surface naturally</li>
 <li>Objects collide with the terrain</li>
 <li>Raycasts hit the terrain for line-of-sight checks</li>
 </ul>
-<p>The collider shape exactly matches the rendered mesh, so what you see is what you collide with.</p>
+<p>The collider is the rendered mesh triangle for triangle: each cell is split along the same diagonal the chunks use, so what you see is what you collide with. A heightfield is Rapier’s own shape for a grid of heights. It holds one number a vertex rather than a mesh’s points and triangles, and it knows its cells’ neighbours, so the edges between cells and the seams between chunks are smooth to anything rolling or walking over them: a ball rolling across them no longer hops (until #1219 the collider was the chunks’ triangles as one trimesh, and a ball rolling down a slope could be thrown 0.19 m into the air at a cell edge).</p>
+<p>The terrain’s collider takes its entity’s <code>collider.layer</code> and <code>mask</code> like any other, and <code>get_collider_extents</code> on it answers <code>shape: "heightfield"</code> with its box.</p>
 <h2 id="height-sampling-from-scripts"><a class="header" href="#height-sampling-from-scripts">Height Sampling from Scripts</a></h2>
 <p>A game that makes its own ground rather than loading a <code>terrain</code> registers it as a <code>GroundField</code> instead, and scripts read it with <code>ground_height(x, z)</code> and pick it with <code>screen_to_heightfield(x, y)</code> (see <a href="../guides/player-extensions.html#picking-a-ground-that-isnt-flat">Player extensions</a>).</p>
 <p>The <code>terrain_height(x, z)</code> function is available in <a href="scripting.html">Rhai scripts</a> to query the terrain height at any world position:</p>
@@ -400,8 +418,8 @@ depth = 384.0
 <p>The terrain system is split across crates to maintain clean dependency boundaries:</p>
 <ul>
 <li><strong><code>flint-terrain</code></strong> — pure data crate (no GPU dependency). Generates chunked mesh geometry from heightmap data. Outputs raw positions, normals, UVs, and indices.</li>
-<li><strong><code>flint-render</code></strong> — <code>TerrainPipeline</code> and <code>terrain_shader.wgsl</code>. Assembles GPU vertex buffers from terrain data, handles splat-map texture blending and PBR lighting. <code>GrassPipeline</code> with <code>grass_compute.wgsl</code> and <code>grass_render.wgsl</code> owns the grass layer; <code>flint-terrain</code> only holds its <code>GrassConfig</code>.</li>
-<li><strong><code>flint-physics</code></strong> — reuses existing <code>register_static_trimesh()</code> for collision. No terrain-specific physics code needed.</li>
+<li><strong><code>flint-render</code></strong> — <code>TerrainPipeline</code> and <code>terrain_shader.wgsl</code>. Assembles GPU vertex buffers from terrain data and handles splat-map texture blending; its lighting is the meshes’ own (<code>direct_light.wgsl</code>, #738). <code>GrassPipeline</code> with <code>grass_compute.wgsl</code> and <code>grass_render.wgsl</code> owns the grass layer; <code>flint-terrain</code> only holds its <code>GrassConfig</code>.</li>
+<li><strong><code>flint-physics</code></strong> — <code>register_static_heightfield()</code> takes the terrain’s <code>height_grid()</code> (its chunks’ vertices as one grid) for collision; physics reads no terrain files.</li>
 <li><strong><code>flint-script</code></strong> — <code>terrain_height(x, z)</code> Rhai function via callback pattern.</li>
 </ul>
 <p>This separation means <code>flint-terrain</code> can be used independently for tools, CLI commands, or headless processing without pulling in the GPU stack.</p>
@@ -413,7 +431,7 @@ depth = 384.0
 <li><strong>CPU-side simulation</strong> — no GPU compute for terrain generation</li>
 <li><strong>Fixed PBR parameters</strong> — metallic and roughness are uniform across the entire terrain surface</li>
 </ul>
-<p>See the <a href="../../../TERRAIN_ROADMAP.html">Terrain Roadmap</a> for planned features including LOD, sculpting, auto-splatting, triplanar mapping, and more.</p>
+<p>See the <a href="https://github.com/chrischaps/Flint/blob/main/docs/TERRAIN_ROADMAP.md">Terrain Roadmap</a> for planned features: chunk LOD, per-layer normal maps, triplanar mapping, several terrains a scene, and more.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="rendering.html">Rendering</a> — the PBR pipeline that terrain builds on</li>

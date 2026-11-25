@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="What hot reload knows about the disk, asked without waiting on it (#633)."><title>flint_core::file_watch - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_core" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module file_watch</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_core/index.html">flint_<wbr>core</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module file_<wbr>watch</a></h2><h3><a href="#enums">Module Items</a></h3><ul class="block"><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#functions" title="Functions">Functions</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>core</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_core</a></div><h1>Module <span>file_<wbr>watch</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_core/file_watch.rs.html#1-543">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>What hot reload knows about the disk, asked without waiting on it (#633).</p>
+<p>Every hot-reload poll (scripts and <code>scripts/lib</code>, UI documents, user
+styles, glyph sets, palettes, style images) asks two questions over and
+over: what is this file’s stamp (modified time and length), and what is in
+this folder. Asked on the frame thread, either can wait: a stat or a read
+of a file another process is writing (or a virus scanner is holding) took
+seconds on Windows, and that frame took seconds with it.</p>
+<p>This module answers both, in one of three <a href="enum.Mode.html" title="enum flint_core::file_watch::Mode"><code>Mode</code></a>s:</p>
+<ul>
+<li><a href="enum.Mode.html#variant.Direct" title="variant flint_core::file_watch::Mode::Direct"><code>Mode::Direct</code></a>, the default: each call goes to the disk then and
+there, as the polls always did. Tools and tests that poll once and expect
+the answer at once keep working unchanged.</li>
+<li><a href="enum.Mode.html#variant.Background" title="variant flint_core::file_watch::Mode::Background"><code>Mode::Background</code></a>, from <a href="fn.start.html" title="fn flint_core::file_watch::start"><code>start</code></a> (the player calls it): the first
+call for a path stats it then (at load, when its file is being read
+anyway) and from then on a watcher thread keeps the answer fresh, so a
+poll only takes a lock and copies a value. The thread publishes a change
+only once the file has held still for two of its polls and it has read
+the whole file once, so the reload that follows reads a file nobody is
+still writing, and one already in the OS cache. A change arrives a
+quarter to half a second after the last write.</li>
+<li><a href="enum.Mode.html#variant.Off" title="variant flint_core::file_watch::Mode::Off"><code>Mode::Off</code></a>, from <a href="fn.disable.html" title="fn flint_core::file_watch::disable"><code>disable</code></a> (<code>--no-hot-reload</code>): nothing is stamped
+or listed, so nothing ever looks changed and the disk is never polled.</li>
+</ul>
+<p>Native only: hot reload reads the disk with <code>std::fs</code>, never the vfs, and
+a web bundle never changes, so on wasm every stamp is <code>None</code> and every
+folder empty, as the polls’ own <code>cfg</code>s already had it.</p>
+</div></details><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Mode.html" title="enum flint_core::file_watch::Mode">Mode</a></dt><dd>How the answers are found.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.disable.html" title="fn flint_core::file_watch::disable">disable</a></dt><dd>Turn hot reload off for the rest of the process (<code>--no-hot-reload</code>):
+every poll then sees nothing change, and <a href="fn.start.html" title="fn flint_core::file_watch::start"><code>start</code></a> no longer turns it on.</dd><dt><a class="fn" href="fn.list.html" title="fn flint_core::file_watch::list">list</a></dt><dd>The entries directly inside <code>dir</code>, sorted by path; <code>None</code> when it can’t
+be read (or hot reload is off).</dd><dt><a class="fn" href="fn.mode.html" title="fn flint_core::file_watch::mode">mode</a></dt><dd>The current mode.</dd><dt><a class="fn" href="fn.modified.html" title="fn flint_core::file_watch::modified">modified</a></dt><dd><code>path</code>’s modified time, <code>None</code> when it doesn’t exist.</dd><dt><a class="fn" href="fn.read_settled.html" title="fn flint_core::file_watch::read_settled">read_<wbr>settled</a></dt><dd>Read <code>path</code> whole once it holds still: its stamp the same before and
+after the read, tried a few times a tenth of a second apart. The text and
+the stamp it was read at, or why not. For hot reload’s own threads; on a
+frame thread it would wait on the disk, which is what this module avoids.</dd><dt><a class="fn" href="fn.stamp.html" title="fn flint_core::file_watch::stamp">stamp</a></dt><dd><code>path</code>’s stamp, <code>None</code> when it doesn’t exist (or hot reload is off).</dd><dt><a class="fn" href="fn.stamp_now.html" title="fn flint_core::file_watch::stamp_now">stamp_<wbr>now</a></dt><dd><code>path</code>’s stamp from the disk now, whatever the mode: for a thread of
+hot reload’s own (never a frame) checking that a file held still while
+it read it.</dd><dt><a class="fn" href="fn.start.html" title="fn flint_core::file_watch::start">start</a></dt><dd>Answer from the watcher thread from now on, unless hot reload is off.
+Natively only; on wasm this does nothing.</dd><dt><a class="fn" href="fn.tree.html" title="fn flint_core::file_watch::tree">tree</a></dt><dd>Every file under <code>dir</code> (recursively) whose extension is <code>ext</code>, with its
+stamp: a snapshot to compare against the last one. Empty when the folder
+doesn’t exist.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.Entry.html" title="type flint_core::file_watch::Entry">Entry</a></dt><dd>One folder entry: its path (the folder joined with its name, as
+<code>std::fs::read_dir(..).path()</code> gives it) and whether it is a folder.</dd><dt><a class="type" href="type.Stamp.html" title="type flint_core::file_watch::Stamp">Stamp</a></dt><dd>A file’s modified time and length (a coarse clock can miss a quick edit’s
+time; its length often differs).</dd></dl></section></div></main></body></html>

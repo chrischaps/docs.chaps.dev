@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Profiler scopes: one macro, two sinks (ADR 0128)."><title>flint_core::profile - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_core" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module profile</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_core/index.html">flint_<wbr>core</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module profile</a></h2><h3><a href="#modules">Module Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>core</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_core</a></div><h1>Module <span>profile</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_core/profile.rs.html#1-2263">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Profiler scopes: one macro, two sinks (ADR 0128).</p>
+<p><code>flint_core::scope!("name")</code> marks the rest of the enclosing block. One
+line reaches two places:</p>
+<ul>
+<li><strong>Tracy</strong>, through <code>profiling::scope!</code>, when the build turns on
+<code>profiling/profile-with-tracy</code> (flint-player’s <code>profile</code> feature, ADR
+0109). Without it that half is nothing.</li>
+<li><strong>Flint’s own recorder</strong>: a ring of <a href="struct.Record.html" title="struct flint_core::profile::Record"><code>Record</code></a>s per thread, which a host
+reads after the fact (<a href="fn.with_rings.html" title="fn flint_core::profile::with_rings"><code>with_rings</code></a>; the trace file is #1097’s).
+Compiled in under <code>debug_assertions</code> or this crate’s <code>trace</code> feature, and
+recording only after <a href="fn.set_recording.html" title="fn flint_core::profile::set_recording"><code>set_recording</code></a><code>(true)</code>: until then a scope is one
+relaxed load and a branch. Without either, that half is nothing too.</li>
+</ul>
+<p>The gate is decided here, in flint-core, not in the crate that writes
+<code>scope!</code>: the macro is defined twice under <code>cfg</code>, so a crate that scopes
+its code needs no feature of its own and no dependency but flint-core.</p>
+
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">fn </span>step(draws: <span class="kw-2">&amp;</span>[u32], model: <span class="kw-2">&amp;</span>str) {
+    <span class="macro">flint_core::scope!</span>(<span class="string">"physics::step"</span>);
+    <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">3 </span>{
+        <span class="macro">flint_core::scope!</span>(<span class="string">"physics::substep"</span>);
+    }
+    <span class="macro">flint_core::scope!</span>(<span class="string">"cull"</span>, draws.len()); <span class="comment">// a count, the cheap detail
+    </span><span class="macro">flint_core::scope!</span>(<span class="string">"load_model"</span>, model); <span class="comment">// text, copied: rare scopes only
+</span>}</code></pre></div></div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="chrome/index.html" title="mod flint_core::profile::chrome">chrome</a></dt><dd>The recorder’s file format, Chrome trace-event JSON (#1097). Plain
+data and text, in every build, so a host writes one code path and asks
+<a href="constant.COMPILED_IN.html" title="constant flint_core::profile::COMPILED_IN"><code>COMPILED_IN</code></a> (a constant: without the recorder the optimizer drops
+the path).
+The recorder’s file: Chrome trace-event JSON (ADR 0128), which Perfetto
+and <code>chrome://tracing</code> open with no tooling of Flint’s.</dd><dt><a class="mod" href="clock/index.html" title="mod flint_core::profile::clock">clock</a></dt><dd>The scopes’ clock. On x86_64 the time-stamp counter, as Tracy’s is (an
+invariant TSC, which every x86_64 CPU Windows 11 runs on has, and which
+QPC reads too): two reads cost about 14 ns against <code>Instant::now</code>’s 47
+(ADR 0128). Ticks become nanoseconds when read out, calibrated against
+<code>Instant</code> over the whole run ([<code>ns_per_tick</code>]). Elsewhere, and on the
+web, a tick is a nanosecond of <code>web_time::Instant</code>.</dd><dt><a class="mod" href="cost/index.html" title="mod flint_core::profile::cost">cost</a></dt><dd>What a scope costs here, recording and not (#1096, #1266): the one
+bench, which the test below and the web player’s <code>?scope_bench=1</code> both
+run, so a browser’s figure is the desktop’s measured the same way.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Call.html" title="struct flint_core::profile::Call">Call</a></dt><dd>A call that is a scope only if something inside it is (#1288).</dd><dt><a class="struct" href="struct.Record.html" title="struct flint_core::profile::Record">Record</a></dt><dd>One finished scope: 40 bytes.</dd><dt><a class="struct" href="struct.Records.html" title="struct flint_core::profile::Records">Records</a></dt><dd>Every thread’s records in a window, as they lie in the rings:
+what <a href="fn.snapshot_records.html" title="fn flint_core::profile::snapshot_records"><code>snapshot_records</code></a> copies on the frame thread, for
+<a href="struct.Records.html#method.scopes" title="method flint_core::profile::Records::scopes"><code>Records::scopes</code></a> to read out on another (#1267).</dd><dt><a class="struct" href="struct.Ring.html" title="struct flint_core::profile::Ring">Ring</a></dt><dd>One thread’s records, the oldest overwritten first. Its memory is
+taken once, at its first record. A ring made with capacity 0 keeps
+every record instead, and grows.</dd><dt><a class="struct" href="struct.Scope.html" title="struct flint_core::profile::Scope">Scope</a></dt><dd>An open scope, recorded when it drops. Made by <code>scope!</code>.</dd><dt><a class="struct" href="struct.Site.html" title="struct flint_core::profile::Site">Site</a></dt><dd>Where a scope was written: one <code>static</code> per <code>scope!</code> call site, so a
+record names its scope with one pointer.</dd><dt><a class="struct" href="struct.TakenScope.html" title="struct flint_core::profile::TakenScope">Taken<wbr>Scope</a></dt><dd>A scope copied out of a ring by <code>snapshot</code>, in nanoseconds from the
+recorder’s epoch.</dd><dt><a class="struct" href="struct.ThreadScopes.html" title="struct flint_core::profile::ThreadScopes">Thread<wbr>Scopes</a></dt><dd>One thread’s scopes, as <code>snapshot</code> copied them, oldest first by when
+they closed.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.DetailValue.html" title="enum flint_core::profile::DetailValue">Detail<wbr>Value</a></dt><dd>What a scope’s detail is.</dd><dt><a class="enum" href="enum.TakenDetail.html" title="enum flint_core::profile::TakenDetail">Taken<wbr>Detail</a></dt><dd>A taken scope’s detail.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.COMPILED_IN.html" title="constant flint_core::profile::COMPILED_IN">COMPILED_<wbr>IN</a></dt><dd>Whether the recorder is in this build.</dd><dt><a class="constant" href="constant.DEFAULT_RING_CAPACITY.html" title="constant flint_core::profile::DEFAULT_RING_CAPACITY">DEFAULT_<wbr>RING_<wbr>CAPACITY</a></dt><dd>Records a thread’s ring holds unless <a href="fn.set_ring_capacity.html" title="fn flint_core::profile::set_ring_capacity"><code>set_ring_capacity</code></a> says
+otherwise: 65 536, 2.6 MB of records a thread, and 2.1 MB of text
+beside them once the thread records a text detail.</dd><dt><a class="constant" href="constant.TEXT_BYTES_PER_RECORD.html" title="constant flint_core::profile::TEXT_BYTES_PER_RECORD">TEXT_<wbr>BYTES_<wbr>PER_<wbr>RECORD</a></dt><dd>Bytes of detail text a ring keeps for each record it holds (#1259),
+so the text lasts as long as the records that name it: a ring of
+text-detail scopes keeps every one’s text while each is 32 bytes or
+less. A Ruins frame’s 105 scopes write about 700 bytes of text (34
+details at ~20 bytes), 6.7 a record, so there the text outlasts its
+records nearly five times over. It was a fixed 64 KB, which held
+the last ~100 frames’ details against the records’ ~600. Taken at
+the thread’s first text detail, so a thread that writes none pays
+nothing for it, and grown with the ring.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.ScopeDetail.html" title="trait flint_core::profile::ScopeDetail">Scope<wbr>Detail</a></dt><dd>A value <code>scope!</code> takes as its detail.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.finish_frame.html" title="fn flint_core::profile::finish_frame">finish_<wbr>frame</a></dt><dd>A frame’s end: Tracy’s frame mark, and the recorder’s frame index.</dd><dt><a class="fn" href="fn.frame.html" title="fn flint_core::profile::frame">frame</a></dt><dd>The frame index records are stamped with now: how many times
+<a href="fn.finish_frame.html" title="fn flint_core::profile::finish_frame"><code>finish_frame</code></a> has run.</dd><dt><a class="fn" href="fn.record_calls.html" title="fn flint_core::profile::record_calls">record_<wbr>calls</a></dt><dd>One record standing for <code>calls</code> calls of <code>site</code> (#1288): from the
+first call’s <code>start</code> for their summed length <code>dur</code>, both in clock
+ticks as <a href="struct.Call.html#method.close" title="method flint_core::profile::Call::close"><code>Call::close</code></a> gave them, with the longest call <code>worst</code>.
+It nests one level inside the scopes open now, as the calls did,
+and is a leaf: a reader never takes it for anything’s parent, since
+it may overlap its siblings (its length is the calls’, laid from
+the first). Nothing while not recording.</dd><dt><a class="fn" href="fn.recording.html" title="fn flint_core::profile::recording">recording</a></dt><dt><a class="fn" href="fn.ring_capacity.html" title="fn flint_core::profile::ring_capacity">ring_<wbr>capacity</a></dt><dd>What <a href="fn.set_ring_capacity.html" title="fn flint_core::profile::set_ring_capacity"><code>set_ring_capacity</code></a> last said: the records a new thread’s
+ring holds, <code>0</code> for every record.</dd><dt><a class="fn" href="fn.set_recording.html" title="fn flint_core::profile::set_recording">set_<wbr>recording</a></dt><dd>Turns recording on or off for every thread.</dd><dt><a class="fn" href="fn.set_ring_capacity.html" title="fn flint_core::profile::set_ring_capacity">set_<wbr>ring_<wbr>capacity</a></dt><dd>The records a thread’s ring will hold, for rings not yet made: set it
+before recording starts. <code>0</code> keeps every record (a whole session,
+<code>--trace-seconds 0</code>): the ring and its text then grow without bound.</dd><dt><a class="fn" href="fn.set_ring_growth.html" title="fn flint_core::profile::set_ring_growth">set_<wbr>ring_<wbr>growth</a></dt><dd>Let a ring that laps in less than <code>seconds</code> grow, doubling, up to
+<code>max_records</code> (#1288): a ring is sized by a guess at the scopes a
+second, and a game that records more would lose most of its
+look-back. It checks once a lap (when its writing comes round to the
+oldest record, so they are in order and the growth copies nothing
+out of place), and a growth is a frame note on its thread
+(<a href="../frame_notes/enum.NoteKind.html#variant.TraceRing" title="variant flint_core::frame_notes::NoteKind::TraceRing"><code>NoteKind::TraceRing</code></a>,
+a tool’s cost). <code>seconds</code> 0 turns it off.</dd><dt><a class="fn" href="fn.site_named.html" title="fn flint_core::profile::site_named">site_<wbr>named</a></dt><dd>The site of a scope named at run time (a script’s callback, #1097),
+made once a name and kept for the run: a name made at run time
+can’t be a <code>static</code> as <code>scope!</code>’s literal is. Ask only while
+<a href="fn.recording.html" title="fn flint_core::profile::recording"><code>recording</code></a>: it takes a lock and, the first time, allocates.</dd><dt><a class="fn" href="fn.snapshot.html" title="fn flint_core::profile::snapshot">snapshot</a></dt><dd>A copy of every thread’s scopes that closed at or after <code>since_ns</code>
+(nanoseconds from the epoch; <code>None</code> for all): <a href="fn.snapshot_records.html" title="fn flint_core::profile::snapshot_records"><code>snapshot_records</code></a>
+and <a href="struct.Records.html#method.scopes" title="method flint_core::profile::Records::scopes"><code>Records::scopes</code></a> on one thread. The copy is proportional to
+what it takes, not to the ring.</dd><dt><a class="fn" href="fn.snapshot_records.html" title="fn flint_core::profile::snapshot_records">snapshot_<wbr>records</a></dt><dd>The records of every thread that closed at or after <code>since_ns</code>
+(nanoseconds from the epoch; <code>None</code> for all), as they lie in the
+rings: the frame thread’s share of a save (#1267). Each ring is
+locked only while it is copied, and the rings keep recording.
+Converting them (<a href="struct.Records.html#method.scopes" title="method flint_core::profile::Records::scopes"><code>Records::scopes</code></a>) is for the thread that writes
+the file. 90 000 records copy in about 0.35 ms into memory a spare
+kept warm, 0.7 ms into fresh memory (release; <code>cost::snapshot_cost</code>),
+where converting them on the frame thread took 3.6.</dd><dt><a class="fn" href="fn.warm_copies.html" title="fn flint_core::profile::warm_copies">warm_<wbr>copies</a></dt><dd>Ready the memory the next save’s copy will write to, on a thread of
+its own, for a host that knows a save is coming (the player’s
+<code>--trace-on-hitch</code>, eight frames after the hitch): one spare a ring,
+as large as all it holds. Then the frame thread’s copy is a <code>memcpy</code>
+into warm pages. A save the warming hasn’t reached copies into fresh
+memory, as it would have anyway. The thread, to join or let go;
+<code>None</code> on the web, which has no threads to do it on.</dd><dt><a class="fn" href="fn.with_rings.html" title="fn flint_core::profile::with_rings">with_<wbr>rings</a></dt><dd>Calls <code>f</code> with every thread’s ring that has recorded anything, in the
+order the threads first recorded.</dd></dl></section></div></main></body></html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["instant_ns","now","now_ns","ns_per_tick","since_epoch_ns","start","ticks_at_ns"]};

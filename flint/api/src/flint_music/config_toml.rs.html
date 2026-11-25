@@ -92,7 +92,7 @@
 <a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span>flint_core::{FlintError, <span class="prelude-ty">Result</span>};
 <a href=#17 id=17 data-nosnippet>17</a>
 <a href=#18 id=18 data-nosnippet>18</a><span class="doccomment">/// How a format treats `schema_version`.
-<a href=#19 id=19 data-nosnippet>19</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>VersionPolicy {
+<a href=#19 id=19 data-nosnippet>19</a></span><span class="kw">pub enum </span>VersionPolicy {
 <a href=#20 id=20 data-nosnippet>20</a>    <span class="doccomment">/// Key must be present (content formats); the value is returned untouched.
 <a href=#21 id=21 data-nosnippet>21</a>    </span>Required,
 <a href=#22 id=22 data-nosnippet>22</a>    <span class="doccomment">/// Absent means 0; any non-zero value is rejected here (config files).
@@ -101,7 +101,7 @@
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a><span class="doccomment">/// Parse TOML text and resolve `schema_version` under the format's policy.
 <a href=#27 id=27 data-nosnippet>27</a>/// Every error carries `name` as its prefix, matching the historical text.
-<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>parse_versioned(
+<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">pub fn </span>parse_versioned(
 <a href=#29 id=29 data-nosnippet>29</a>    name: <span class="kw-2">&amp;</span>str,
 <a href=#30 id=30 data-nosnippet>30</a>    text: <span class="kw-2">&amp;</span>str,
 <a href=#31 id=31 data-nosnippet>31</a>    policy: VersionPolicy,
@@ -137,78 +137,69 @@
 <a href=#61 id=61 data-nosnippet>61</a>}
 <a href=#62 id=62 data-nosnippet>62</a>
 <a href=#63 id=63 data-nosnippet>63</a><span class="doccomment">/// The shared shape-error: `"{name}: missing or malformed `{what}`"`.
-<a href=#64 id=64 data-nosnippet>64</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>bad(name: <span class="kw-2">&amp;</span>str, what: <span class="kw-2">&amp;</span>str) -&gt; FlintError {
+<a href=#64 id=64 data-nosnippet>64</a></span><span class="kw">pub fn </span>bad(name: <span class="kw-2">&amp;</span>str, what: <span class="kw-2">&amp;</span>str) -&gt; FlintError {
 <a href=#65 id=65 data-nosnippet>65</a>    FlintError::ParseError(<span class="macro">format!</span>(<span class="string">"{name}: missing or malformed `{what}`"</span>))
 <a href=#66 id=66 data-nosnippet>66</a>}
 <a href=#67 id=67 data-nosnippet>67</a>
 <a href=#68 id=68 data-nosnippet>68</a><span class="comment">// -- accessors over a root value ----------------------------------------------
 <a href=#69 id=69 data-nosnippet>69</a>
-<a href=#70 id=70 data-nosnippet>70</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>table&lt;<span class="lifetime">'a</span>&gt;(
-<a href=#71 id=71 data-nosnippet>71</a>    name: <span class="kw-2">&amp;</span>str,
-<a href=#72 id=72 data-nosnippet>72</a>    v: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value,
-<a href=#73 id=73 data-nosnippet>73</a>    key: <span class="kw-2">&amp;</span>str,
-<a href=#74 id=74 data-nosnippet>74</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::value::Table&gt; {
-<a href=#75 id=75 data-nosnippet>75</a>    v.get(key)
-<a href=#76 id=76 data-nosnippet>76</a>        .and_then(|v| v.as_table())
-<a href=#77 id=77 data-nosnippet>77</a>        .ok_or_else(|| bad(name, key))
-<a href=#78 id=78 data-nosnippet>78</a>}
-<a href=#79 id=79 data-nosnippet>79</a>
-<a href=#80 id=80 data-nosnippet>80</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>array&lt;<span class="lifetime">'a</span>&gt;(name: <span class="kw-2">&amp;</span>str, v: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>Vec&lt;toml::Value&gt;&gt; {
-<a href=#81 id=81 data-nosnippet>81</a>    v.get(key)
-<a href=#82 id=82 data-nosnippet>82</a>        .and_then(|v| v.as_array())
-<a href=#83 id=83 data-nosnippet>83</a>        .ok_or_else(|| bad(name, key))
-<a href=#84 id=84 data-nosnippet>84</a>}
-<a href=#85 id=85 data-nosnippet>85</a>
-<a href=#86 id=86 data-nosnippet>86</a><span class="doccomment">/// Array-of-tables, absent or non-array treated as empty (the chart idiom).
-<a href=#87 id=87 data-nosnippet>87</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>tables&lt;<span class="lifetime">'a</span>&gt;(root: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value, key: <span class="kw-2">&amp;</span>str) -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::value::Table&gt; {
-<a href=#88 id=88 data-nosnippet>88</a>    root.get(key)
-<a href=#89 id=89 data-nosnippet>89</a>        .and_then(|v| v.as_array())
-<a href=#90 id=90 data-nosnippet>90</a>        .map(|arr| arr.iter().filter_map(|v| v.as_table()).collect())
-<a href=#91 id=91 data-nosnippet>91</a>        .unwrap_or_default()
-<a href=#92 id=92 data-nosnippet>92</a>}
+<a href=#70 id=70 data-nosnippet>70</a></span><span class="kw">pub fn </span>table&lt;<span class="lifetime">'a</span>&gt;(name: <span class="kw-2">&amp;</span>str, v: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::value::Table&gt; {
+<a href=#71 id=71 data-nosnippet>71</a>    v.get(key)
+<a href=#72 id=72 data-nosnippet>72</a>        .and_then(|v| v.as_table())
+<a href=#73 id=73 data-nosnippet>73</a>        .ok_or_else(|| bad(name, key))
+<a href=#74 id=74 data-nosnippet>74</a>}
+<a href=#75 id=75 data-nosnippet>75</a>
+<a href=#76 id=76 data-nosnippet>76</a><span class="kw">pub fn </span>array&lt;<span class="lifetime">'a</span>&gt;(name: <span class="kw-2">&amp;</span>str, v: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>Vec&lt;toml::Value&gt;&gt; {
+<a href=#77 id=77 data-nosnippet>77</a>    v.get(key)
+<a href=#78 id=78 data-nosnippet>78</a>        .and_then(|v| v.as_array())
+<a href=#79 id=79 data-nosnippet>79</a>        .ok_or_else(|| bad(name, key))
+<a href=#80 id=80 data-nosnippet>80</a>}
+<a href=#81 id=81 data-nosnippet>81</a>
+<a href=#82 id=82 data-nosnippet>82</a><span class="doccomment">/// Array-of-tables, absent or non-array treated as empty (the chart idiom).
+<a href=#83 id=83 data-nosnippet>83</a></span><span class="kw">pub fn </span>tables&lt;<span class="lifetime">'a</span>&gt;(root: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::Value, key: <span class="kw-2">&amp;</span>str) -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>toml::value::Table&gt; {
+<a href=#84 id=84 data-nosnippet>84</a>    root.get(key)
+<a href=#85 id=85 data-nosnippet>85</a>        .and_then(|v| v.as_array())
+<a href=#86 id=86 data-nosnippet>86</a>        .map(|arr| arr.iter().filter_map(|v| v.as_table()).collect())
+<a href=#87 id=87 data-nosnippet>87</a>        .unwrap_or_default()
+<a href=#88 id=88 data-nosnippet>88</a>}
+<a href=#89 id=89 data-nosnippet>89</a>
+<a href=#90 id=90 data-nosnippet>90</a><span class="comment">// -- accessors inside a table -------------------------------------------------
+<a href=#91 id=91 data-nosnippet>91</a>// `ctx` is what the error names; callers pass either the key itself or a
+<a href=#92 id=92 data-nosnippet>92</a>// fuller path like `curves[3].beat`.
 <a href=#93 id=93 data-nosnippet>93</a>
-<a href=#94 id=94 data-nosnippet>94</a><span class="comment">// -- accessors inside a table -------------------------------------------------
-<a href=#95 id=95 data-nosnippet>95</a>// `ctx` is what the error names; callers pass either the key itself or a
-<a href=#96 id=96 data-nosnippet>96</a>// fuller path like `curves[3].beat`.
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>int_in(name: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::value::Table, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;i64&gt; {
-<a href=#99 id=99 data-nosnippet>99</a>    t.get(key)
-<a href=#100 id=100 data-nosnippet>100</a>        .and_then(|v| v.as_integer())
-<a href=#101 id=101 data-nosnippet>101</a>        .ok_or_else(|| bad(name, key))
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub fn </span>int_in(name: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::value::Table, key: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;i64&gt; {
+<a href=#95 id=95 data-nosnippet>95</a>    t.get(key)
+<a href=#96 id=96 data-nosnippet>96</a>        .and_then(|v| v.as_integer())
+<a href=#97 id=97 data-nosnippet>97</a>        .ok_or_else(|| bad(name, key))
+<a href=#98 id=98 data-nosnippet>98</a>}
+<a href=#99 id=99 data-nosnippet>99</a>
+<a href=#100 id=100 data-nosnippet>100</a><span class="kw">pub fn </span>float_in(name: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::value::Table, key: <span class="kw-2">&amp;</span>str, ctx: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64&gt; {
+<a href=#101 id=101 data-nosnippet>101</a>    t.get(key).and_then(toml_f64).ok_or_else(|| bad(name, ctx))
 <a href=#102 id=102 data-nosnippet>102</a>}
 <a href=#103 id=103 data-nosnippet>103</a>
-<a href=#104 id=104 data-nosnippet>104</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>float_in(name: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::value::Table, key: <span class="kw-2">&amp;</span>str, ctx: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64&gt; {
-<a href=#105 id=105 data-nosnippet>105</a>    t.get(key).and_then(toml_f64).ok_or_else(|| bad(name, ctx))
-<a href=#106 id=106 data-nosnippet>106</a>}
-<a href=#107 id=107 data-nosnippet>107</a>
-<a href=#108 id=108 data-nosnippet>108</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>string_in(
-<a href=#109 id=109 data-nosnippet>109</a>    name: <span class="kw-2">&amp;</span>str,
-<a href=#110 id=110 data-nosnippet>110</a>    t: <span class="kw-2">&amp;</span>toml::value::Table,
-<a href=#111 id=111 data-nosnippet>111</a>    key: <span class="kw-2">&amp;</span>str,
-<a href=#112 id=112 data-nosnippet>112</a>    ctx: <span class="kw-2">&amp;</span>str,
-<a href=#113 id=113 data-nosnippet>113</a>) -&gt; <span class="prelude-ty">Result</span>&lt;String&gt; {
-<a href=#114 id=114 data-nosnippet>114</a>    t.get(key)
-<a href=#115 id=115 data-nosnippet>115</a>        .and_then(|v| v.as_str())
-<a href=#116 id=116 data-nosnippet>116</a>        .map(String::from)
-<a href=#117 id=117 data-nosnippet>117</a>        .ok_or_else(|| bad(name, ctx))
-<a href=#118 id=118 data-nosnippet>118</a>}
-<a href=#119 id=119 data-nosnippet>119</a>
-<a href=#120 id=120 data-nosnippet>120</a><span class="doccomment">/// Array of f64 (any element malformed fails the whole array).
-<a href=#121 id=121 data-nosnippet>121</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>floats(name: <span class="kw-2">&amp;</span>str, v: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>toml::Value&gt;, ctx: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;f64&gt;&gt; {
-<a href=#122 id=122 data-nosnippet>122</a>    v.and_then(|v| v.as_array())
-<a href=#123 id=123 data-nosnippet>123</a>        .map(|arr| {
-<a href=#124 id=124 data-nosnippet>124</a>            arr.iter()
-<a href=#125 id=125 data-nosnippet>125</a>                .map(|e| toml_f64(e).ok_or_else(|| bad(name, ctx)))
-<a href=#126 id=126 data-nosnippet>126</a>                .collect()
-<a href=#127 id=127 data-nosnippet>127</a>        })
-<a href=#128 id=128 data-nosnippet>128</a>        .unwrap_or_else(|| <span class="prelude-val">Err</span>(bad(name, ctx)))
-<a href=#129 id=129 data-nosnippet>129</a>}
-<a href=#130 id=130 data-nosnippet>130</a>
-<a href=#131 id=131 data-nosnippet>131</a><span class="doccomment">/// `root.[table].key` as f64 with a default — the config-file read idiom.
-<a href=#132 id=132 data-nosnippet>132</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>section_f64(root: <span class="kw-2">&amp;</span>toml::Value, table: <span class="kw-2">&amp;</span>str, key: <span class="kw-2">&amp;</span>str, default: f64) -&gt; f64 {
-<a href=#133 id=133 data-nosnippet>133</a>    root.get(table)
-<a href=#134 id=134 data-nosnippet>134</a>        .and_then(|t| t.get(key))
-<a href=#135 id=135 data-nosnippet>135</a>        .and_then(toml_f64)
-<a href=#136 id=136 data-nosnippet>136</a>        .unwrap_or(default)
-<a href=#137 id=137 data-nosnippet>137</a>}
+<a href=#104 id=104 data-nosnippet>104</a><span class="kw">pub fn </span>string_in(name: <span class="kw-2">&amp;</span>str, t: <span class="kw-2">&amp;</span>toml::value::Table, key: <span class="kw-2">&amp;</span>str, ctx: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;String&gt; {
+<a href=#105 id=105 data-nosnippet>105</a>    t.get(key)
+<a href=#106 id=106 data-nosnippet>106</a>        .and_then(|v| v.as_str())
+<a href=#107 id=107 data-nosnippet>107</a>        .map(String::from)
+<a href=#108 id=108 data-nosnippet>108</a>        .ok_or_else(|| bad(name, ctx))
+<a href=#109 id=109 data-nosnippet>109</a>}
+<a href=#110 id=110 data-nosnippet>110</a>
+<a href=#111 id=111 data-nosnippet>111</a><span class="doccomment">/// Array of f64 (any element malformed fails the whole array).
+<a href=#112 id=112 data-nosnippet>112</a></span><span class="kw">pub fn </span>floats(name: <span class="kw-2">&amp;</span>str, v: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>toml::Value&gt;, ctx: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;f64&gt;&gt; {
+<a href=#113 id=113 data-nosnippet>113</a>    v.and_then(|v| v.as_array())
+<a href=#114 id=114 data-nosnippet>114</a>        .map(|arr| {
+<a href=#115 id=115 data-nosnippet>115</a>            arr.iter()
+<a href=#116 id=116 data-nosnippet>116</a>                .map(|e| toml_f64(e).ok_or_else(|| bad(name, ctx)))
+<a href=#117 id=117 data-nosnippet>117</a>                .collect()
+<a href=#118 id=118 data-nosnippet>118</a>        })
+<a href=#119 id=119 data-nosnippet>119</a>        .unwrap_or_else(|| <span class="prelude-val">Err</span>(bad(name, ctx)))
+<a href=#120 id=120 data-nosnippet>120</a>}
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a><span class="doccomment">/// `root.[table].key` as f64 with a default — the config-file read idiom.
+<a href=#123 id=123 data-nosnippet>123</a></span><span class="kw">pub fn </span>section_f64(root: <span class="kw-2">&amp;</span>toml::Value, table: <span class="kw-2">&amp;</span>str, key: <span class="kw-2">&amp;</span>str, default: f64) -&gt; f64 {
+<a href=#124 id=124 data-nosnippet>124</a>    root.get(table)
+<a href=#125 id=125 data-nosnippet>125</a>        .and_then(|t| t.get(key))
+<a href=#126 id=126 data-nosnippet>126</a>        .and_then(toml_f64)
+<a href=#127 id=127 data-nosnippet>127</a>        .unwrap_or(default)
+<a href=#128 id=128 data-nosnippet>128</a>}
 </code></pre></div></section></main></body></html>

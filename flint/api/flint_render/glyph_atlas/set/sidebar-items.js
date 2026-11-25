@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["BUILTIN_SET","DEFAULT_FONT_SIZE","GLYPHS_SUFFIX"],"enum":["RampOrder"],"struct":["EdgeGlyphs","GlyphRamp","GlyphSet","GlyphSetCache"]};
+window.SIDEBAR_ITEMS = {"constant":["BUILTIN_SET","CORNER_ORDER","DEFAULT_FONT_SIZE","GLYPHS_SUFFIX"],"enum":["RampMap","RampOrder"],"fn":["calibrated_bounds"],"struct":["EdgeGlyphs","GlyphRamp","GlyphSet","GlyphSetCache"]};

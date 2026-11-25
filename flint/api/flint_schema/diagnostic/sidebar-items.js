@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["NOT_ALLOWABLE","SUMMARY_LIMIT"],"enum":["Severity"],"fn":["allowed_note","closest","count","counts_line","did_you_mean","drop_allowed","edit_distance","has_errors","log_summary","log_summary_of","promote_strict","sort_errors_first","summary_lines","summary_lines_of"],"mod":["codes"],"struct":["Allow","Diagnostic"]};

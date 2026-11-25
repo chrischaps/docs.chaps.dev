@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["find_nearest_interactable"],"struct":["NearestInteractable","ScriptEngine","ScriptInstance"]};
+window.SIDEBAR_ITEMS = {"fn":["compiler"],"mod":["instance","interact","output"],"struct":["ScriptEngine"]};

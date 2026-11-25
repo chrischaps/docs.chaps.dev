@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,38 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="profiling"><a class="header" href="#profiling">Profiling</a></h1>
-<p>Two tools say where a frame’s time goes. <strong>GPU timing</strong> shows how long the GPU spends on each phase of the frame, in the F2 overlay and in <code>RenderStats</code>. The <strong><code>profile</code> feature</strong> sends the frame loop’s CPU time to <a href="https://github.com/wolfpld/tracy">Tracy</a>, scope by scope. Both are off until asked for, and a build without the feature carries none of the profiler.</p>
+<p>Two tools say where a frame’s time goes. <strong>GPU timing</strong> shows how long the GPU spends on each phase of the frame, in the F2 overlay and in <code>RenderStats</code>. The <strong><code>profile</code> feature</strong> sends the frame loop’s CPU time to <a href="https://github.com/wolfpld/tracy">Tracy</a>, scope by scope. Both are off until asked for, and a build without the feature carries none of the profiler. For what a frame drew and with which GPU state, <a href="#capturing-a-frame-in-renderdoc">capture it in RenderDoc or PIX</a>, where Flint’s frames are named part by part. Below the scopes, <a href="#when-scopes-arent-enough">a sampling profiler</a> sees what no scope covers: wgpu, the driver, Rapier, Rhai. On a phone, start with <a href="#profiling-on-a-phone">the next section</a>: there most GPU times read zero.</p>
+<h2 id="profiling-on-a-phone"><a class="header" href="#profiling-on-a-phone">Profiling on a phone</a></h2>
+<p>On a phone most of this page reads wrong or not at all, and the two obvious fallbacks measure nothing. This is what works in the web player on a Pixel 8 Pro (Mali-G715, Chrome), learned in #378 and #568. The drivers are in <a href="https://github.com/chrischaps/Flint/blob/main/tools/phone-perf/README.md"><code>tools/phone-perf/</code></a>, which says how to build the site and bundle and reach the phone over adb.</p>
+<ul>
+<li>
+<p><strong>The GPU list is empty past <code>Scene</code>.</strong> Chrome offers <code>timestamp-query</code> on the phone, but Mali reads 0.00 ms for every pass after <code>Scene</code>: SSAO, Bloom, Composite and ASCII alike. <code>?perf=1</code>, F2 and traces are good there for <code>Grass</code>, <code>Shadows</code> and <code>Scene</code> only.</p>
+</li>
+<li>
+<p><strong>Make the page GPU-bound and count frames.</strong> One frame’s time snaps to whole refreshes, so a pass that costs 2 ms reads as nothing or as half the frame rate, depending on where the frame sat. At <code>?scale=1</code> (the scene at the canvas’s full size) even a no-style control takes about 30 ms on the Pixel. With frames unpaced (<code>fps=native</code>) every page is then GPU-bound, and 10 000 / frames in 10 s is the GPU’s milliseconds a frame. <a href="https://github.com/chrischaps/Flint/blob/main/tools/phone-perf/submits.mjs"><code>submits.mjs</code></a> counts the player’s submissions in the page (one a frame) and the render passes between them, a round at a time:</p>
+<pre><code class="language-bash"># items split on ';'; 12 s warm-up a page; 5 rounds, each playing every item once
+BASE='&amp;scale=1' node tools/phone-perf/submits.mjs &lt;out&gt; \
+  "ascii_none;ascii_none+style=ascii;ascii_none+style=ascii:edges=0" 12 5
+</code></pre>
+<p>The readout does the same count itself (#1318): under <code>?perf=1&amp;fps=native</code> its <code>mean</code> row is the window’s span over its frames, marked <code>GPU-bound</code> when the page is, with the inputs it judged by (<a href="#the-mean-frame-and-when-it-is-the-gpus">The mean frame</a>). <code>submits.mjs</code> stays the count from outside the player.</p>
+</li>
+<li>
+<p><strong>Bisect by removing one pass.</strong> The wasm holds each shader’s WGSL as written, so a copy of the site whose wasm has one shader’s text swapped for text of the same length that returns early behind a runtime test (<code>if in.position.x &gt; -1.0 { return ..; }</code>) keeps that pass’s pipeline and drops its work. An item <code>dir/scene</code> plays the copy in <code>dir/</code> (<a href="https://github.com/chrischaps/Flint/blob/main/tools/phone-perf/README.md#a-passs-cost-submitsmjs-568">the README</a> has the details). That is how #568 found the shared edge pass was three quarters of ASCII’s cost. Try a shader idea this way before a trunk build: a patch needs no build, and #568’s trunk build took sixteen minutes. Skipping a pass by its label, on any GPU and without a patch, is #1317.</p>
+</li>
+<li>
+<p><strong>Heat moves every number.</strong> On the charger the phone reaches thermal status 1–2 within minutes and drops from 120 to 60 Hz. Play five or six rounds, read each page against its own round’s control, and keep the thermal state the drivers log with each load.</p>
+</li>
+<li>
+<p><strong>One run at a time.</strong> The phone is shared between sessions: take the pixel lock first (the README says how), check that nobody is using the phone, and close stray localhost tabs. A driver killed by a timeout leaves its page drawing, and two live tabs made #568’s control wander from 28 to 41 ms.</p>
+</li>
+</ul>
+<p>What doesn’t work, each tried in #568:</p>
+<ul>
+<li><strong>Perfetto.</strong> <code>gpu.renderstages</code> isn’t on a user build: <code>perfetto --query</code> lists only <code>android.gpu.memory</code>, even after <code>setprop debug.graphics.gpu.profiler.perfetto 1</code> and a Chrome restart.</li>
+<li><strong><code>onSubmittedWorkDone</code>.</strong> From <code>queue.submit</code> to the promise was about 24 ms on every page, the control included. It measures Chrome’s latency, not the GPU’s work.</li>
+<li><strong>Paced frame times.</strong> The phone’s default, <code>fps=auto</code>, holds a steady rate and hides what a scene costs, and a frame count near the refresh isn’t linear in cost.</li>
+</ul>
+<p>The measurements are in <code>docs/design/web.md</code>: <a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#on-a-phone-378">On a phone (#378)</a>, <a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#the-pass-the-shared-edges-568">The pass: the shared edges (#568)</a>, <a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#frame-rate-on-phones-140">Frame rate on phones (#140)</a> and <a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#the-shipped-games-on-a-phone-134">The shipped games on a phone (#134)</a>. Getting a game onto the phone at all is <a href="playing-on-mobile.html">Playing on Mobile</a>.</p>
 <h2 id="gpu-timing"><a class="header" href="#gpu-timing">GPU timing</a></h2>
 <p>Open the F2 stats overlay and, on a device that can time, it gains a GPU section:</p>
 <pre><code>GPU: 1.46ms
@@ -191,29 +222,291 @@
   UI             0.00
 </code></pre>
 <p>(SET + DRIFT at 1280x720 on an RTX 4070, Vulkan.)</p>
-<p>Each line is a <strong>scope</strong>, a stretch of the frame between two timestamps the GPU writes as it reaches them (ADR 0108). The renderer scopes its own phases:</p>
+<p>Each line is a <strong>scope</strong>, a stretch of the frame between two timestamps the GPU writes as it reaches them (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0108-gpu-timing-from-timestamp-queries.md">ADR 0108</a>). The renderer scopes its own phases:</p>
 <ul>
 <li><code>Grass</code>: the compute that scatters blades, when grass is on.</li>
 <li><code>Shadows</code>: every cascade.</li>
 <li><code>Scene</code>: the sky, the opaque and transparent draws, and the water.</li>
-<li><code>Kuwahara</code>, <code>SSAO</code>, <code>Volumetric</code> and <code>Bloom</code>: the post-process chain, one scope per effect that is on, so a slow frame names its pass.</li>
-<li>Each stylize pass under its label, after <code>Composite</code> for the display-stage ones: <code>ASCII</code> (#265, about 0.15 ms at 1080p on an RTX 4070), <code>Invert</code>. The ASCII spike (#261) times its <code>ASCII mask</code> and <code>ASCII</code> while <code>--ascii=&lt;mode&gt;</code> is set.</li>
+<li><code>Kuwahara</code>, <code>Contour</code>, <code>SSAO</code>, <code>Volumetric</code> and <code>Bloom</code>: the post-process chain, one scope per effect that is on, so a slow frame names its pass.</li>
+<li>Each stylize pass under its label, after <code>Composite</code> for the display-stage ones: <code>ASCII</code> (#265, about 0.15 ms at 1080p on an RTX 4070), <code>Invert</code>. The ASCII spike (#261) times its <code>ASCII mask</code> and <code>ASCII</code> while <code>--ascii=&lt;mode&gt;</code> is set. One scope covers all of a style’s passes, so turn a part off to see its share. In ASCII the <a href="../concepts/stylize-passes.html#edges">edge passes</a> are most of it: in a 4K close-up of <code>flint-examples/ascii_entities.scene.toml</code>, the scope read 1.6 ms with <code>edges</code> on and 0.36–0.45 ms with <code>edges=0</code> (#313; their cost is #347).</li>
 </ul>
-<p><code>flint render --gpu-time &lt;frames&gt;</code> prints the same scopes for one headless frame drawn that many times, so a pass can be timed without a window.</p>
+<p>The ASCII numbers from #313 (RTX 4070 laptop, Vulkan, <code>flint render --gpu-time 240</code>, the least of 5 processes per binary with main and the branch taking turns, <code>edges=0</code>). The close-up is <code>--target=-0.2,0.8,4.2 --distance 2.6 --yaw 20 --pitch 10</code>, so the styled props fill most of the frame:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th>Before</th><th>After</th></tr>
+</thead>
+<tbody>
+<tr><td>Close-up, footprint 2, 4K</td><td>0.449 ms</td><td>0.361 ms</td></tr>
+<tr><td>Close-up, footprint 2, 4K (an earlier run)</td><td>0.485 ms</td><td>0.405 ms</td></tr>
+<tr><td>Close-up, footprint 2, 1080p</td><td>0.155 ms</td><td>0.146 ms</td></tr>
+<tr><td>Close-up, footprint 4, 1080p</td><td>0.151 ms</td><td>0.137 ms</td></tr>
+<tr><td>Close-up, footprint 4, 4K</td><td>0.393 ms</td><td>0.409 ms</td></tr>
+<tr><td>Scene camera, footprint 2, 1080p</td><td>0.174 ms</td><td>0.174 ms</td></tr>
+<tr><td>Scene camera, footprint 2, 4K</td><td>0.274 ms</td><td>0.298 ms</td></tr>
+<tr><td>Close-up, footprint 1, 4K (the same code in both)</td><td>0.360 ms</td><td>0.389 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>The last row is the noise. At footprint 1 neither binary runs the pre-pass, yet they read 8% apart, so only the two 4K footprint-2 close-ups (−16% and −20%, in separate runs) are a measured win. The rest are within noise. Other sessions shared the GPU: take the least of several processes, and check a pass the change doesn’t touch.</p>
+<p>Whole-frame ASCII over styled props, from #507 (the same GPU, <code>flint-examples/ascii_entities.scene.toml</code> at 1080p, <code>--style ascii:scope=screen,edges=0 --gpu-time 240</code>, the least of 3 processes per binary, main and the branch taking turns; runs agreed to 1 µs). The four scenes are the demo with no prop styled, every prop’s <code>enabled = false</code> (only the mask is read), the barrel without <code>normalize</code>, and the demo as it is:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th>Before</th><th>After</th></tr>
+</thead>
+<tbody>
+<tr><td>No styled props (the plain case)</td><td>0.055 ms</td><td>0.056 ms</td></tr>
+<tr><td>Props styled, all off</td><td>0.066 ms</td><td>0.057 ms</td></tr>
+<tr><td>Props drawn, no <code>normalize</code></td><td>0.090 ms</td><td>0.075 ms</td></tr>
+<tr><td>Props drawn, barrel normalised</td><td>0.112 ms</td><td>0.088 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>The mask is read only near the variants’ screen bounds, so a frame of props that are all off costs what the plain one does. What’s left of the gap is the four passes the props add (the three tone statistics passes and the variant cell pre-pass), about 2 µs each even when empty, and the props’ own pixels: their outline test, their variant row and their cell texel. Stubbing a pass’s shader to return at once is how these were measured: it leaves the pass’s fixed cost and removes its work.</p>
 <ul>
 <li><code>Composite</code>: that last pass, or <code>FXAA</code> when FXAA is on, since then FXAA is what writes the window.</li>
 <li><code>World lines</code>.</li>
 </ul>
 <p>The player adds <code>UI</code>, the HUD pass. The top line is the scopes’ total, the GPU’s busy time in the frame. The figures are smoothed over recent frames and come back a frame or two late, because the player never waits for them.</p>
+<h3 id="timing-headless"><a class="header" href="#timing-headless">Timing headless</a></h3>
+<p><code>flint render --gpu-time &lt;frames&gt;</code> draws one headless frame that many times, keeps every frame’s raw times, and prints each scope’s spread instead of a smoothed figure (#292):</p>
+<pre><code>GPU time over 240 frames at 1920x1080 (scene 1920x1080) on NVIDIA GeForce RTX 4070 (Vulkan):
+  240 frames timed, the first 24 dropped as warm-up
+  pass             min     p50     p90     max  ms
+  Grass          0.030   0.031   0.034   0.035
+  Shadows        0.263   0.265   0.294   0.297
+  Scene          0.310   0.314   0.792   1.075
+  Style mask     0.020   0.022   0.024   0.025
+  SSAO           0.734   0.746   1.386   2.156
+  Bloom          0.048   0.049   0.054   0.507
+  Composite      0.028   0.029   0.032   0.034
+  ASCII          0.145   0.148   0.324   0.764
+  frame          1.585   1.602   2.869   3.628
+</code></pre>
+<p>(<code>flint-examples/ascii_entities.scene.toml</code>, release build.) In five processes the p50s agreed to 0.005 ms a pass and 0.024 ms for the frame. The smoothed figure the command used to print, recomputed from the same frames, spread over 0.165–0.219 ms for ASCII and 1.80–1.99 ms for the frame, since it leant on wherever the last slow frames fell. Here Scene, SSAO and ASCII run slow in more than one frame in ten, which is why their p90 is twice their p50.</p>
+<p>The first tenth of the frames (at most 30) are dropped while pipelines and the GPU’s clocks settle. Percentiles are nearest-rank: p90 is the time nine frames in ten came in under. The <code>frame</code> row is the spread of each frame’s total, not a sum of the rows above it. The first line names the adapter and backend, so a <code>WGPU_BACKEND=dx12</code> run says so.</p>
+<p>Read p50 to compare two builds and p90 for how far one run can be trusted: two runs whose p50s are closer than their p90 − p50 haven’t shown a difference. A machine whose GPU is shared with other work shows it here: a contended run has a wide p90 and max, and every pass reads high at once, including passes the change doesn’t touch. <code>min</code> is the closest one run gets to the uncontended cost.</p>
+<p><code>--gpu-time-json &lt;file&gt;</code> also writes it as JSON for tools: <code>format</code> (<code>flint-gpu-time</code>) and <code>version</code>, the adapter (<code>name</code>, <code>backend</code>, <code>driver</code>), <code>build_profile</code> and <code>engine_commit</code>, the sizes, <code>frames_drawn</code> / <code>frames_timed</code> / <code>frames_dropped</code> / <code>frames_kept</code>, and for each pass and the <code>frame</code> total its <code>min_ms</code>, <code>p50_ms</code>, <code>p90_ms</code>, <code>max_ms</code>, <code>mean_ms</code> and <code>samples_ms</code>, each kept frame’s raw time in order. Those pass fields are the ones <code>flint-player --perf-report</code> writes too, so <code>scripts/perf-compare.py</code> reads both (<a href="#comparing-two-runs">Comparing two runs</a>). A host can do the same through <code>GpuTimer::record(true)</code>, <code>flush</code> and <code>flint_render::gpu_timer::spread</code>.</p>
 <p>A scope covers the GPU’s time on the work inside it, plus any time the GPU sat idle inside it waiting for the CPU’s next submission. <code>Shadows</code> and each post-process effect are several submissions, so on a CPU-bound frame they read a little high. Under vsync the GPU also waits for the window’s next image before the first pass that draws into it. That pass is timed inside its own submission, so the wait falls between scopes and is in none of them: with vsync on or off, the figures are the GPU’s own.</p>
 <p>Timing needs <code>wgpu::Features::TIMESTAMP_QUERY</code>. Flint’s window and headless contexts ask for it wherever the adapter has it, as most desktop GPUs do. Without it the GPU section just doesn’t appear.</p>
 <p>With <code>--exit-after</code> and <code>--stats</code>, the player prints the average GPU frame time beside its other <code>[perf]</code> lines, so a change can be compared without watching the overlay:</p>
-<pre><code>[perf] avg GPU 2.10 ms/frame over 412 timed frames
+<pre><code class="language-text">[perf] avg GPU 2.73 ms/frame over 6692 timed frames no vsync
 </code></pre>
+<h3 id="costing-a-part-without-timestamps"><a class="header" href="#costing-a-part-without-timestamps">Costing a part without timestamps</a></h3>
+<p>Some GPUs time nothing. On the Pixel 8 Pro’s Mali every pass after <code>Scene</code> reads 0.00, so <code>?perf=1</code>, F2 and traces can’t say which pass is slow. There the only way to cost a part is to take it away, or draw it more, and watch the frame time (#1317). Two knobs do that on any GPU. Each names a part by the label the rows above use, ignoring case:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Where</th><th>Skip a part</th><th>Draw it N times</th></tr>
+</thead>
+<tbody>
+<tr><td><code>flint play</code>, <code>flint-player</code>, <code>flint render</code></td><td><code>--skip-pass "Style edges"</code></td><td><code>--repeat-pass "Style edges:4"</code></td></tr>
+<tr><td>The web page</td><td><code>?skip_pass=Style%20edges</code></td><td><code>?repeat_pass=Style%20edges:4</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Each takes several parts, comma separated or given again (<code>--skip-pass Bloom,SSAO</code>). A repeat is 1 to 256 times, and a later word for the same part replaces an earlier one. The player logs a <code>pass knobs:</code> line at start-up. A label that no part of the frame has gets one warning after the first frame, listing the parts drawn: <code>skip_pass / repeat_pass: no part of the frame is named </code>Edges<code> (yet); the parts drawn: Shadows, Scene, …</code>.</p>
+<ul>
+<li>
+<p><strong>Skip:</strong> the part records no work. Its targets keep what they last held: zero (wgpu clears a texture when it makes it) when the part is skipped from the first frame, or else what it wrote before the skip began. Whatever reads those targets still runs, so the frame time drops by the part’s own cost. A skipped part has no <code>--gpu-time</code> row and no F2 row, and a frame’s description lists it as skipped with <code>skip_pass names it (#1317)</code>. A skipped <code>Style edges</code> still hands its target to the styles that read it, so ASCII, pencil and contour draw on edges that are empty or stale. That is what #568 did by hand when it stubbed <code>edges.wgsl</code> to return early. A skipped <code>Fog veil</code> keeps the composite’s veiled path, a skipped <code>Grass</code> compute leaves the scene drawing the blades the last compute made, and a skipped <code>Composite</code> or <code>UI</code> leaves the window as it was.</p>
+</li>
+<li>
+<p><strong>Repeat:</strong> the part records its work N times inside its one timer scope and debug group, so its <code>--gpu-time</code> row reads N times its cost. The picture comes out the same, and a frame’s description lists the part once. Only a part that redraws its targets whole each time can repeat. The rest draw once and print a warning, <code>repeat_pass: </code>ASCII<code> draws once: it keeps history from frame to frame, …</code>:</p>
+<ul>
+<li><code>Grass</code> counts blades into draw arguments that reset once a frame.</li>
+<li><code>World lines</code>, <code>Selection outline</code> and the player’s <code>UI</code> blend over the finished picture.</li>
+<li><code>ASCII</code>, and a user style with a <code>history</code> target, keep state from one frame to the next.</li>
+</ul>
+<p>A style with a <code>reveal</code> or a tear blend has 16 uniform slots a frame. Repeated past that, its extra draws show it untorn.</p>
+</li>
+</ul>
+<p>On the desktop the repeats grow in a straight line. The ASCII edges fixture at 1920x1080 on an RTX 4070 (Vulkan, debug build, <code>flint render tests/fixtures/scenes/ascii_edges.scene.toml --gpu-time 200</code>, p50 in ms), with <code>Scene</code> and <code>Style edges</code> repeated together:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>N</th><th><code>Scene</code></th><th><code>Style edges</code></th><th>frame</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>0.131</td><td>0.101</td><td>1.84</td></tr>
+<tr><td>2</td><td>0.220</td><td>0.179</td><td>1.83</td></tr>
+<tr><td>4</td><td>0.402</td><td>0.321</td><td>2.01</td></tr>
+<tr><td>8</td><td>0.801</td><td>0.643</td><td>2.73</td></tr>
+<tr><td>16</td><td>1.596</td><td>1.288</td><td>5.69</td></tr>
+</tbody>
+</table>
+</div>
+<p>That is about 0.10 ms a scene pass and 0.08 ms an edge pass. All five PNGs have the same bytes. The frame column grows more slowly than the two rows at small N because SSAO’s spread is wider than what they add.</p>
+<p>On a phone the frame time is what changes. Run the page with <code>fps=native</code> and <code>?scale=1</code> so every frame is GPU-bound, and count frames, as <code>tools/phone-perf/submits.mjs</code> does. Each of its items is a scene and its query after a <code>+</code>, so spell a space in a label as <code>%20</code>:</p>
+<pre><code class="language-bash">BASE='&amp;scale=1' node tools/phone-perf/submits.mjs out \
+  "ascii_none+style=ascii;ascii_none+style=ascii&amp;skip_pass=Style%20edges" 12 5
+</code></pre>
+<p>The page that skips a part, run against the same page without the skip, gives that part’s milliseconds. With <code>repeat_pass=&lt;label&gt;:4</code> instead, the page adds three more of the part’s milliseconds. #568 needed a hand-patched wasm and a copy of the site for each pass to measure this.</p>
+<h3 id="what-a-pass-costs-before-it-draws"><a class="header" href="#what-a-pass-costs-before-it-draws">What a pass costs before it draws</a></h3>
+<p>Every pass has a floor: what it costs with nothing to do. Measure the floor before you spend effort cutting a pass’s work or merging passes. If the floor is most of the pass’s time, cheaper work won’t show. If the floor is the gap you’re trying to close, only fewer passes will close it.</p>
+<p><strong>Take the work out and keep the pass.</strong> Point <code>FLINT_STYLE_SHADER_DIR</code> at a copy of <code>crates/flint-render/src</code>’s <code>stylize</code> folder (<a href="../concepts/stylize-passes.html#writing-a-style">Writing a style</a> shows how the folder is read). Then make the pass’s fragment return at once with a line the compiler can’t fold away, such as <code>if u.size.x &gt; 0.0 { return vec4&lt;f32&gt;(0.0); }</code>. The pass still begins, clears, draws and ends, so its <code>--gpu-time</code> row now reads its fixed cost. Alternate that folder with an unstubbed copy, on one binary, as the control.</p>
+<p><strong>The floor of a bare pass</strong> comes from <code>cargo run -p flint-render --example pass_floor</code>. It times four tiny passes the size of ASCII’s tone statistics and variant cells, each shape built two ways: as render passes, and as dispatches of one compute pass. Add <code>WGPU_BACKEND=dx12</code> for the other backend. In microseconds on an RTX 4070 laptop (minimum of three processes, 16 sequences a bracket):</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Four small steps</th><th>Vulkan</th><th>DX12</th></tr>
+</thead>
+<tbody>
+<tr><td>One render pass alone</td><td>2.3</td><td>1.2</td></tr>
+<tr><td>One compute dispatch alone</td><td>4.7</td><td>0.6</td></tr>
+<tr><td>Four render passes, three chained</td><td>7.4</td><td>3.8</td></tr>
+<tr><td>Four dispatches in one compute pass, three chained</td><td>7.3</td><td>5.8</td></tr>
+<tr><td>Four compute passes, three chained</td><td>19.0</td><td>6.8</td></tr>
+<tr><td>Four render passes, none reading another</td><td>7.3</td><td>2.4</td></tr>
+<tr><td>Four dispatches in one pass, none reading another</td><td>5.8</td><td>1.4</td></tr>
+</tbody>
+</table>
+</div>
+<p>A chained step costs about 2 µs whether it is a render pass or a dispatch. Most of that is the barrier its dependency needs, not the render pass’s begin, clear and end. A compute pass saves only where the steps are independent, and on DX12 a chain of dispatches is slower than a chain of render passes. A full-screen pass at 1080p has a floor of its own, about 0.03 ms on the same GPU (#1257), and that one is the pixels.</p>
+<p><strong>Worked example (#1269).</strong> Whole-frame ASCII with <code>edges = 0</code> over <code>ascii_entities</code>’s styled props cost over half again the plain case. The props add four small passes: three tone-statistics passes and the variant cells. The plan was to make them dispatches of one compute pass, so the floor was measured first: <code>flint render &lt;case&gt;.scene.toml --style ascii:scope=screen,edges=0 --gpu-time 240</code> on copies of the scene, 1080p, Vulkan, minimum p50 of three alternated runs, in ms:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Case</th><th>ASCII</th><th>Over plain</th></tr>
+</thead>
+<tbody>
+<tr><td>Plain (no prop styled)</td><td>0.059</td><td></td></tr>
+<tr><td>Props styled, all off</td><td>0.060</td><td>+2%</td></tr>
+<tr><td>Props drawn, no <code>normalize</code></td><td>0.079</td><td>+34%</td></tr>
+<tr><td>The demo (barrel <code>normalize = 1</code>)</td><td>0.091</td><td>+54%</td></tr>
+<tr><td>The demo, the four passes’ work stubbed</td><td>0.083</td><td>+41%</td></tr>
+</tbody>
+</table>
+</div>
+<p>The goal was 25% over plain, 0.074 ms. With every one of the four passes doing nothing, the demo is still at 0.083. Removing the four passes outright would save their floor, about 0.007, and leave roughly 0.076. The compute version doesn’t even save that, since its chain costs the same. What remains is the styled props’ own pixels in the glyph pass, so the render passes were kept.</p>
+<h3 id="a-frames-description"><a class="header" href="#a-frames-description">A frame’s description</a></h3>
+<p><code>--gpu-time</code> says what each part cost. <code>--frame-dump &lt;file.json&gt;</code> says what each part did (#1084): which passes ran in the frame <code>flint render</code> drew, in the order they were recorded, and why the others didn’t; what each read and wrote; and every draw, by the entity it draws.</p>
+<pre><code class="language-bash">flint render flint-examples/stylize_props.scene.toml --frame-dump frame.json
+</code></pre>
+<pre><code class="language-text">Wrote the frame's description to frame.json: 11 of 19 passes ran, 8 scene draws, GPU-timed
+</code></pre>
+<p>A pass, trimmed:</p>
+<pre><code class="language-json">{
+  "name": "Scene", "ran": true, "skipped": null, "timed": true, "gpu_ms": 0.204,
+  "reads": ["shadow_map"], "writes": ["hdr_scene", "depth"],
+  "render_passes": ["Render Pass"], "also": ["Sky", "Grid"],
+  "draws": [
+    { "entity": "props_barrel", "entity_id": 1, "kind": "Static", "layer": "Opaque static",
+      "blend": "opaque", "vertex": "plain", "pipeline": "pbr double-sided",
+      "mesh": "barrel#0", "material": "material_0", "material_id": 0,
+      "triangles": 17756, "instances": 1, "casts_shadow": true, "culled": null }
+  ],
+  "culled": [ { "entity": "far_crate", "kind": "Static", "culled": "draw distance" } ],
+  "passes": []
+}
+</code></pre>
+<ul>
+<li><strong>Passes</strong> are named by their GPU timer scope, so the <code>timed</code> ones, in order, are <code>--gpu-time</code>’s rows, and <code>gpu_ms</code> is that pass’s raw time in this frame, not a smoothed figure. The frame is timed when the adapter has <code>TIMESTAMP_QUERY</code>. A pass with no scope of its own has <code>timed: false</code>: each shadow map layer (<code>Shadow cascade 0</code>, inside <code>Shadows</code>, with its casters), the depth upscale, and the composite while FXAA ends the chain.</li>
+<li><strong>A skipped pass</strong> is listed where it would have run, with why: <code>no grass in the scene</code>, <code>off ([post_process] volumetric_enabled = false)</code>, <code>capped by quality (ssao = false)</code>, <code>no style reads the albedo</code>, a style at <code>blend 0</code>, <code>no sun gives light and no spot or point light casts</code>.</li>
+<li><strong>Draws</strong> come from the same choices the pass draws with, so the scene pass’s <code>draws</code> are <code>RenderStats::draw_calls</code> exactly. Each names its entity, and <code>entity_id</code> is there for display only (ids move between runs, ADR 0126). <code>mesh</code> is a model’s sub-mesh as <code>&lt;asset&gt;#&lt;n&gt;</code>, or <code>box</code> for a <code>bounds</code> box. Draws with one <code>material_id</code> share a material buffer. <code>culled</code> lists what this camera set aside: <code>frustum</code>, <code>lod</code> (another level of detail draws from here) or <code>draw distance</code>.</li>
+<li><strong>The frame</strong>: <code>frame</code> (size, scene size, render scale, MSAA, adapter, backend, debug view, every <code>--quality</code> setting, the drawn <code>[post_process]</code> by key, the styles in chain order), <code>targets</code> (every texture the frame drew into or read: its id, format, size, layers, samples and bytes), <code>memory</code>, <code>lights</code> (which were drawn and which a cap left out) and <code>stats</code>, the F2 overlay’s totals. A comic page’s panels are each a frame drawn again, so each has its own passes under <code>panels</code>, and the page’s compositor is the top-level <code>Panels</code> pass.</li>
+</ul>
+<p>The file has <code>"format": "flintframe"</code> and <code>"version": 1</code>. It is the same type (<code>flint_render::frame_capture::FrameDescription</code>) a frame capture’s <code>manifest.json</code> holds (<a href="#a-frames-images">below</a>), so <code>flint frame</code> reads both with one reader. A host describes a frame with <code>renderer.describe_next_frame()</code> before it and <code>renderer.describe_frame(Some(&amp;world), &amp;FrameHost { .. })</code> after, then <code>FrameDescription::lay_gpu_times</code> with that frame’s <code>GpuTimer::recorded</code> times once they are read back. A frame nobody asked about keeps no log and draws the same bytes.</p>
+<p>With <code>--time</code>, the frame described is the span’s last. <code>--report json</code> names the file as <code>frame_dump</code>.</p>
+<h3 id="a-frames-images"><a class="header" href="#a-frames-images">A frame’s images</a></h3>
+<p><code>--frame-capture &lt;dir&gt;</code> writes the frame’s description and every target each pass wrote, as that pass left it (#1085, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0126-what-a-frame-capture-holds-and-how-it-replays.md">ADR 0126</a>): the shadow cascades, the HDR scene before post, SSAO, each bloom step, the style mask, the editor’s selection mask, each style’s output and its own targets.</p>
+<pre><code class="language-bash">flint render flint-examples/stylize_props.scene.toml --frame-capture props.flintframe
+</code></pre>
+<pre><code class="language-text">Captured the frame to props.flintframe: 33 images from 11 passes, 6.0 MB on disk (178.0 MB read back, copied in 8.10 ms on the GPU), GPU-timed
+</code></pre>
+<pre><code class="language-text">props.flintframe/
+  manifest.json                   the frame's description, each pass with its images; written last
+  targets/
+    02-shadow_cascade_0.exr       NN is the pass's place in the frame
+    05-hdr_scene.exr
+    05-depth.exr
+    07-style_mask.png
+    10-ssao.png
+    12-bloom_mip_1-down.exr       a step of a pass that writes one target more than once
+    14-style_display_ping_0.png   a style's output, then its own targets (ascii_cells_a ...)
+    14-ascii_edge_cells_past.exr  and the textures it holds itself: ASCII's edge history
+    15-surface.png                the output, byte for byte the -o file
+</code></pre>
+<ul>
+<li><strong>Each target is kept once, exactly</strong>: 8-bit targets as PNG, 16-bit integers (the style mask) as a 16-bit PNG, half floats (the HDR chain) as OpenEXR half, depth and 32-bit floats as OpenEXR f32 (channel <code>Z</code> for depth), the EXRs ZIP-compressed. No viewable copy sits beside an EXR: <code>flint frame image &lt;capture&gt; &lt;pass&gt; -o x.png</code> makes one (HDR tonemapped, depth stretched to grey, ids coloured; <a href="../cli-reference/overview.html#the-frame-command">The <code>frame</code> Command</a>). An EXR opens in most image tools too.</li>
+<li><strong>Read where it’s written.</strong> Each copy is made right after the pass, in the frame’s own encoder, because the chain reuses its targets: a style stage’s two pings, and bloom’s mips, which the upsample writes over. So a ping written by two styles is two images, and bloom’s are <code>threshold</code>, each <code>down</code> and each <code>up</code>. A multisampled target is read through its resolve (the HDR buffer), each shadow map layer that was drawn is its own image (a sun’s cascades, a casting spot’s <code>spot_shadow</code>), and a style’s own targets are whatever it asked the chain’s table for while it drew, so a user style’s are there too. A style that holds textures of its own notes each as it draws it (<code>StylePass::held_targets</code>, #1161): ASCII’s edge cells, slots, thinned lines and outlines, the past edge cells and slots it read (<code>ascii.edge_cells.past</code>, only on a frame that followed on from the last), its tone statistics, variant cells, snap owners and dissolve state, each only on a frame that drew it. With <code>--select</code>, the <code>Selection mask</code> pass’s <code>selection_mask</code> is read too; the <code>Selection outline</code> pass lists it under <code>reads</code>. Over a <code>--time</code> span the last frame is captured, so <code>--time 0..0.25</code> gives ASCII two frames to keep history from.</li>
+<li><strong>In the manifest</strong>, each pass’s <code>images</code> lists <code>target</code>, <code>step</code>, <code>layer</code>, <code>format</code>, <code>size</code>, <code>file</code> and <code>stored</code> (<code>png</code>, <code>png16</code>, <code>exr-half</code>, <code>exr-f32</code>, <code>exr-u32</code>, or <code>raw</code> for a format nothing else holds). <code>frame.capturing</code> is true. <code>capture</code> says what it cost: images, bytes read back and on disk, the targets a pass wrote that weren’t read and why (<code>grass_instances</code> is a buffer), and the milliseconds spent recording the copies, waiting, copying out and encoding. <strong>The copies’ GPU time</strong> (#1160) is there too: each image’s <code>gpu_copy_ms</code>, and <code>capture.gpu_copy_ms</code> for them all (<code>gpu_copies_timed</code> says how many were timed). They’re timed on the capture’s own timestamps, so the frame’s GPU timer still times every pass, and they’re <code>null</code> on an adapter without timestamp queries. A few copies a frame can read up to three times their size’s worth, a different few each run, so compare the total rather than one image’s. Bloom’s step copies are inside Bloom’s own <code>gpu_ms</code>.</li>
+<li><strong>The last <code>surface</code> image is the output.</strong> A pass that writes after it (the depth upscale below render scale 1) still follows it in the folder. A comic page’s panels each have their own <code>surface</code>, the panel’s picture, and the page’s is the <code>Panels</code> pass’s.</li>
+<li><strong>A folder that holds anything but a capture is refused</strong>, so a wrong path can’t empty it; an earlier capture there is replaced.</li>
+</ul>
+<p><code>flint frame show &lt;capture&gt;</code> reads it back as text or <code>--json</code>: the summary, each pass, each draw by entity, each target. <code>flint frame diff &lt;a&gt; &lt;b&gt;</code> names what changed between two, down to each entity’s draws and each pass image’s pixels (<a href="../cli-reference/overview.html#the-frame-command">The <code>frame</code> Command</a>). <code>flint frame open &lt;capture&gt;</code> opens it in a window: the passes as a tree, each pass’s image with zoom, exposure and a texel readout, its draws, and the frame’s times (<a href="frame-debugger.html">The Frame Debugger</a>).</p>
+<p>The capture costs only the frame that asked: no other frame makes a copy or a buffer, and every golden is byte-identical. The capturing frame does pay: the copies stay on its GPU timeline (at 1920 x 1080 on an RTX 4070, 3.8 ms for the tavern’s 98.7 MB and 9.3-10.5 ms for the woozy grove’s 214.8 MB, more on a session’s first capture), and reading them back is the raw size of every target (72 MB for the tavern at 1280 x 720). A headless render’s <code>wait_ms</code> is next to nothing, since it reads the frame’s pixels first and the copies were in that frame. <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0126-what-a-frame-capture-holds-and-how-it-replays.md">ADR 0126</a>’s measured section has the numbers, and why the spike’s separate read-back waited 55 ms on the grove. A host captures with <code>renderer.capture_next_frame(CaptureTargets { surface, depth })</code> (its own output and depth, each made with <code>COPY_SRC</code>), then after the submit <code>renderer.take_frame_capture()</code> for the <code>FrameCapture</code>, <code>capture.map()</code> and <code>capture.poll(&amp;device)</code> on later frames until it says ready (never waiting), <code>capture.read()</code>, <code>renderer.describe_frame(..)</code>, and <code>flint_render::frame_capture::write_capture(dir, &amp;mut description, frame)</code> off the frame thread.</p>
+<h3 id="capturing-from-the-running-player"><a class="header" href="#capturing-from-the-running-player">Capturing from the running player</a></h3>
+<p>The frames worth a look happen mid-play, so the player writes the same capture (#1086). It writes one at a game time, from an input script, on a key, or on a hitch:</p>
+<pre><code class="language-bash">flint-player levels/tavern_hub.scene.toml --frame-step 0.0167 --capture-frame-at 2 --exit-after 3
+flint-player flint-examples/hitch_metronome.scene.toml --capture-on-hitch --exit-after 7
+</code></pre>
+<pre><code class="language-text">INFO player: [debug] capture: capturing the frame at t=2.00 s to captures/tavern_hub-t2.004.flintframe
+INFO player: [capture] wrote captures/tavern_hub-t2.004.flintframe: 18 images from 8 passes, 5.9 MB
+</code></pre>
+<ul>
+<li><strong>Triggers.</strong> <code>--capture-frame-at &lt;secs&gt;</code> (repeatable), <strong>Shift+F2</strong> while playing (the player’s <code>capture_frame</code> debug key, which <code>[debug_keys]</code> can move; the note at the top of the window names the folder), <code>capture frame</code> in an <code>--input-script</code>, and <code>--capture-on-hitch[=N]</code> for the first N hitches past the start. <code>flint play</code> takes the same flags. Captures go to <code>--capture-dir</code>, or <code>captures/</code> at the project’s root, which <code>.gitignore</code> leaves out: a capture holds renders of a game’s content.</li>
+<li><strong>The folder</strong> is the one <code>flint render --frame-capture</code> writes, named <code>&lt;scene&gt;-t&lt;game time&gt;.flintframe</code>. The player adds its own <code>UI</code> pass at the end, the HUD drawn over the frame, with the presented image. It also adds <code>trigger</code> (why), <code>scene</code> (path, <code>[scene] name</code>, SHA-256), <code>engine</code> (version, the commit the binary was built from and whether that tree had changes), <code>project</code> (the commit of the checkout the game’s project is in, which in a game’s repository is the game’s own), <code>captured_at</code>, <code>frame.index</code>, <code>frame.game_time</code> and <code>frame.dt</code>, and <code>cpu</code>: the frame history’s record of the frame and the second of frames before it, each with its phases, script callbacks, notes, physics steps and GPU time.</li>
+<li><strong>A hitch can’t be captured itself.</strong> It is over by the time the detector judges it, because its clock comes in on the next tick. So <code>--capture-on-hitch</code> captures the frame after it. The manifest’s <code>cpu.hitch</code> holds the hitch: its frame, ms, the median it stood out from, <code>player</code> or <code>elsewhere</code>, and the cause line the hitch log writes. Its record in <code>cpu.window</code> (<code>"hitch": true</code>) shows what it cost by phase. The images show the scene one frame later.</li>
+<li><strong>Startup hitches are passed over.</strong> The first 2 s of game time are loading’s: scripts warming up, physics catching up, the first pipeline compiles. The exit report counts them on their own line, the hitch log marks them <code>startup</code> and <code>--max-hitches</code> doesn’t hold them against a run (<a href="#finding-a-hitch">Finding a hitch</a>), so <code>--capture-on-hitch</code> skips them too, and its N captures go to hitches from t = 2 s on. The first one it skips is said on the console (<code>[capture] passed over a startup hitch at t=1.32 s ...</code>). To capture the load itself, add <code>--capture-on-hitch-startup</code>.</li>
+<li><strong>Replay inputs</strong> go under <code>replay/</code> (ADR 0126 decision 4), for the replay to come (#1089). <code>world.toml</code> is every entity by name in a scene’s encoding. <code>inputs.json</code> holds every <code>FrameInputs</code> field, the drawn config’s styles, the quality, MSAA, render scale, debug mode, the selected entity, motion holds’ kept matrices and ticks, part tints and softness, and the palette and particle indexes. <code>skinning.bin</code> holds every bone, shadow and echo palette, read back from the GPU. <code>particles.bin</code> is the packed particle stream as drawn. The camera is the manifest’s <code>camera</code>, the one the renderer drew the frame with (#1176), written once there so the replay and <code>flint frame image</code>’s depth in metres can’t disagree; a capture from before it keeps the camera in <code>inputs.json</code>, and the replay reads it from there. <code>history/</code> holds each style’s frame-to-frame history as the frame read it (#1136: ASCII’s tone and edge cells, a user style’s <code>history</code> targets; <code>inputs.json</code>’s <code>renderer.style_history</code> names each part and its key), so a replay of a moving ASCII frame draws it exactly. The manifest’s <code>replay.assets</code> lists each model and texture by path and SHA-256, never a copy. <code>replay.fresh_only</code> lists what a replay will draw fresh for this frame (runtime meshes, grass and terrain edits, a style’s reveal region).</li>
+<li><strong>Two stepped runs give the same capture.</strong> With <code>--frame-step</code>, two runs of the tavern wrote byte-identical images and replay files, and manifests that differ only in their timings.</li>
+<li><strong>It never waits on the frame.</strong> The capture is armed for one frame, and its copies go into that frame’s one submission. The frames after poll the read-back, and a writer thread copies it out, encodes it and writes the folder on a quarter of the machine’s cores, manifest last. One capture is in flight at a time, and a request made meanwhile waits for it. The capturing frame and every frame until the writer takes over are marked <code>capturing</code> in the frame history, and the hitch detector passes over them, so the capture isn’t counted as the hitch it may cause.</li>
+<li><strong>The writer runs behind the game.</strong> Writing still shares the machine with the frames after it. Before #1178, small hitches showed in the hot-reload poll of a debug build while a capture was written to disk. So the writer and each of its encoder threads ask the operating system for background priority. On Windows that is the scheduler’s background mode, which lowers the thread’s CPU, disk and memory priority. On Linux it is nice 10, and on macOS the background QoS class. The frames while it writes are the game’s frames and are judged as usual, but each one carries a <code>capture write &lt;folder&gt;</code> <a href="#hitches">frame note</a>. A hitch then names the write as its likely cause (<code>reload poll 15 scripts watched, 21.3 ms; capture write tavern_hub-t4.005.flintframe</code>), unless a script took the time itself (<code>script stall.rhai:on_update 150.2 ms (also: capture write)</code>). <code>--capture-on-hitch</code> passes over such a hitch, because it may be the last capture’s own cost, and says so once on the console. Measured in a release build of the tavern at 1280×720 under vsync, over 24 captures each: with a normal-priority writer, four of the seconds after a capture had a frame over 25 ms. In the background, none did. The price is on a busy machine, where a write waits behind every other program: most still took about half a second, but the slowest took 8 s instead of 2. Until such a write ends, it keeps its read-back (about 75 MB) in memory, and <code>--capture-on-hitch</code> passes over hitches.</li>
+<li><strong>The Living Props split</strong> (#238) draws its other side over part of the frame. The capture keeps the shown side’s passes and images and says so in <code>notes</code>, and the <code>UI</code> image shows both.</li>
+<li><strong>Desktop only.</strong> The web player declines with a note: it writes no files, and its <code>image</code> has no EXR.</li>
+</ul>
 <h3 id="the-perf-line"><a class="header" href="#the-perf-line">The perf line</a></h3>
-<p><code>flint-player --perf</code> prints one line every ten seconds: frame p50, p99 and max, the CPU time of each phase of the frame (input, scripts, physics, script ui, anim/fx, sync, render, hud, present; mean and worst), the four scripts with the worst single <code>on_update</code> (and the script system’s own steps, such as <code>[hot reload]</code>), the GPU time of each scope above, draws and triangles. In a browser, <code>?perf=1</code> shows the same numbers in a corner of the page and copies them as the same line (<a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#the-perf-readout-120">web.md</a>).</p>
-<pre><code>flint perf · float · t=24s | native · NVIDIA GeForce RTX 4070 (Vulkan) | 1280x720 DPR 1.5 | frame p50 6.4 p99 11.1 max 25.8 ms (1459 frames/10s) | cpu 6.70 ms: input 0.02/0.2, scripts 1.65/7.0, … | gpu 1.46 ms: Shadows 0.58, Scene 0.23, SSAO 0.45, Bloom 0.16, Composite 0.03, UI 0.00 | 72 draws 50.6K tris
+<p><code>flint-player --perf</code> prints one line every ten seconds: frame p50, p99 and max, the CPU time of each phase of the frame (input, scripts, physics, script ui, anim/fx, sync, acquire, render, hud, present; mean and worst), the four script callbacks with the worst single frame, each named by file and callback (<code>hud.rhai:on_draw_ui</code>, <code>kart.rhai:on_update</code>, <code>door.rhai:on_collision</code>), and the script system’s own steps (<code>[hot reload]</code>, <code>[load]</code>) without the callbacks they ran, the GPU time of each scope above, draws and triangles. In a browser, <code>?perf=1</code> shows the same numbers in a corner of the page and copies them as the same line (<a href="https://github.com/chrischaps/Flint/blob/main/docs/design/web.md#the-perf-readout-120">web.md</a>).</p>
+<pre><code class="language-text">flint perf · phase4_runtime · t=19s | native · NVIDIA GeForce RTX 4070 (Vulkan) | 1920x1080 DPR 1.5 | scene 1920x1080 scale 1 | frame p50 2.7 p90 3.9 p99 5.0 max 20.6 ms (3463 frames/10s) | cpu 2.78 ms: input 0.01/0.1, scripts 0.43/2.1, … | present immediate | worst scripts: … | gpu 2.82 ms no vsync: Shadows 0.11, Scene 1.29, SSAO 0.56, Volumetric 0.76, Bloom 0.06, FXAA 0.05, UI 0.00 | 92 draws 246.8K tris
 </code></pre>
+<h4 id="vsync-and-idle-clocks"><a class="header" href="#vsync-and-idle-clocks">Vsync and idle clocks</a></h4>
+<p>Under vsync the GPU finishes a frame and then waits for the display, and a GPU that waits most of each frame clocks down. Its passes then take longer than the same passes at full clocks, so a vsync timing is easy to file as a regression. Each line says which it is: <code>present</code> names the swapchain’s present mode (<code>fifo</code>, <code>fifo-relaxed</code>, <code>mailbox</code> or <code>immediate</code>, as wgpu resolved <code>FLINT_VSYNC</code>), the GPU part says <code>under vsync</code> or <code>no vsync</code>, and when the GPU was busy for less than three quarters of the wall clock under vsync it adds <code>at idle clocks</code>. The <code>--exit-after</code> line above carries the same words, and <code>?perf=1</code>’s panel has a <code>present</code> row and a note under its GPU times. The same scene, vsync on:</p>
+<pre><code class="language-text">… | present fifo-relaxed | … | gpu 3.90 ms under vsync at idle clocks (23% busy, reads high; FLINT_VSYNC=0 for pass costs): Shadows 0.17, Scene 1.94, SSAO 0.76, Volumetric 0.89, … | …
+</code></pre>
+<p>Here the frame read 3.9 ms against 2.8 unlocked, about 1.4x; in #270 (DX12, 1080p) SSAO read 4.4 ms under vsync against 0.80 without, about 5x. To compare passes, take them with <code>--vsync off</code> (or <code>FLINT_VSYNC=0</code>) or with <code>flint render --gpu-time</code>, which presents nothing. The share is the GPU’s frame time over the mean time between frames, not the median: under Fifo on a hybrid-GPU laptop frames come in bursts (see Frame pacing below), and the median frame there was 5 ms at a 60 fps mean.</p>
+<h4 id="the-mean-frame-and-when-it-is-the-gpus"><a class="header" href="#the-mean-frame-and-when-it-is-the-gpus">The mean frame, and when it is the GPU’s</a></h4>
+<p>One frame’s time snaps to whole refreshes under vsync: a frame whose GPU work takes 38 ms is shown at 33 or 50 ms, and the p50 says 33.4. The line’s <code>mean</code> part doesn’t snap. It is the window’s span over its frames, and when the GPU is what holds the frames back, it is the GPU’s time a frame. The line then says <code>GPU-bound</code>, with what it judged from:</p>
+<pre><code class="language-text">… | frame p50 33.4 p90 50.0 p99 50.1 max 50.1 ms (260 frames/10s) | mean 38.40 ms a frame, GPU-bound (guess: unpaced, player 2.48 ms, refresh 16.67 ms) | …
+</code></pre>
+<p>It is a guess from the CPU side, so it names its inputs. All three must hold:</p>
+<ul>
+<li><strong>unpaced</strong>: the web player has no <code>?fps=</code> pacer (<code>fps=native</code>). A paced frame waits for the pacer, so <code>?fps=60</code> or the phone’s default <code>auto</code> never says GPU-bound.</li>
+<li><strong>the player’s work</strong>, every phase but the swapchain’s <code>acquire</code> and <code>present</code> waits, is under half the frame. A GPU-bound desktop frame spends its time in <code>acquire</code>, waiting for a free image, and that wait isn’t counted as work.</li>
+<li><strong>under vsync, the frames miss the refresh</strong>: the mean is at least 1.15 refreshes. A frame that holds the refresh is the display’s, however light its GPU. The refresh is the monitor’s on the desktop and the pacer’s on the web. An unpaced page reads it from the same frame intervals. With <code>FLINT_VSYNC=0</code> nothing holds the frames but the GPU, and the line says <code>no vsync</code> instead.</li>
+</ul>
+<p>Otherwise the part is just <code>mean 16.67 ms a frame</code>. Measured on an RTX 4070 laptop:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>run</th><th>frame p50</th><th>mean</th><th>GPU timestamps</th><th>flag</th></tr>
+</thead>
+<tbody>
+<tr><td>Chrome 157, Float + <code>style=kuwahara</code>, 3840x2160, <code>fps=native</code></td><td>33.4</td><td>38.40–38.78</td><td>38.2–39.1</td><td>GPU-bound</td></tr>
+<tr><td>the same page, <code>fps=60</code></td><td>33.4</td><td>38.40–38.85</td><td>37.9–38.6</td><td>none (paced)</td></tr>
+<tr><td>Chrome, Float, 3840x2160, <code>fps=native</code></td><td>16.7</td><td>16.67–16.75</td><td>7.5–8.8</td><td>none (holds 60 Hz)</td></tr>
+<tr><td><code>flint-player</code>, tavern, 3840x2160, vsync</td><td>28.2</td><td>28.19</td><td>28.38</td><td>GPU-bound</td></tr>
+<tr><td><code>flint-player</code>, tavern, 1920x1080, <code>FLINT_VSYNC=0</code></td><td>6.8</td><td>7.13</td><td>6.83</td><td>GPU-bound</td></tr>
+<tr><td><code>flint-player</code>, a script busy 8 ms a frame, <code>FLINT_VSYNC=0</code></td><td>9.2</td><td>11.94</td><td>2.37</td><td>none (player 11.6 ms)</td></tr>
+</tbody>
+</table>
+</div>
+<p>In the browser the page also counted 258 to 261 submissions between two reads 10 s apart, one a frame, which is 38.3 to 38.8 ms a frame. A hitch in the window lengthens the mean: the 1080p tavern’s other window held a 389 ms hitch and read 7.79 ms against 6.98. A frame held by the browser’s own main thread or the compositor reads as GPU-bound too, so check a flagged window against the GPU times where the adapter has them. Where it doesn’t, as on the Pixel 8 Pro whose Mali reads 0 for every pass after Scene, this is the number to read: <code>?perf=1&amp;fps=native&amp;scale=1</code> makes every page GPU-bound, and <code>tools/web-perf/run.mjs --rounds N</code> (or <code>tools/phone-perf/submits.mjs</code> on the phone) plays the pages in turns, so each is read against its own round’s control.</p>
+<h4 id="gpu-objects-a-frame-and-memory"><a class="header" href="#gpu-objects-a-frame-and-memory">GPU objects a frame, and memory</a></h4>
+<p>A renderer that makes a buffer or a bind group for each entity every frame gets slow on the CPU long before the GPU is busy: removing such allocations took a 270-entity scene from about 17 ms to 4. The renderer counts every GPU object it creates and every byte it uploads (<code>flint_render::gpu_counts</code>), so a steady frame can be checked to create nothing. Two parts of the perf line say it, natively and in the browser:</p>
+<pre><code class="language-text">… | gpu/frame create 0.0 (buffer 0.0 bindgroup 0.0 texture 0.0 pipeline 0.0) in 0 frames write 17.0 (27.4 KB) | gpu mem textures 102.1 MB (scene 8.2 style 8.5 shadow 64.0 model 21.3 glyph 0.0) meshes 6.3 MB device 9.2/114.6 MB | …
+</code></pre>
+<p><code>gpu/frame</code> is the window’s mean a frame: objects created (buffers, bind groups, textures, and pipelines with shader modules), how many frames of the window created any, and the buffer and texture writes with their bytes. Writes are expected every frame (uniforms, bones); objects are not. <code>gpu mem</code> is the texture memory the renderer knows it holds, by class: the frame’s own targets (HDR, SSAO, bloom, MSAA, render scale, the water’s grab), the style chain’s, the shadow maps, model and material textures and glyph atlases, then mesh buffers. <code>device</code> is the device’s own live buffer and texture memory, as wgpu tracks it on Vulkan and DX12 (it includes egui’s and the player’s targets, and drivers pad); the web has no such total, so the part ends at <code>meshes</code>. In the browser the same line also carries the page’s <code>webgpu/frame</code> part, which wraps WebGPU’s calls in JavaScript: two counts of the same frames, which should agree.</p>
+<p>F2’s overlay shows the same under the draw counts, for the frame just ended (the overlay draws before its own frame is submitted): <code>Alloc/frame: 0</code> in grey on a steady frame and in amber with what was made (<code>Alloc/frame: 5 (3 buffers, 2 bind groups)</code>, a box spawned by a script) on one that created anything, a dim <code>last 1.2s ago:</code> row with what it made for ten seconds after, the frame’s writes, and <code>GPU memory</code> by class with the device’s totals. <code>--exit-after</code>’s report adds two lines:</p>
+<pre><code class="language-text">[perf] GPU objects a frame: 0.00 (0.00 buffers, 0.00 bind groups, 0.00 textures, 0.00 pipelines), in 0 of 600 frames; 17.0 writes (27.4 KB)
+[perf] GPU memory at exit: textures 102.1 MB (scene 8.2 style 8.5 shadow 64.0 model 21.3 glyph 0.0) meshes 6.3 MB device 9.2/114.6 MB
+</code></pre>
+<p>A frame that creates objects also leaves a <code>gpu objects</code> frame note (<code>2 buffers, 1 bind group</code>), so a hitch’s line names it beside its cause (<code>render +60.0 ms (also: gpu objects)</code>). A count is evidence, not a measured time, so it never takes the blame by itself. A host reads the frame’s count with <code>SceneRenderer::frame_gpu_calls()</code> and the memory with <code>SceneRenderer::gpu_memory()</code>; <code>RenderStats</code> carries both as <code>gpu_calls</code> and <code>gpu_memory</code>.</p>
+<h4 id="when-the-adapters-timestamps-read-zero"><a class="header" href="#when-the-adapters-timestamps-read-zero">When the adapter’s timestamps read zero</a></h4>
+<p>Some GPUs write timestamps that carry no time. On the Pixel 8 Pro (Mali-G715, Chrome) every scope after <code>Scene</code> reads exactly zero ticks, frame after frame, and a list of <code>0.00</code>s looks like an answer: #378 lost a run reading one. So the timer checks its raw read-backs, a window of 60 frames at a time (<code>GpuTimer::timestamps</code>, <code>RenderStats::gpu_timestamps</code>): when at least two scopes, and at least half of them, read exactly zero ticks in every frame of a window, the times are called unusable, and each reader says so in place of the list. The F2 overlay’s GPU section, <code>?perf=1</code>’s panel and the copied line say <code>GPU pass times unavailable on this adapter</code> with the count behind it:</p>
+<pre><code class="language-text">… | worst scripts: … | GPU pass times unavailable on this adapter (5 of 7 scopes read 0 ticks for 60 frames) | 8 draws 90.9K tris
+</code></pre>
+<p>A trace’s <code>gpu</code> track then holds one mark of that name instead of the zero spans, and its header a <code>gpu_pass_times</code> line; <code>--exit-after</code> adds a warning under its <code>[perf] avg GPU</code> line, since that total counts only the scopes that read. A real pass is never exactly zero ticks for a whole window: an empty one is about 2 µs, and a browser that rounds timestamps to 100 µs still reads a small pass as a step on some frames, so desktop GPUs and browsers keep their lists. Each window is judged afresh. To cost passes on such a GPU, count GPU-bound frames instead: the perf line’s <code>GPU-bound</code> mean (<a href="#the-mean-frame-and-when-it-is-the-gpus">The mean frame</a>), or <code>tools/phone-perf/submits.mjs</code> at <code>?scale=1</code> (#568).</p>
 <h3 id="from-a-game"><a class="header" href="#from-a-game">From a game</a></h3>
 <p>Timing belongs to the renderer, which an extension reaches through <code>ExtensionCtx::gpu</code>:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
@@ -228,7 +521,7 @@
     }
 }
 <span class="boring">}</span></code></pre>
-<p><code>set_gpu_timing(device, queue, on)</code> returns whether timing is on, false where the device can’t time. While F2 is open the player times the frame itself, and it stops again when F2 closes, unless the game had already turned it on.</p>
+<p><code>renderer.set_gpu_timing(device, queue, on)</code> returns whether timing is on, false where the device can’t time. While F2 is open the player times the frame itself, and it stops again when F2 closes, unless the game had already turned it on.</p>
 <p>A host that drives <code>SceneRenderer</code> itself can time its own work in the same frame. It scopes it with the timer and ends each frame once:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -241,35 +534,529 @@ queue.submit([encoder.finish()]);
 renderer.finish_gpu_timings(&amp;device, &amp;queue); // after the frame's last timed submission
 <span class="boring">}</span></code></pre>
 <p><code>begin_submit</code> and <code>end_submit</code> put the timestamps in submissions of their own, for work that makes its own encoders. A frame holds up to 32 scopes; past that, scopes time nothing.</p>
+<p>To have the scope show up in a GPU debugger too, open it with <code>flint_render::gpu_labels::begin(renderer.gpu_timer_mut(), &amp;mut encoder, "My pass")</code> and close it with <code>gpu_labels::end</code>. Each call opens a debug group of the same name (next section) and, when the renderer is timing, the timer’s scope inside it. Without timing, they open only the group.</p>
+<h2 id="comparing-two-runs"><a class="header" href="#comparing-two-runs">Comparing two runs</a></h2>
+<p>The <code>[perf]</code> lines are prose. To ask “did this change make the frame slower” of a script rather than by eye, write the same numbers as data and compare two files (#1093).</p>
+<p><code>--perf-report &lt;file.json&gt;</code> beside <code>--exit-after</code> writes, when the run ends, what the <code>[perf]</code> lines print: the run’s frames and mean (<code>run</code>), the present-to-present spread (<code>frame</code>) and the clock’s (<code>dt</code>), each as <code>p50_ms</code>, <code>p90_ms</code>, <code>p99_ms</code>, <code>max_ms</code>, <code>mean_ms</code> and <code>frames</code>; the draws; each phase’s and script callback’s mean and max over every frame after the first 2 s (<code>cpu</code>); the GPU’s passes as spreads (<code>gpu</code>, each pass with the fields <code>--gpu-time-json</code> gives it, above); the hitch counts; and the machine: adapter, backend, driver, present mode, window and scene size, render scale, build profile and opt-level, engine commit. The lines are printed from the same numbers the file is written from, so the two can’t disagree. A report records every frame, times every script callback and turns GPU timing on where the adapter has it, as <code>--hitch-log</code> and <code>--perf</code> do, so a run with a report is a run that measures itself a little: compare reports with reports.</p>
+<pre><code class="language-bash">flint play flint-examples/phase4_runtime.scene.toml --exit-after 12 --perf-report a.json
+</code></pre>
+<p><code>scripts/perf-run.sh</code> is the method below as one command: it runs the release player N times (default 5) with <code>FLINT_VSYNC=0</code>, each a fresh process, and keeps the run with the least frame p50, since noise on a busy machine only ever adds time. It writes every run’s numbers beside it, so the compare can measure each metric’s run-to-run range. Flags after <code>--</code> go to the player.</p>
+<pre><code class="language-bash">bash scripts/perf-run.sh tests/fixtures/scenes/ascii_entities.scene.toml --out base.json -- --width 1280 --height 720
+bash scripts/perf-run.sh tests/fixtures/scenes/ascii_entities.scene.toml --out ascii.json -- --width 1280 --height 720 --style ascii:scope=screen
+python scripts/perf-compare.py base.json ascii.json --metric gpu.frame.p50_ms --metric gpu.passes.ASCII.p50_ms
+</code></pre>
+<p><code>scripts/perf-compare.py</code> prints a row for each metric that changed past the noise floor, and exits 1 when a gated metric (<code>--metric</code>, by default <code>frame.p50_ms</code>) is worse by more than <code>--tolerance</code> (default 10%) and by more than the floor. The run above, on the RTX 4070 laptop (Vulkan, release):</p>
+<pre><code class="language-text">noise floor: the largest of 5% (--noise), 0.01 ms or one hitch, each metric's run-to-run range
+  metric                               base        new     change        %
+  gpu.frame.p50_ms                    1.096      1.166     +0.071    +6.4%  slower *
+  gpu.passes.Style edges.p50_ms       0.023      0.041     +0.018   +81.8%  slower
+  gpu.passes.ASCII.p50_ms             0.166      0.218     +0.052   +31.5%  slower *
+  ... and 78 within noise or a single worst frame (--all shows them)
+
+ok gpu.frame.p50_ms: slower +6.4%, within the 10% tolerance
+REGRESSION gpu.passes.ASCII.p50_ms: 0.166 -&gt; 0.218 (+31.5%), past the 10% tolerance and the 0.010 noise floor
+</code></pre>
+<p>At 600 fps that scene’s frame is the CPU’s, so <code>frame.p50_ms</code> didn’t move (<code>within noise</code>): a GPU change is gated on a GPU metric. A whole-screen Kuwahara in the same place took the frame from 1.25 to 3.18 ms p50 and failed the default gate.</p>
+<p><strong>The noise floor</strong> is the largest of <code>--noise</code> (5%), 0.01 ms (or one hitch, for a count), each metric’s run-to-run range over the quieter half of a set’s runs, and the change of <code>--control &lt;metric&gt;</code>, a metric the change can’t touch (a pass it doesn’t draw): a change under it is said <code>within noise</code>. The 5% is measured: two sets of five runs of one binary on that scene read frame p50 1.254 and 1.318 ms, 5.1% apart, while each set’s quiet runs agreed to 0.04 ms. A set drifts more than a run does, so take the base and the change in turns (base, change, base) when the difference you’re after is small. A run whose pick metric reads 1.5x its set’s least was disturbed (another build, a sleep): it is left out of every metric and named in a warning. A worst frame (<code>max_ms</code>) is one frame, listed only with <code>--all</code>. Each value is the least of its set’s runs (the most, for fps), metric by metric, as the method below takes the least of five.</p>
+<p>It refuses (exit 2) reports whose adapter, backend, resolution or build profile differ, and a player report against a <code>--gpu-time-json</code> file, which time different frames; <code>--force</code> compares them anyway. It reads <code>--gpu-time-json</code> files too, so two headless timings compare the same way (the run above read +6.7% for the frame and +48% for ASCII that way, in a debug build). <code>--json</code> prints one document. It is not a CI gate: CI has only WARP, and wall-clock numbers there are noise.</p>
+<h2 id="capturing-a-frame-in-renderdoc"><a class="header" href="#capturing-a-frame-in-renderdoc">Capturing a frame in RenderDoc</a></h2>
+<p><a href="https://renderdoc.org">RenderDoc</a> on Vulkan or DX12, and <a href="https://devblogs.microsoft.com/pix/">PIX</a> on DX12, capture one of Flint’s frames as wgpu recorded it. Every draw, bind and resource is there, down to the GPU state of each draw. Flint names the frame for them (#1083). Each part the F2 overlay times is a <strong>debug group</strong> of the same name, so the event list starts with the same rows as F2’s GPU section. Inside the scene and shadow passes, the draws are grouped by layer. With draw markers on, each draw is named by its entity and kind:</p>
+<pre><code class="language-text">Shadows
+  Shadow cascade 0
+    Terrain
+      ground · Terrain chunk 0
+    Grass
+    Opaque static
+      barrel · Static
+    Opaque skinned
+      bartender · Skinned
+  Shadow cascade 1
+  Shadow cascade 2
+  Spot shadow
+Scene
+  Render Pass
+    Sky
+    Terrain
+    Grass
+    Water
+    Opaque static
+      barrel · Static
+    Billboards
+    2D sprites
+    Blended static
+    Echoes
+    Particles
+      Particles · draw 0
+SSAO
+Bloom
+Composite
+UI
+</code></pre>
+<p>Other groups are <code>Grass</code> (the compute, ahead of the shadows), <code>Fog veil</code>, <code>Style mask</code>, <code>Style albedo</code>, <code>Selection mask</code>, each effect and style (<code>Kuwahara</code>, <code>Volumetric</code>, <code>ASCII</code>, …), <code>FXAA</code>, <code>Selection outline</code> and <code>World lines</code>. Debug views add <code>Wireframe</code>, <code>Wireframe overlay</code>, <code>Normal arrows</code>, <code>Skeletons</code>, <code>Gizmos</code> and <code>Editor grid</code> inside the scene pass. Only what the frame draws appears: a layer with nothing in view has no group. While F2 is open, each group also holds the timer’s <code>GPU Timestamp</code> compute passes. Passes and resources keep the names they are made with (<code>Composite Pass</code>, <code>HDR Scene Texture</code>, <code>barrel Vertex Buffer</code>, each texture by the name it was loaded under), so the resource list reads the same way.</p>
+<h3 id="what-is-named-and-when"><a class="header" href="#what-is-named-and-when">What is named, and when</a></h3>
+<p><code>FLINT_GPU_LABELS</code> sets how much of the frame is named:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>FLINT_GPU_LABELS</code></th><th>Groups</th><th>Draw markers</th></tr>
+</thead>
+<tbody>
+<tr><td>unset, no capture tool</td><td>yes (native), no (web)</td><td>no</td></tr>
+<tr><td>unset, launched from RenderDoc or PIX</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>groups</code></td><td>yes</td><td>no</td></tr>
+<tr><td><code>1</code>, <code>on</code> or <code>draws</code></td><td>yes</td><td>yes</td></tr>
+<tr><td><code>0</code> or <code>off</code></td><td>no</td><td>no</td></tr>
+</tbody>
+</table>
+</div>
+<p>Another word warns once and is taken as unset.</p>
+<p>Flint notices a capture tool at start-up. RenderDoc gives itself away through its Vulkan layer’s switch (<code>ENABLE_VULKAN_RENDERDOC_CAPTURE=1</code>, set in the program it launches) or through <code>renderdoc.dll</code> (<code>librenderdoc.so</code> on Linux) loaded into the process, and PIX through <code>WinPixGpuCapturer.dll</code>. A tool attached to a program that is already running isn’t seen. Set <code>FLINT_GPU_LABELS=1</code> for that, or for Nsight Graphics.</p>
+<p>Groups name parts of the frame, not draws, so they cost a few dozen calls a frame and Flint formats nothing for them (wgpu copies each name into its command list). Natively they are always on. A draw marker writes the entity’s name into a buffer kept for the pass, so draw markers are off unless asked for. With them off, a frame formats no string for a draw. With them on, the instance is also made with wgpu’s <code>InstanceFlags::DEBUG</code>. Without that flag, Vulkan passes no label to the driver in a release build. With it, shaders carry their debug information, so RenderDoc can show their source. Labels change no pixel: every example and golden renders the same bytes at all three levels.</p>
+<h3 id="renderdoc"><a class="header" href="#renderdoc">RenderDoc</a></h3>
+<ol>
+<li>In RenderDoc’s <strong>Launch Application</strong> tab, set <strong>Executable Path</strong> to the player (<code>target/release/flint-player.exe</code>, or <code>target/debug/</code>). Set <strong>Working Directory</strong> to the game’s folder and <strong>Command-line Arguments</strong> to the scene, e.g. <a href="https://github.com/chrischaps/flint-examples/blob/main/phase4_runtime.scene.toml"><code>flint-examples/phase4_runtime.scene.toml</code></a>. A game binary that embeds <code>PlayerApp</code> is launched the same way.</li>
+<li>Under <strong>Environment Variables</strong>, add <code>WGPU_BACKEND=vulkan</code> or <code>WGPU_BACKEND=dx12</code>. Both backends work, but Vulkan’s captures are what RenderDoc reads best. Without it, wgpu picks the backend.</li>
+<li><strong>Launch</strong>, play to the moment you want, and press <strong>F12</strong> or <strong>Print Screen</strong> in the game window. The capture shows up in RenderDoc’s list. Open it and the <strong>Event Browser</strong> holds the groups above.</li>
+</ol>
+<p>Capture the player rather than <code>flint render</code>: RenderDoc ends a frame at a present, and a headless render never presents. Use a release build to judge timings. A debug build runs wgpu’s validation, which adds its own work to each call.</p>
+<h3 id="pix"><a class="header" href="#pix">PIX</a></h3>
+<p>PIX reads DX12 only. In <strong>Launch Win32</strong>, set the player, its working directory and the scene as above, add <code>WGPU_BACKEND=dx12</code> to the environment, and launch it for GPU capture. Then take a capture with <strong>Print Screen</strong> or PIX’s capture button. The <strong>Events</strong> view shows the groups as PIX events, nested the same way.</p>
+<h3 id="on-the-web"><a class="header" href="#on-the-web">On the web</a></h3>
+<p>The browser’s WebGPU makes each debug group a call of its own, so the web player adds none unless the page asks: <code>?gpu_labels=1</code> (or <code>groups</code>) names the frame as <code>FLINT_GPU_LABELS</code> does natively. Without it, <code>?perf=1</code>’s WebGPU call counts are what they were before groups existed.</p>
 <h2 id="the-profile-feature"><a class="header" href="#the-profile-feature">The <code>profile</code> feature</a></h2>
-<p>Build the player with <code>--features profile</code> (a game binary passes it on: <code>profile = ["flint-player/profile"]</code>) and run <a href="https://github.com/wolfpld/tracy/releases">Tracy’s viewer</a> beside it. The viewer finds the game on this machine and shows each frame as a stack of scopes on a timeline (ADR 0109):</p>
+<p>Build the player with <code>--features profile</code> (a game binary passes it on: <code>profile = ["flint-player/profile"]</code>) and run <a href="https://github.com/wolfpld/tracy/releases">Tracy’s viewer</a> beside it. The viewer finds the game on this machine and shows each frame as a stack of scopes on a timeline (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0109-tracy-frame-profiler.md">ADR 0109</a>):</p>
 <ul>
-<li>the frame loop: <code>tick</code> and its phases (<code>run_extension_pre_updates</code>, <code>run_scripts</code>, <code>tick_fixed_physics</code>, <code>tick_av_systems</code>, <code>sync_renderer</code>, …), then <code>render</code> and <code>render_hud</code>;</li>
-<li>the renderer: <code>update_from_world</code>, <code>render_to</code>, and inside it <code>render_shadow_pass</code>, <code>render_main_pass</code> and <code>render_postprocess</code>;</li>
+<li><code>tick</code>, the game’s step, with each <a href="#the-perf-line">phase</a>’s systems beneath it (<a href="https://github.com/chrischaps/Flint/issues/1096">#1096</a>):
+<ul>
+<li>input: <code>poll_devices</code>, <code>frame_history</code>, <code>input_script</code>, <code>collect_game_events</code>, <code>advance_transition</code> (with <code>scene_transition</code>, by the scene it goes to, when one runs) and <code>run_extension_pre_updates</code>;</li>
+<li>scripts: <code>run_scripts</code> holds <code>publish_style_reader</code> and <code>script::update</code>, which holds <code>script::hot_reload_poll</code> (<code>script::poll_scripts</code>, with its steps <code>script::poll_take_finished</code>, <code>script::poll_failed_at_load</code>, <code>script::poll_scan_libs</code> and <code>script::poll_each_script</code>; then <code>script::poll_ui</code>), <code>script::discover</code>, <code>script::events</code> and one scope a callback kind (<code>script::on_init</code>, <code>script::on_update</code>…), each with a <code>script::call</code> for each script it calls, named by its file;</li>
+<li>physics: <code>tick_fixed_physics</code>, with <code>physics::character</code> and a <code>physics::fixed_update</code> for each fixed step, holding <code>physics::sync_in</code>, <code>physics::step</code> (Rapier’s, its detail the body count) and <code>physics::sync_out</code>;</li>
+<li>script UI: <code>dispatch_commands</code>, <code>call_draw_uis</code> (<code>script::on_draw_ui</code>) and <code>collect_script_ui</code> (<code>script::ui_layout</code>);</li>
+<li>anim/fx: <code>sound</code> (<code>audio::decode_queue</code>, <code>audio::triggers</code>, <code>audio::update</code> with <code>audio::sync_sources</code> and <code>audio::pan</code>), <code>animate</code> (<code>animation::update</code>, a scope for each of its tiers, <code>animation::sample_and_skin</code> inside <code>animation::skeletal</code>), <code>upload_bones</code> and <code>after_animation</code> (<code>publish_bone_probes</code>, <code>animation::ik</code>, <code>particles::sync</code>, <code>particles::simulate</code>);</li>
+<li>sync: <code>tick_procgen</code> (<code>procgen::queue</code>, <code>procgen::generate</code> by spec), <code>subsystems</code> by stage (living props’ <code>living::tick</code> with <code>living::fill_rings</code>, then <code>living::blend_props</code> and <code>living::blend_echoes</code>), and <code>sync_renderer</code>: <code>poll_user_styles</code>, <code>particles::pack</code> and the renderer’s <code>prepare</code> with <code>update_from_world</code> inside it, a scope a step of the extraction (<code>extract::entities</code> is the walk, with the entity count) and <code>particles::upload</code>;</li>
+</ul>
+</li>
+<li><code>render</code>, the drawing: <code>sync_debug_panels</code>, <code>acquire</code> (the wait for the swapchain’s image), the renderer’s <code>encode_to</code> (<code>cull_lod</code>, <code>upload_lights</code>, <code>grass_compute</code>, <code>render_shadow_pass</code>, <code>cull_frustum</code>, <code>update_per_frame_uniforms</code> with <code>sort_blended</code> and <code>upload_transforms</code>, <code>render_main_pass</code>, <code>encode_fog_veil</code>, <code>encode_style_mask</code>, <code>encode_style_albedo</code>, <code>render_postprocess</code> with an <code>encode_part</code> for each effect and style part by its label, <code>render_world_lines</code>), then <code>render_hud</code> (<code>egui_run</code>, <code>egui_tessellate</code>, <code>egui_upload</code>, <code>egui_encode</code>), <code>submit</code>, <code>frame_submitted</code> and <code>present</code>;</li>
+<li>whenever they happen, the loads, each named by its file or asset: <code>enter_scene</code>, <code>load_chunk</code>, <code>load_models</code>, <code>import_model</code>, <code>upload_model</code>, <code>load_texture</code> (<code>decode_image</code>, <code>mip_chain</code>, <code>upload_texture</code>), <code>script::compile</code>, <code>audio::decode</code>, <code>load_terrain</code> (<code>terrain::heightmap</code>, <code>terrain::generate</code>), and <code>build_pipeline</code> by its label;</li>
 <li>wgpu’s own scopes, from the same <code>profiling</code> crate.</li>
 </ul>
+<p>A loop gets one scope, never one an entity or a draw, and where it helps the count is its detail. In the Overgrown Ruins a frame holds about 110 scopes.</p>
 <p>Each <code>RedrawRequested</code> ends a frame for Tracy, so its frame graph is the player’s.</p>
-<p>The client listens on loopback only, so there’s no firewall prompt, and it keeps nothing until a viewer connects, so a profile build run without one doesn’t grow. Without the feature, the <code>#[profiling::function]</code> attributes and <code>profiling::scope!</code> calls compile to nothing.</p>
-<p>To scope a game’s own code, depend on <code>profiling</code> (the version in Flint’s <code>Cargo.toml</code>) and use the same attribute or macro. Under the player’s <code>profile</code> feature they reach Tracy with the engine’s:</p>
+<p>The client listens on loopback only, so there’s no firewall prompt, and it keeps nothing until a viewer connects, so a profile build run without one doesn’t grow. Without the feature, the scopes’ Tracy half compiles to nothing.</p>
+<h3 id="one-scope-two-profilers"><a class="header" href="#one-scope-two-profilers">One scope, two profilers</a></h3>
+<p>The engine marks a scope with <code>flint_core::scope!</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0128-one-scope-macro-two-sinks.md">ADR 0128</a>). One line reaches Tracy, under the <code>profile</code> feature, and Flint’s own recorder, a ring of the last few thousand scopes per thread that a run can save after a hitch has already happened. The recorder is compiled into every debug build and into a release build with the <strong><code>trace</code></strong> feature (<code>trace = ["flint-player/trace"]</code> in a game’s binary); a default release build has none of it. Compiled in, it records nothing until something turns it on, and until then a scope costs about a nanosecond in release and 6 ns in a debug build. Recording, a scope costs about 35 ns in release, and 55 ns with a file name as its detail (<code>cargo test -p flint-core --release --features trace --lib scope_cost -- --ignored --nocapture</code> measures it). At the Ruins’ 110 scopes a frame that is about 5 µs.</p>
+<p>Three names sit close together, so to keep them apart:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>profile</code></td><td>a Cargo feature: stream scopes to Tracy’s viewer, live</td></tr>
+<tr><td><code>trace</code></td><td>a Cargo feature: Flint’s own recorder in a release build</td></tr>
+<tr><td><code>profiling</code></td><td>the crate under both, which wgpu uses too</td></tr>
+</tbody>
+</table>
+</div>
+<p>To scope a game’s own code, use the same macro. Its name is a string literal, and it can carry a detail, a count or a file name:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>#[profiling::function]
-fn rebuild_houses(&amp;mut self) { /* ... */ }
+</span>fn rebuild_houses(&amp;mut self) {
+    flint_core::scope!("rebuild_houses");
+    for street in &amp;self.streets {
+        flint_core::scope!("street", street.houses.len()); // a count: cheap
+        // ...
+    }
+}
 
 fn pre_update(&amp;mut self, ctx: &amp;mut ExtensionCtx) {
-    profiling::scope!("net");
+    flint_core::scope!("net");
     self.session.poll();
 }
 <span class="boring">}</span></code></pre>
+<p>A text detail (<code>flint_core::scope!("load_level", path)</code>, a <code>&amp;str</code>, a <code>String</code> or a <code>&amp;Path</code>) is copied into the recording, so keep it to scopes that run rarely, not to loops. A <code>&amp;Path</code> is turned into text only while the scope records. A game’s older <code>profiling::scope!</code> and <code>#[profiling::function]</code> still reach Tracy, but not the recorder.</p>
+<h3 id="recording-a-trace"><a class="header" href="#recording-a-trace">Recording a trace</a></h3>
+<p>A hitch is over by the time anyone notices it, and Tracy has to be attached before it happens. The recorder always holds the last few seconds instead, so the slow frame can be saved after the fact, scopes and all:</p>
+<pre><code class="language-bash">flint-player flint-examples/hitch_metronome.scene.toml --trace out.json --exit-after 10   # the last 5 s, at exit
+flint-player flint-examples/hitch_metronome.scene.toml --trace-on-hitch                   # 8 frames after the first hitch
+flint-player flint-examples/hitch_metronome.scene.toml --trace-seconds 10                 # record; Shift+F3 saves
+</code></pre>
+<p><code>flint play</code> takes the same flags. Each needs a build with the recorder: every debug build has one, and a release build has one with the <code>trace</code> feature (<code>cargo run --release -p flint-player --features trace -- ...</code>). A build without it refuses the flags with a line saying so.</p>
+<ul>
+<li><strong><code>--trace &lt;file&gt;</code></strong> writes the last <code>--trace-seconds</code> (default 5) when the run ends, however it ends.</li>
+<li><strong><code>--trace-on-hitch[=N]</code></strong> writes a trace eight frames after each of the first N hitches past the start (default 1), so the file shows what followed too. It passes over the first 2 s of game time, as the exit report does. Its files go beside <code>--trace</code>’s (<code>out-hitch-t3.000.json</code>), or into <code>traces/</code> at the project’s root (<code>hitch_metronome-hitch-t3.000.json</code>).</li>
+<li><strong>Shift+F3</strong> (the <code>save_trace</code> debug key) saves the look-back mid-play, into the same place, and the note at the top names the file. With no flag, the first press starts the recorder and the next one saves.</li>
+<li><strong>A frame capture</strong> taken while the recorder runs (<a href="#capturing-from-the-running-player">Capturing from the running player</a>) gets <code>trace.json</code> in its folder, and its manifest names it.</li>
+<li><strong><code>--trace-seconds 0</code></strong> keeps the whole session. That grows without bound: the tavern’s trace came to about 180 bytes of JSON a scope with the other tracks, 1.6 MB a second at 270 fps. A script-heavy game makes far more: Float records about 375 scopes a frame, and its 5 s at 295 fps came to 70 MB (134 bytes a scope), 14 MB a second. The run prints the size it wrote.</li>
+</ul>
+<p>Open the file in <a href="https://ui.perfetto.dev">Perfetto</a> (Open trace file) or <code>chrome://tracing</code>. It is Chrome trace-event JSON, one process with these tracks:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Track</th><th>What it holds</th></tr>
+</thead>
+<tbody>
+<tr><td>a thread (<code>main</code>, …)</td><td>every <code>flint_core::scope!</code> that closed on it, nested, each with its <code>frame</code>, <code>depth</code> and detail. Each script callback is a scope of its own while recording, named as <code>--perf</code> names its time (<code>scripts/stall.rhai:on_update</code>), inside the <code>script::call</code> that carries its file as detail, and each function it calls is inside it: a script function’s call as a scope, an engine function’s calls as one summed record (<code>calls</code>, <code>worst_us</code>; <a href="#inside-a-script">Inside a script</a>)</td></tr>
+<tr><td><code>frames</code></td><td>each frame, from one <code>RedrawRequested</code> to the next, with its <code>ms</code></td></tr>
+<tr><td><code>phases</code></td><td>the player’s ten phases (<code>input</code>, <code>scripts</code>, <code>physics</code>, …, <code>acquire</code>, <code>present</code>) between their marks</td></tr>
+<tr><td><code>gpu</code></td><td>each pass the GPU timer measured. The GPU’s clock isn’t the CPU’s, so a frame’s passes are laid from its render phase’s start, with the GPU’s own durations</td></tr>
+<tr><td><code>hitches</code></td><td>each hitch the detector found, spanning its frame, with the cause line the hitch log writes</td></tr>
+<tr><td><code>notes</code></td><td>the engine’s frame notes (a model load, a pipeline build, a reload poll), at their frame’s start</td></tr>
+</tbody>
+</table>
+</div>
+<p>The header (Perfetto’s <strong>Info and stats</strong>, or <code>otherData</code> in the file) names the reason, the scene, the adapter and backend, the build, the engine’s commit, the look-back, each ring’s size and which rings wrapped.</p>
+<p>The engine’s commit is <code>engine_commit</code>: the commit the binary was built from, stamped when it was compiled, so a player built from one engine and run in a game’s repository still names the engine it is. <code>engine_dirty</code> says whether that tree has uncommitted changes, asked of the build’s own source folder while it is still at that commit (a binary run on another machine leaves it out). A player a game builds from its <code>engine/</code> subtree names the game’s commit, which pins the engine’s sources, and <code>engine_subdir</code> says <code>engine/</code>. A build that couldn’t tell (no git, sources unpacked from an archive) writes no <code>engine_commit</code>, and the profiler tab says <code>engine at an unknown commit</code>. The checkout the run’s project is in is <code>project_commit</code> and <code>project_dirty</code>: a game’s own HEAD. <code>--trace</code> turns the GPU timer on, as F2 does, to fill the <code>gpu</code> track.</p>
+<p><strong>When a ring wraps inside the look-back</strong>, a game recorded more scopes than even a grown ring holds (below, What it costs), and the oldest frames of the window have lost theirs. The header then says where every frame is whole (<code>covered_from_ms</code>, and the rings in <code>cut_threads</code>, which is empty when nothing was cut), and the run’s <code>[trace] wrote</code> line ends with how much the scopes cover. For a 5 s look-back whose ring held only its last second:</p>
+<pre><code class="language-text">the main ring wrapped: scopes cover the last 0.99 s of 5 s (frames 141..149 of 100..149); --trace-seconds 26 would hold 5 s
+</code></pre>
+<p>A ring’s size is in proportion to the look-back, so that <code>--trace-seconds</code> is the one whose ring would hold the whole window at the rate this game records. <code>flint profile</code> and the flame view read only the frames the scopes cover, and say so.</p>
+<p>The stall in <code>hitch_metronome</code> reads like this: a 100 ms <code>stall.rhai:on_update</code> inside that frame’s <code>tick</code>, the <code>scripts</code> phase as long, and the frame and its hitch mark spanning both. Inside the callback is <code>stall.rhai:hold()</code>, the helper whose busy wait took the 100 ms.</p>
+<h4 id="inside-a-script"><a class="header" href="#inside-a-script">Inside a script</a></h4>
+<p>A callback’s time names the file, not the cause: a 12 ms <code>on_update</code> could be one slow loop or one engine function called 400 times. While a callback is timed (<code>--perf</code>, F2, <code>--hitch-log</code>, <code>--trace-on-hitch</code>) or the recorder records, every function it calls is timed as well (#1100):</p>
+<ul>
+<li><strong>Engine functions</strong> by name, every overload one record: <code>clamp()</code>, <code>raycast()</code>. In a trace their calls are <strong>summed</strong>: one bar a function in each scope that called it, laid from the first call for their total, with the count and the longest call in its args (<code>calls</code>, <code>worst_us</code>). So 400 raycasts in <code>on_update</code> are one bar, <code>raycast() x400</code> in the flame view, and <code>flint profile</code> counts them as 400 calls. The bar may overlap a sibling, since its length is the calls’ and not the stretch they ran in. A call that recorded a scope inside it (an engine function with scopes of its own, or one that called back into the script) is a bar of its own instead, so what ran under it stays nested.</li>
+<li><strong>The script’s own functions</strong> as <code>&lt;source&gt;:&lt;name&gt;()</code>: <code>stall.rhai:hold()</code>. A function’s time includes the engine calls it makes. Every level of a recursion counts as a call, but only the outermost call’s time is added, so nothing is counted twice.</li>
+<li><strong>An imported module’s functions</strong> by the name the import gave: <code>menu::is_open()</code> (#1281). A module function calling another of the module’s is timed too, a scope inside its caller’s. A module is shared by every script that imports it, so while timing is on the engine imports a second, timed copy of it, made the first time a timed call imports it. Making that copy runs the module’s top level a second time. A module whose top level only defines constants and functions won’t notice; one that logs, plays a sound or draws a <code>random()</code> there does it once more when timing first starts.</li>
+<li><strong>Closures</strong> by their file and line: <code>hud.rhai:closure at line 12</code> (#1281). A closure’s time includes what it calls. Two closures on one line are one record. A closure made while timing is on stays timed if a variable keeps it, and it still runs the same after timing is off.</li>
+<li><strong>Not timed, so their time stays with their caller’s:</strong> functions and closures that read <code>this</code>, closures made in a script’s or module’s top level, and the callbacks themselves (which have their own scope).</li>
+</ul>
+<p><code>--perf</code>’s worst-scripts list names each callback’s slowest function in one frame of the window: <code>worst scripts: stall.rhai:on_update 0.33/100.1 (hold() 100.0)</code>, or <code>(raycast() x400 3.1)</code> when it was many calls. A host reads the same numbers from <code>ScriptSystem::take_function_times()</code>: one <code>FnTime</code> for each callback and function, with <code>calls</code>, <code>total_ms</code> and <code>worst_ms</code>.</p>
+<p><strong>What it costs.</strong> With timing off, a script runs as it did before, and every engine function pays one thread-local flag read. In a release build, a script function call measured 387 to 392 ns with this change and 391 to 398 ns before it, and an engine call 246 to 250 ns against 251 to 256. With timing on, an engine call costs about 45 ns more (two clock reads) and a call of the script’s own function about 0.48 µs more. While the recorder records, an engine call costs about 67 ns more, summed into its scope’s record. When each call was a scope of its own it was 86 to 92 ns. A script called while timing runs on a copy of its functions in which each <code>fn f(a, b)</code> is a small wrapper that opens the timer and then calls the original body, so each call costs a second Rhai call. A helper called 400 times a frame therefore adds about 0.2 ms to that frame while it is timed, and the wrapper’s share shows inside the callback’s time, not the helper’s. The wrapper also takes a call level, so a timed call runs with twice Rhai’s call-level limit, and a deep recursion fails at the same depth either way (<code>cargo test -p flint-script --release --lib fn_call_cost -- --ignored --nocapture</code> measures it). A closure’s and a module function’s calls are wrapped the same way (#1281). With timing off they cost what they did: a closure call measured 369 to 375 ns with this change and 377 to 393 ns before it, and a module function call 566 to 626 ns against 570 to 616. With timing on, a closure call costs about 0.7 to 1.0 µs more and a module function call about 1.1 to 1.3 µs more, because each of a module’s calls sets up the module’s environment and its wrapper is a second such call.</p>
+<p><strong>What it costs.</strong> Each thread’s ring is sized for its seconds at 32 768 scopes a second: 163 840 records, 6.6 MB a thread for the default 5 s, taken at the thread’s first scope. Beside the records the ring keeps 32 bytes of detail text a record (a script’s file, a pass’s label), 5.2 MB more, taken at the thread’s first scope with text, so a record’s text lasts as long as the record does: the oldest frame in a trace still names its scripts. A game that records faster grows its ring: each time a lap of the ring spans less than 1.25 times the look-back, it doubles, up to 8 times its first size (1 310 720 records, 52 MB a thread for 5 s, and 42 MB of text). The growth copies the ring on the thread that recorded (6.2 ms for 327 680 to 655 360 records; the text adds about 1.8 ms, measured in a release test), which the frame notes name as <code>trace ring</code> and the hitch detector counts as the tools’ cost, not the game’s. The header’s <code>ring_grown_to</code> says how large a ring got. Float, with 16 scripts making about 375 records a frame, holds its 5 s: at 60 fps with vsync the ring never grew (112 266 scopes, 15 MB), and uncapped at 295 fps it grew to the most and held 525 366 scopes. Before engine calls were summed it made about 800 records a frame, and a 5 s trace at 240 fps held 0.85 s of scopes. Recording, a scope costs about 40 ns in a release build (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0128-one-scope-macro-two-sinks.md">ADR 0128</a>), and the player’s own tracks about 0.65 µs a frame. The tavern’s 38 scopes a frame come to about 2 µs. A run with and without <code>--trace</code> on that scene couldn’t tell the two apart: identical runs on a busy machine differed by more (3.6 to 4.5 ms a frame). Saving copies the window’s records on the frame thread as they lie in the rings, about 0.35 ms for 90 000 scopes in release (0.7 ms the first time, into fresh memory; it was 3.6 ms when the frame thread named and timed them too), then names and times them and writes the JSON on a thread of its own (about 4 ms for the same 90 000, off the frame). A hitch’s trace readies that memory on another thread in the eight frames it waits, and a key’s or a capture’s trace waits two frames to do the same. The GPU timer <code>--trace</code> turns on may cost more than the recorder: <code>--perf</code>, which turns on the same timing, read 0.3 to 0.6 ms a frame over plain runs on the tavern at 300 fps, inside that same noise. A default release build has none of it.</p>
+<p><strong>What a trace says about a game.</strong> A trace holds names, never contents: scope names, script paths, asset and scene names, the adapter. That is still a description of a game. Before attaching one to a public issue, check it doesn’t name what isn’t public yet. <code>traces/</code> is in <code>.gitignore</code>.</p>
+<p><strong>On the web</strong>, with the recorder in the build, <code>?perf=1</code>’s panel has a <strong>Save trace</strong> button that downloads the look-back, the same file the desktop writes, which Perfetto and <code>flint profile</code> open. The site’s release build has no recorder, so the button isn’t shown there. Build one that has it from <code>crates/flint-player</code>:</p>
+<pre><code class="language-bash">trunk build --release --cargo-profile web-release --features trace --dist &lt;dir&gt;
+</code></pre>
+<p>Put a bundle beside its <code>index.html</code> and open <code>?bundle=&lt;pack&gt;&amp;perf=1</code>. <code>tools/web-perf/run.mjs --save-trace</code> presses the button and keeps the file (<a href="https://github.com/chrischaps/Flint/blob/main/tools/web-perf/README.md">its README</a>).</p>
+<p><strong>Short scopes read as 0 there.</strong> A scope’s time is two reads of <code>performance.now()</code>, and a browser coarsens that clock on a page that isn’t cross-origin isolated, as GitHub Pages pages aren’t. Measured on <code>hitch_metronome</code> (#1266): in Chrome 158 the clock steps by 100 µs and 88% of a 5 s trace’s scopes read 0; in Firefox 160 it steps by 1 ms and 98% read 0. The rest read whole steps. Served cross-origin isolated (<code>run.mjs --isolate</code>) the steps are 5 µs and 20 µs, and 53% and 67% still read 0. On such a trace:</p>
+<ul>
+<li><strong>A scope’s mean over many frames holds.</strong> Each read lands on a step at random, so <code>flint profile top</code>’s ms a frame came out about the same coarse or isolated (<code>tick</code> 0.96 against 0.98 ms in Chrome, <code>render</code> 0.34 against 0.35). A frame-sized stall reads as it is.</li>
+<li><strong>One frame doesn’t.</strong> A single frame’s tree, a scope’s worst and a scope’s self time are made of whole steps: Firefox’s coarse trace gave <code>render</code> 117 ms of self time where an isolated one gave 11. In Perfetto the zero-length scopes stack into a column of slivers some 25 rows deep where an isolated trace shows the tree’s eight.</li>
+</ul>
+<p><strong>What it costs there.</strong> A recorded scope is 122 ns in Chrome and 116 to 136 ns in Firefox, against 30 ns natively in the same bench, nearly all of it the two <code>performance.now()</code> calls, each a crossing from wasm into JS. At the web player’s ~100 scopes a frame that is about 12 µs a frame. With the recorder compiled in and not recording, a scope is 3 ns. <code>?scope_bench=1</code> measures it in any browser: the page times the scopes before it plays, prints the line to the console and leaves the numbers in <code>window.flintScopeCost</code> (<code>run.mjs</code> keeps them); it then plays without the recorder. ADR 0128 has the table.</p>
+<h3 id="reading-a-trace-from-the-cli"><a class="header" href="#reading-a-trace-from-the-cli">Reading a trace from the CLI</a></h3>
+<p>Perfetto shows a trace; <code>flint profile</code> answers questions of one in text, which is what an agent can read (<a href="../cli-reference/overview.html#the-profile-command">The <code>profile</code> Command</a>):</p>
+<pre><code class="language-bash">flint profile explain traces/hitch_metronome-hitch-t3.000.json
+</code></pre>
+<pre><code class="language-text">frame 525 took 107.28 ms (median 4.57): stall.rhai:on_update 100.09 ms against its median 0.032, +100.06 of the frame's +102.71 ms excess
+  inside tick &gt; run_scripts &gt; script::update &gt; script::on_update &gt; script::call (flint-examples/scripts/stall.rhai) on main
+  the hitch detector: script stall.rhai:on_update 100.1 ms (judged 108.33 ms against 4.17)
+</code></pre>
+<p><code>explain</code> holds the slow frame against the trace’s normal ones and names the deepest scope that carries its excess, or the phase when no scope does (a wait in <code>acquire</code>). On a trace whose ring wrapped, every view reads only the frames the scopes cover and says so under its first line (<code>scopes cover frames 5729..5932 (0.85 s of 5 s): the main ring wrapped, so the 994 frames before them have no scopes</code>): <code>worst</code> and <code>hitch</code> choose among them, <code>top</code>‘s ms/frame divides by them, and a frame asked for by number before them is refused with that line. <code>flint profile frame &lt;trace&gt; hitch</code> prints that frame’s scope tree, <code>top</code> the scopes over the whole trace, and <code>diff &lt;a&gt; &lt;b&gt;</code> two traces’ per-scope means and p90s with the deltas their frames’ own spread can explain marked. Each reads only the file, so a trace attached to an issue reads the same anywhere, and each answers <code>--json</code>.</p>
+<h3 id="the-flame-view"><a class="header" href="#the-flame-view">The flame view</a></h3>
+<p>Perfetto opens any trace, but it doesn’t know what a Flint frame is. <code>flint frame open</code> does. It opens the frame debugger’s window on a trace file, or on a capture that holds one, with a <strong>Profiler</strong> tab:</p>
+<pre><code class="language-bash">flint frame open traces/hitch_metronome-hitch-t3.000.json          # a trace alone: the profiler
+flint frame open captures/hitch_metronome-t3.106.flintframe        # a capture with trace.json: both tabs, P switches
+flint frame open out.json --compare --scope stall                  # the stall's path tinted, its calls marked
+flint frame open out.json --trace-frame 1150..1200 --screenshot p.png
+</code></pre>
+<p><img src="../images/profiler-hitch.jpg" alt="The profiler tab on the metronome’s 5 s trace: the strip of 1017 frames with two orange hitches, the second chosen; under it frame 1181 as a flame chart, tick over run_scripts over script::update down to a 100 ms stall.rhai:on_update, the scripts lane and the GPU’s passes beneath; on the right every scope of the frame with count, total, mean, p90 and worst"></p>
+<p>It opens on the frame the file is about. A capture opens on the frame it holds, so P switches between two views of one frame, or on its hitch when it was taken on one (<code>--capture-on-hitch</code>). A trace <code>--trace-on-hitch</code> saved opens on the hitch it was saved for, the one its header names, which is the frame <code>flint profile explain &lt;trace&gt; hitch</code> answers. Any other trace opens on its worst hitch, else its longest frame. <code>--trace-frame</code> takes a frame number, <code>A..B</code>, <code>hitch</code> or <code>worst</code> instead. On a trace whose ring wrapped, it chooses only among the frames the scopes cover, veils the strip before them (“no scopes: the ring wrapped”) and says under the header where they begin.</p>
+<ul>
+<li><strong>The strip</strong>, along the top, is every frame of the trace as the F2 graph draws it, each frame’s phases in the overlay’s bands and each hitch marked in vermillion. Click a frame, or drag across a range. Left and Right step a frame, Shift widens the range, H jumps to the next hitch and Shift+H to the one before.</li>
+<li><strong>The flame chart</strong>, in the middle, is the chosen frames as an icicle: first the player’s phases, then each thread’s scopes nested under their parents, then the script callbacks on a row of their own, then the GPU’s passes, laid from the frame’s render phase as Perfetto’s <code>gpu</code> track is. A bar is coloured by the phase it ran inside, in the overlay’s colours, so the two tools read alike: scripts orange, physics green, render blue, HUD and present purple. A bar that spans phases, such as <code>tick</code>, is grey. The wheel zooms about the pointer and dragging pans. W and S zoom, A and D pan, and F fits the chosen frames again. Hover a bar for its name, detail, time, share of the frame, self time and path. Click it to choose its scope, and double-click it to zoom to it. Hitches run along the ruler’s foot, and the frame notes (a model load, a pipeline build) are gold diamonds on it.</li>
+<li><strong>The statistics</strong>, on the right, are every scope over the chosen frames: count, total, mean, p90 (by nearest rank) and worst, in ms, each call counted, nested calls included. Click a header to sort, and type to filter. Choosing a scope, here or in the chart, dims every other bar, outlines each of its calls, and plots its time in every frame of the trace under the table and as a white line over the strip. A cost that grows slowly shows as a line that climbs.</li>
+</ul>
+<p><strong>Compare with the median frame</strong> (C, or <code>--compare</code>) tints each bar by how much longer its path took in its frame than its median over the trace’s normal frames, the ones <code>flint profile explain</code> holds a frame against (not the first or last, not a hitch, not over twice the median frame). A path is the scope’s thread and the names above it (<code>tick / run_scripts / script::update / ... / stall.rhai:on_update</code>), a file or label detail splitting a name as <code>explain</code> does (<code>script::call (scripts/stall.rhai)</code>), so a name called from two places is compared with itself. A bar that took what it usually takes is greyed. One that took longer turns vermillion, in proportion to how far the whole frame ran over the median. A hitch’s cause is then the one red line down the chart, its parents red above it, everything else quiet, and the bar at the foot of the line, the deepest that still carries the frame’s excess, is ringed in gold: it is the scope <code>flint profile explain</code> names (<a href="#reading-a-trace-from-the-cli">Reading a trace from the CLI</a>), by the same walk over the same medians, and the header names it (<code>carried by stall.rhai:on_update</code>). A frame whose excess no scope carries (a wait in <code>acquire</code>) has no ring. The tab and <code>flint profile</code> read the file with one reader, so they agree on its frames, its <code>hitch</code> and where its scopes begin.</p>
+<p><img src="../images/profiler-compare.jpg" alt="Compare on the same hitch: tick, run_scripts and script::update down to stall.rhai:on_update in vermillion, the render and present work beside them greyed; the card under the pointer says the stall took 100 ms, 96% of the frame, against 0.032 ms in the median frame"></p>
+<p><img src="../images/profiler-scope.jpg" alt="A range of frames around the hitch with stall.rhai:on_update chosen: its calls outlined in the chart, the rest dimmed, and under the table its time in every frame of the trace, flat at 0.03 ms but for its 100 ms spikes at the two hitches"></p>
+<p><strong>What it costs to look.</strong> The header says how long the tab took to lay out its last frame. On a 5 s trace at 60 fps (45 300 scopes, <code>profiler_cost</code> in <code>commands/frame/open/profile.rs</code>), with flint-cli and egui optimized, it takes 1.1 ms a frame with one frame chosen, 2.4 ms with all 300, and 3.4 ms with all 300 under Compare. In a debug build those are 1.5, 4.6 and 9.2 ms. Reading the file is the slow part: 68 ms optimized for its 5.6 MB, 150 ms in debug. The metronome’s own 5 s trace with vsync off (140 743 scopes over 1567 frames, 19.5 MB) draws all of its frames in 15 ms in a debug build.</p>
+<p><code>--screenshot</code> draws the tab with no window, as it does the frame debugger’s (<code>--hover X,Y</code> puts the pointer down for a card). The flags are under <strong>Profiler (a trace)</strong> in <code>flint frame open --help</code>.</p>
 <h2 id="frame-pacing"><a class="header" href="#frame-pacing">Frame pacing</a></h2>
 <p>A mean frame time hides uneven frames. <code>--exit-after N</code> prints two spreads beside the mean, both taken after the first 2 s:</p>
 <pre><code>[perf] 480 frames over 8.00 s after t=2: avg 16.67 ms/frame (60.0 fps)
 [perf] dt: p50 16.7 p90 16.7 p99 16.7 max 16.7 ms, 0 of 480 over 1.5x p50
 [perf] present to present: p50 6.2 p90 29.6 p99 51.7 max 52.1 ms, 226 of 479 over 1.5x p50
 </code></pre>
-<p><code>dt</code> is what the game steps by. <code>present to present</code> is the wall time between one <code>present()</code> returning and the next, which is when the swapchain let the CPU through.</p>
+<p><code>dt</code> is what the game steps by. <code>present to present</code> is the wall time between one <code>SurfaceTexture::present()</code> returning and the next, which is when the swapchain let the CPU through.</p>
 <p>With vsync (Fifo), every shown frame stays on screen for a whole number of refreshes. But the CPU can be let through in bursts: on a hybrid-GPU laptop (the dGPU renders and the iGPU drives the panel), frames came 6, 6, 6, then 45 ms apart at a 60 Hz mean. Stepping by those makes each shown frame move 6, 6, 6, then 45 ms of game time, which is judder. So under Fifo the player paces the clock: it passes the window’s monitor refresh to <code>GameClock::set_vsync_period</code>, and each frame’s <code>delta_time</code> is a whole number of refresh periods, as many as keep game time on the wall clock and at least one. Game time can run up to 100 ms ahead of the wall clock inside a burst. A stall over 250 ms passes through as one clamped step, as it would unpaced. Frames that come faster on average than that refresh (the wrong monitor, or not really vsynced) fall back to the raw time. <code>GameClock::raw_delta_time</code> always has the unpaced wall time.</p>
-<p>Switches: <code>FLINT_PACING=0</code> turns pacing off, <code>FLINT_FRAME_LATENCY=1..3</code> sets the swapchain’s frame latency (default 2), and <code>FLINT_VSYNC=0|mailbox</code> picks the present mode. A game that samples its own clock (interpolating snapshots at <code>Instant::now()</code>, say) should advance that clock by <code>delta_time</code> too, or it will still step in bursts.</p>
+<p>Switches: <code>FLINT_PACING=0</code> turns pacing off, <code>FLINT_FRAME_LATENCY=1..3</code> sets the swapchain’s frame latency (default 2), and <code>FLINT_VSYNC=0|mailbox</code> picks the present mode. A value a switch doesn’t take warns and leaves the default, and <code>flint env</code> lists every switch with its value in your shell (<a href="../cli-reference/environment.html">Environment Switches</a>). A game that samples its own clock (interpolating snapshots at <code>Instant::now()</code>, say) should advance that clock by <code>delta_time</code> too, or it will still step in bursts.</p>
+<h3 id="hitches"><a class="header" href="#hitches">Hitches</a></h3>
+<p>A hitch is one frame, and an average hides it. The player keeps its last 600 frames whether or not <code>--perf</code> is on: each frame’s phases, script times (when they’re timed), the clock’s raw and paced time, the time from one <code>SurfaceTexture::present()</code> to the next, the physics steps that ran and the GPU time. Recording costs about 0.65 µs a frame in an optimized build and allocates nothing once the 600 slots are full.</p>
+<p>Each frame is judged as the next one begins. It is a hitch when its time is over both twice the median of the 120 frames before it and that median plus 24 ms. The factor alone would flag a 4 ms frame among 2 ms ones, and the floor alone a 100 ms frame among 70 ms ones.</p>
+<p>The floor is a time, not a number of refreshes, because what a player sees is how long the picture held. On a 60 Hz display a frame one refresh late (16.7 ms) is no hitch and one two refreshes late (33.3 ms) is. 24 ms lies between them. A faster display has to hold the picture as long, not miss as many refreshes:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Display</th><th>Refresh</th><th>Shortest hitch</th></tr>
+</thead>
+<tbody>
+<tr><td>60 Hz</td><td>16.7 ms</td><td>3 refreshes, 50 ms</td></tr>
+<tr><td>120 Hz</td><td>8.3 ms</td><td>4 refreshes, 33.3 ms</td></tr>
+<tr><td>144 Hz</td><td>6.9 ms</td><td>5 refreshes, 34.7 ms</td></tr>
+<tr><td>240 Hz</td><td>4.2 ms</td><td>7 refreshes, 29.2 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>A frame that stood three refreshes at 240 Hz (12.5 ms against a 4.2 ms median) is two missed refreshes that nobody sees. With the floor at 8 ms it counted as a hitch, and on a busy machine those frames were half of any count. The time judged is the one the frame stood on screen. Under vsync pacing that is the paced time, so the 6, 6, 6, 45 ms bursts above count as one refresh each and are not hitches, while a real 100 ms stall paces to six refreshes and is one. Unpaced, it is the wall time. The first 30 frames of a run aren’t judged. Under vsync each frame also counts the refreshes it ran past its one.</p>
+<p>A hitch is the player’s when the player’s own work (every phase but <code>acquire</code> and <code>present</code>) grew by at least half the frame’s excess over the median, and it names the phase that grew most and the slowest script callback. Otherwise the time went <strong>elsewhere</strong>: the compositor, the driver, the swapchain’s waits, the OS.</p>
+<p>The swapchain has two waits, and neither is the player’s. <strong><code>acquire</code></strong> is the wait for the next image to draw into, taken just before the renderer encodes (#1123). It is where a compositor that holds the presentation engine shows up: on one machine a single acquire took 515 ms while the frame’s encoding took under 30. It is also where a full swapchain waits for a free image, under <code>FLINT_VSYNC=0</code> or when the GPU is behind, so a GPU-heavy look reads as <code>elsewhere</code> there and not as <code>render</code>. <strong><code>present</code></strong> is the wait handing the finished image back. An <code>elsewhere</code> hitch names the longer of the two (<code>elsewhere, acquire 515.6 ms</code>). Before #1123 the acquire was counted in <code>render</code>, so such a frame read as the renderer’s work. The counts run over the session and over the frames kept: hitches, hitches a minute, the worst frame, the time since the last hitch and the longest stretch without one.</p>
+<p><strong>A window the OS holds back.</strong> Under vsync, Windows throttles the presents of a window it doesn’t show: one behind other windows, or a background job’s opened with <code>--no-activate</code>. Every frame then stands 250 to 580 ms, nearly all of it in <code>acquire</code>, while the player’s own work and the GPU’s are a few ms each (#1200, an RTX 5070 laptop). Those frames really did stand that long, so the detector judges them as it should, and a 100 ms script stall against a 400 ms median is no hitch: <code>--capture-on-hitch</code>, the hitch log and <code>--max-hitches</code> find nothing. So the player says when it happens. A frame is <strong>held by the OS</strong> when, under vsync, it stood at least 100 ms and four refreshes, the player’s own work was under a quarter of it and the GPU’s time, where timed, under half. When at least half the frames after the first 2 s are held (and at least five), the console says so once, and <code>--exit-after</code>’s report adds a line under its hitch count:</p>
+<pre><code class="language-text">[perf] hitches: 0 in 5.0 s after t=2 s
+[perf] frames held by the OS: 12 of 12 after t=2 s, at ~412 ms (the player's work 3.1 ms): the window is hidden or behind others and its presents are throttled, so no hitch can stand out (the hitch log, --capture-on-hitch and --max-hitches see none); FLINT_VSYNC=off measures real frame times
+</code></pre>
+<p>A display that really refreshes slowly (Fifo paced at 7 Hz by a virtual display) stands one refresh a frame and isn’t counted, nor is a game whose own work takes the time. To look for hitches in a run whose window won’t show, as an agent’s <code>--no-activate</code> runs on Windows usually are, set <code>FLINT_VSYNC=off</code> (or pass <code>--vsync off</code>): the frames then take what the work takes, and <code>--capture-on-hitch=4</code> caught both of #1200’s stalls (101 ms against a 0.65 ms median). A minimised window draws nothing at all, so its run waits until the window comes back.</p>
+<p>Whose time it was doesn’t say why. Each frame also keeps <strong>notes</strong>: what the engine did on it, said by the code that did it, with how long it took. A hitch keeps the notes of its own frame and of the frame before (the GPU’s share of a frame’s work lands a frame late), and names them as its likely cause, or says <code>no engine event</code>. A transition that loaded a model reads:</p>
+<pre><code class="language-text">scene transition b.scene.toml, 21.5 ms
+  model load game/scenes/models/card.glb, 3.6 ms
+</code></pre>
+<p>A note made inside another, such as a model inside a transition or a pipeline inside a style’s build, is kept beneath it, and its time is also counted in the outer note’s. The notes cover:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Note</th><th>When</th></tr>
+</thead>
+<tbody>
+<tr><td><code>model load</code></td><td>a glTF file read, decoded and uploaded: at a scene’s load, a chunk’s (inside its <code>chunk load</code>), the end of the frame a script spawned an entity with a model the scene hadn’t loaded, or a procgen fallback</td></tr>
+<tr><td><code>texture load</code></td><td>a texture file decoded and uploaded the first time its name is asked for</td></tr>
+<tr><td><code>pipeline build</code></td><td>a pipeline built, by its label (the scene’s at start, a style’s on its first draw)</td></tr>
+<tr><td><code>style build</code></td><td>a post-process style’s passes built, a user style marked so</td></tr>
+<tr><td><code>scene transition</code></td><td>a scene left and the next one entered</td></tr>
+<tr><td><code>chunk load</code></td><td>a chunk’s entities spawned, with their models, colliders and scripts</td></tr>
+<tr><td><code>script load</code>, <code>script reload</code></td><td>a script compiled at load, or a changed one swapped in</td></tr>
+<tr><td><code>reload poll</code></td><td>the hot-reload poll itself, when it took 1 ms or more</td></tr>
+<tr><td><code>procgen</code></td><td>procedural assets made at a scene’s load or by the frame’s queue</td></tr>
+<tr><td><code>audio decode</code></td><td>a sound decoded on the frame, whole or the queue’s share</td></tr>
+<tr><td><code>surface reconfigure</code></td><td>the window’s swapchain made again (a resize)</td></tr>
+<tr><td><code>physics steps</code></td><td>a frame that ran more than one fixed step</td></tr>
+<tr><td><code>clock stall</code></td><td>a frame over 250 ms, which pacing passed through as it was</td></tr>
+<tr><td><code>save</code></td><td>the <code>persist_*</code> store written to its save file, by why (<code>debounce</code>, <code>persist_save</code>, <code>scene transition</code>, <code>exit</code>)</td></tr>
+<tr><td><code>screenshot</code></td><td>a <code>--screenshot</code> frame read back and written as a PNG, by its file</td></tr>
+<tr><td><code>stats overlay</code></td><td>the HUD pass of the first frame F2 shows a view on (<code>opened</code>, <code>opened (graph)</code>)</td></tr>
+<tr><td><code>capture write</code></td><td>a frame capture’s writer thread was encoding and writing while the frame ran, by its folder; untimed, since the frame never waits on it (<a href="#capturing-from-the-running-player">Capturing from the running player</a>)</td></tr>
+<tr><td><code>trace ring</code></td><td>the scope recorder’s ring grew to hold its look-back (<code>main ring grew to 655360 records</code>; <a href="#recording-a-trace">Recording a trace</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>screenshot</code>, <code>stats overlay</code> and <code>trace ring</code> are the player’s own tools at work. A hitch they account for (their times cover at least half its excess) is the tools’ cost, not the game’s. It is classed <strong><code>tooling</code></strong>, named by the tool (<code>screenshot shots/look_0003.png, 92.5 ms</code>, <code>stats overlay opened, 12.0 ms</code>) and counted apart from the game’s hitches: the graph’s counters, the perf line, the exit report’s counts and every <code>--max-hitches</code> gate leave it out, and <code>--capture-on-hitch</code> doesn’t capture it. A screenshot’s read-back and write land in <code>present</code>, so before #1129 every <code>--screenshot-every</code> frame read as a 60 to 200 ms hitch <code>elsewhere, present</code>, which an agent validating with screenshots and the hitch log would take for the compositor.</p>
+<p>A tool waits for its own work, so none of its time lands a frame late. A tool’s note from the frame before therefore never counts toward the next frame’s half (#1274). Before that, a 100 ms script stall on the frame after a screenshot read <code>screenshot shots/m_0004.png, 74.8 ms (frame before)</code>: the screenshot was named twice, once for its own hitch and once for a stall it had nothing to do with. A screenshot or a trace ring from the frame before is left out of the cause line, though it is still in the hitch log’s <code>notes</code>. The F2 overlay is the exception, because its next frames really do draw more HUD than before it opened, and nothing notes that. It is named beside the stall as a hint but never as its cause: <code>script stall.rhai:on_update 60.0 ms (also: stats overlay 95.0 ms the frame before)</code>.</p>
+<p>A <code>clock stall</code> is the long frame itself, so it is kept on the hitch but is no cause. Neither is <code>physics steps</code>: extra fixed steps are the clock paying back the game time a long frame before owed, and their own cost is the <code>physics</code> phase’s, which the hitch names by phase.</p>
+<p>The notes are named as a hitch’s cause only when their times together cover at least half of its excess over the median, the rule a script callback is blamed by. Otherwise whose time it was comes first, and the notes follow it by kind and time:</p>
+<pre><code class="language-text">scene transition b.scene.toml, 151.2 ms
+sync +9.1 ms (also: reload poll 1.2 ms)
+render +40.0 ms (also: pipeline build 3.0 ms the frame before)
+</code></pre>
+<p>The frame before’s notes are there as a guess at work whose GPU share lands late; their own time was the frame before’s. So when the hitch’s own script took half of its excess, measured inside the frame, they don’t count toward the half, and on a loaded machine a slow reload poll the frame before no longer outvotes a script that stalled:</p>
+<pre><code class="language-text">script stall.rhai:on_update 150.0 ms (also: reload poll 111.7 ms the frame before)
+</code></pre>
+<p>A note with no time (none of the engine’s today) can’t be weighed, so it is named. Notes are made only on the player’s frame thread and only while the history records. Otherwise each call site costs a flag read, about 1 ns. Collecting a frame’s notes costs 2 to 3 ns. The F2 graph and the hitch log are what show them.</p>
+<p><code>FLINT_HITCH_FACTOR</code> (at least 1, default 2) and <code>FLINT_HITCH_FLOOR_MS</code> (default 24) change the thresholds.</p>
+<h3 id="the-frame-time-graph"><a class="header" href="#the-frame-time-graph">The frame-time graph</a></h3>
+<p>F2 shows the history as it happens. The overlay opens with a graph of the last four seconds above the rendering stats:</p>
+<p><img src="../images/f2-frame-graph.png" alt="The F2 overlay on flint-examples/hitch_metronome.scene.toml at 240 Hz: two 100 ms script stalls as orange blocks with marks over them, the late frames between them unmarked, and the counters and legend under the graph"></p>
+<p>Each pixel column is a slice of time, and its bar is the worst frame in that slice: one frame a column at 60 Hz, the worst of four at 240 Hz. A frame longer than a slice takes as many columns as it lasted, so a 100 ms stall is a block six columns wide, not a one-pixel line. A bar is as tall as its frame stood on screen. That is the time the hitch detector judges: whole refreshes under vsync pacing, so the 6, 6, 6, 45 ms bursts draw as an even row of single refreshes.</p>
+<p>A bar is split into the frame’s phases, grouped into six bands, bottom up:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Band</th><th>Colour</th><th>Phases</th></tr>
+</thead>
+<tbody>
+<tr><td>scripts</td><td>orange</td><td><code>scripts</code>, <code>script ui</code></td></tr>
+<tr><td>physics</td><td>bluish green</td><td><code>physics</code></td></tr>
+<tr><td>other</td><td>yellow</td><td><code>input</code>, <code>anim/fx</code></td></tr>
+<tr><td>render</td><td>sky blue</td><td><code>sync</code>, <code>render</code></td></tr>
+<tr><td>hud/present</td><td>reddish purple</td><td><code>hud</code>, <code>present</code> (under vsync, mostly the wait for the display)</td></tr>
+<tr><td>elsewhere</td><td>grey</td><td><code>acquire</code>, the wait for a swapchain image, and the time no phase accounts for: the OS, the driver, the compositor</td></tr>
+</tbody>
+</table>
+</div>
+<p>The colours are Okabe and Ito’s palette, which stays distinguishable under the common colour-vision deficiencies. Vermillion is kept for hitches. The line across the graph is the display’s refresh period, labelled in ms and fps, and the fainter one is twice that. The top of the graph eases to fit the tallest bar and falls back slowly once a spike has scrolled off. It never sits below about twice the budget, and it stops at 250 ms, so a scene load doesn’t flatten everything for seconds.</p>
+<p>The graph is quiet when nothing is wrong. A bar within its refresh is drawn dim, a bar past it brightens as it gets later, and a hitch is drawn at full colour with a vermillion mark over it and a faint band behind it. Under the graph are the session’s hitches, hitches a minute, the worst frame, and how long since the last hitch. The count turns vermillion for a couple of seconds after a hitch, then fades back to grey. The line below says what the last hitch was, in the same words as the hitch log, the exit report and <code>--perf</code> (see <a href="#finding-a-hitch">Finding a hitch</a>): <code>last 269 ms: style build ascii, 255.2 ms</code> when the engine noted what it was doing, <code>last 117 ms: script stall.rhai:on_update 100.0 ms</code> when a script took it, <code>last 30 ms: render +14.0 ms</code> for another phase of the player’s work, and <code>last 42 ms: elsewhere, present 1.0 ms</code> (or <code>acquire</code>, whichever wait was longer) when it wasn’t the player’s. A hitch of the player’s own tools reads <code>last 113 ms: screenshot shot_0001.png, 107.7 ms, not counted</code>: its bar has no mark, and the counters above it leave it out. Scripts are timed while F2 is open, as under <code>--perf</code>, so a script hitch names its callback.</p>
+<p>Press F2 again for the graph alone, in a corner, small enough to leave on while playing:</p>
+<p><img src="../images/f2-frame-graph-compact.png" alt="The compact form: the graph and its counters, with no rendering stats"></p>
+<p>A third press closes it. <code>flint-player --stats</code> opens the full overlay from the first frame, and <code>--stats=graph</code> the compact one, so a capture shows either. <a href="https://github.com/chrischaps/flint-examples/blob/main/hitch_metronome.scene.toml"><code>flint-examples/hitch_metronome.scene.toml</code></a> is a scene to try it on: a metronome whose <code>stall.rhai</code> holds the frame for 100 ms every three seconds.</p>
+<pre><code class="language-bash">flint-player flint-examples/hitch_metronome.scene.toml --stats=graph
+</code></pre>
+<p>The overlay draws every bar into one mesh, which it keeps and refills from frame to frame, and it reads the history only while it is open. Closed, it costs nothing: a test counts no allocations for a frame with F2 closed, and none once it is warm with F2 open. Open, it is part of the <code>hud</code> phase it measures. These are means over 10 s, from <code>--perf</code> on the metronome scene with <code>FLINT_VSYNC=0</code>, on an RTX 5070 laptop:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>F2 shows</th><th><code>hud</code>, release build</th><th><code>hud</code>, debug build</th></tr>
+</thead>
+<tbody>
+<tr><td>nothing</td><td>0.37–0.42 ms</td><td>1.40–1.55 ms</td></tr>
+<tr><td>the graph alone</td><td>0.54–0.61 ms</td><td>2.07–2.15 ms</td></tr>
+<tr><td>the full overlay</td><td>0.56–0.63 ms</td><td>2.89–2.94 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>The full overlay’s figures include the rendering stats rows. Its first frame costs more, since its text at five sizes is laid out and each glyph drawn once: in a debug build 12 ms on the looks tour and 8 to 44 ms on the metronome, 3.6 ms for the graph alone. That is a debug build with egui’s text stack optimized (the root <code>Cargo.toml</code>, #1129). Unoptimized it was 108 to 121 ms, a hitch on the graph it had just opened. A first frame that still crosses the threshold is a <code>tooling</code> hitch, not the game’s. While the graph shows, the history keeps at least four and a half seconds of frames, which at 240 Hz is more than its 600.</p>
+<p>The scene viewer’s F2 (<code>flint edit &lt;scene&gt;</code>) has the same graph and counters above its rendering stats. It times fewer phases, so its bars use four bands: <code>update</code> (yellow: the viewer’s own frame, from the reload poll and the camera to the particles and the renderer’s inputs), <code>render</code> (sky blue: the scene drawn and submitted), <code>egui</code> (reddish purple: the panels built, tessellated, painted and submitted) and <code>elsewhere</code> (grey: the waits for a swapchain image and for present, and what no phase holds). A hitch is the player’s rule without its detector: over twice the median of the 120 frames before it and over that median plus 24 ms, judged on vsync-paced time as the player’s are. Its line names the phase that grew, <code>last 120 ms: render +98.0 ms</code>, or the longer wait, <code>last 48 ms: elsewhere, acquire 30.1 ms</code>. The counters count from when F2 opened and, the overlay being as narrow as it was before the graph, leave out the rate a minute, as the player’s compact form does. The bar is how long the frame stood on screen and the line says what grew on the CPU, so a reload that took 65 ms more of <code>update</code> can stand 50 ms when frames already queued for the display hid part of it. The viewer has no compact form, and with F2 closed it times nothing: its host reads the clock for a phase only while the viewer asks (<code>Editor::times_frames</code>).</p>
+<p>The history is flint-player’s <code>frame-history</code> Cargo feature, on by default. A shipped game that wants none of it builds flint-player without it (<code>default-features = false</code> and the features it does want). The player then records frames only while <code>--perf</code> is on, as it did before, and each call the frame makes costs a branch (measured at nothing beside the <code>Instant::now</code> the player takes anyway). <code>FLINT_FRAME_HISTORY=0</code> turns the history off in a build that has it, and <code>FLINT_FRAME_HISTORY=1</code> turns it on in one that doesn’t. <code>--hitch-log</code> and <code>--max-hitches</code> (next section) turn it on whatever the build says.</p>
+<h3 id="finding-a-hitch"><a class="header" href="#finding-a-hitch">Finding a hitch</a></h3>
+<p>A hitch is found in four steps: see it, record it, gate it, then look inside it.</p>
+<p><strong>See it.</strong> Play the game with F2’s frame-time graph open (above; <code>--stats=graph</code> opens it from the first frame), or with <code>--perf</code>, whose ten-second line counts the hitches in its window and in the run and names the worst one’s cause. <code>?perf=1</code> in a browser shows the same in its corner and copies it in the same line, so <code>tools/web-perf/run.mjs</code> keeps it with the rest:</p>
+<pre><code class="language-text">… | frame p50 4.2 p90 4.8 p99 5.6 max 153.8 ms (2232 frames/10s) | hitches 5 in 10s (5 in run), worst 153.8 ms: script stall2.rhai:on_update 150.1 ms | cpu 4.36 ms: … | …
+</code></pre>
+<p>The perf line’s count includes the start’s hitches; the exit report below sets them apart.</p>
+<p><strong>Record it.</strong> <code>--hitch-log FILE</code> writes one JSON line a hitch as the run goes. Each line waits for the eight frames after its hitch, so it can show them (about 130 ms at 60 fps), and is flushed as it’s written, so a run that crashes keeps every line before the crash. The fields:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>What</th></tr>
+</thead>
+<tbody>
+<tr><td><code>frame</code></td><td>the frame’s number since recording began</td></tr>
+<tr><td><code>game_time</code></td><td>the game time it ran at, what its scripts read as <code>total_time()</code></td></tr>
+<tr><td><code>wall_time</code></td><td>when it began, seconds since recording began</td></tr>
+<tr><td><code>ms</code>, <code>judged_ms</code>, <code>median_ms</code></td><td>its wall time, the time it was judged by (paced under vsync) and the median it stood out from</td></tr>
+<tr><td><code>missed_refreshes</code></td><td>under vsync, the refreshes it ran past its one; <code>null</code> without vsync</td></tr>
+<tr><td><code>class</code></td><td><code>player</code>, <code>elsewhere</code>, <code>tooling</code> (the player’s own screenshot or F2 overlay; see the notes above), or <code>loading</code> (a scene loaded behind a script’s fade; below)</td></tr>
+<tr><td><code>startup</code></td><td>it came in the first two seconds of game time</td></tr>
+<tr><td><code>player_ms</code></td><td>the player’s own work in it, every phase but <code>acquire</code> and <code>present</code></td></tr>
+<tr><td><code>phase</code>, <code>phase_ms</code></td><td>the phase that grew most, and by how much (<code>player</code> only)</td></tr>
+<tr><td><code>script</code>, <code>script_ms</code></td><td>the script callback that took longest (<code>player</code> only)</td></tr>
+<tr><td><code>acquire_ms</code>, <code>present_ms</code></td><td>the swapchain’s two waits: for an image, and handing it back (<code>elsewhere</code> only)</td></tr>
+<tr><td><code>gpu_ms</code></td><td>the GPU’s busy time on the hitch frame’s own work (its read-back comes a frame or two later, before the line is written), or <code>null</code> while the GPU isn’t timed: a long <code>acquire_ms</code> beside a long <code>gpu_ms</code> waited on the GPU, one beside a short <code>gpu_ms</code> on the compositor</td></tr>
+<tr><td><code>cause</code></td><td>the line the report and the perf line name it by: the engine’s notes when they cover half the hitch, else the script, the phase or <code>elsewhere</code>, with the notes after it as <code>(also: ..)</code></td></tr>
+<tr><td><code>notes</code></td><td>the frame notes of its frame and the frame before, each with <code>kind</code>, <code>detail</code>, <code>ms</code>, <code>depth</code> and <code>frame_before</code></td></tr>
+<tr><td><code>before_ms</code>, <code>after_ms</code></td><td>the eight frames either side, oldest first</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-text">{"frame":681,"game_time":3.013,"wall_time":4.36,"ms":166.44,"judged_ms":154.17,"median_ms":4.17,"missed_refreshes":36,"class":"player","startup":false,"player_ms":153.68,"phase":"scripts","phase_ms":150.26,"script":"stall.rhai:on_update","script_ms":150.26,"acquire_ms":null,"present_ms":null,"gpu_ms":null,"cause":"script stall.rhai:on_update 150.3 ms","notes":[],"before_ms":[3.68,3.51,4.93,3.25,6.45,3.01,4.11,4.94],"after_ms":[3.66,6.41,4.15,2.39,2.65,1.99,2.01,2.06]}
+</code></pre>
+<p>That is a script that stalls 150 ms at t = 1, 3, 4 and 5 s, on a 240 Hz display (a 4.17 ms refresh, so the frame ran 36 refreshes past its one). The log times every script callback, as <code>--perf</code> does, so a <code>player</code> hitch names its script, but only when the script took at least half of what its phase grew by: a render stall in a frame whose slowest callback took 0.3 ms reads <code>render +21.1 ms</code>. <code>--exit-after</code> totals the run on stderr beside its other <code>[perf]</code> lines:</p>
+<pre><code class="language-text">[perf] hitches: 3 (35.9/min over 5.0 s after t=2 s; 3 player, 0 elsewhere), worst 166.4 ms at t=3.01 s (script stall.rhai:on_update 150.3 ms); causes: 3 script stall.rhai:on_update
+[perf] startup hitches (before t=2 s, not gated): 1, worst 154.4 ms at t=1.01 s (script stall.rhai:on_update 150.2 ms); causes: 1 script stall.rhai:on_update
+[perf] hitch log: hitches.jsonl (4 lines); sampler marks: ETW provider Flint.Player (89d78a2a-cb1c-507a-4e4b-896621b7b194)
+</code></pre>
+<p>Hitches in the first two seconds of game time (loading’s last uploads, the first pipeline compiles) are counted apart as <strong>startup</strong>. They’re the same two seconds the <code>[perf]</code> averages leave out. The tools’ own hitches get a line of their own when there were any, start or not:</p>
+<pre><code class="language-text">[perf] tooling hitches (screenshots, the F2 overlay, the trace ring; never gated): 4, worst 219.8 ms at t=9.62 s (screenshot shots/look_0003.png, 192.4 ms); causes: 4 screenshot
+</code></pre>
+<p><strong>How loads are counted.</strong> A scene transition takes its whole load in one frame: 40 to 150 ms in a release build, more on a fresh procgen cache. A game that covers it draws a fade during the transition’s exiting phase and calls <code>complete_transition()</code> once the screen is black, as the showcase’s zone doors do after 1.5 s. The load’s long frame then stands behind the fade, and the player sees none of it. Such a hitch, on the load’s frame or the frame after it (the new scene’s first draws, still under the fade), is classed <strong><code>loading</code></strong>. It keeps its cause, usually <code>scene transition &lt;scene&gt;, 151.2 ms</code>, and is logged like any other. It is counted apart from the game’s hitches: the graph’s count, the perf line, the exit report’s counts and <code>--capture-on-hitch</code> leave it out, and so do <code>--max-hitches</code> and <code>--max-hitches-startup</code> unless <code>--max-hitches-of loading</code> names it. A chunk loaded or a model built on that frame is part of the same covered frame. The graph’s counters add <code>+N loading</code> and its last line ends <code>, behind a cover</code>. The exit report gives loads a line of their own when there were any. This one is from a scene whose next scene’s <code>on_init</code> takes 150 ms:</p>
+<pre><code class="language-text">[perf] loading hitches (scene loads behind a script's cover, not gated): 1, worst 159.6 ms at t=3.05 s (scene transition b.scene.toml, 159.0 ms); causes: 1 scene transition
+</code></pre>
+<p>A transition no script covers is the game’s hitch, since the player sees the stall. That is a scene whose scripts never call <code>complete_transition()</code>, so the load runs on the next frame, or a fade that hit the ten-second timeout without saying it was drawn. A game that wants its loads gated as gameplay leaves out the cover call, or gates them by name.</p>
+<p><strong>Gate it.</strong> <code>--max-hitches N</code> makes the run exit non-zero when it had more than N hitches after the start, the way <code>--strict-scripts</code> does for script errors, so a scripted run can fail:</p>
+<pre><code class="language-sh">flint-player levels/demo.scene.toml --frame-step 0.0166667 --input-script route.txt \
+  --exit-after 30 --hitch-log hitches.jsonl --max-hitches 0
+</code></pre>
+<p>Startup hitches never count against <code>--max-hitches</code>, and <code>tooling</code> hitches count against no gate, so a run validated with <code>--screenshot-every</code> isn’t failed by its own screenshots. <code>--max-hitches-startup N</code> gives them a limit of their own. <code>--max-hitches-of player</code> counts only the engine’s own work, <code>--max-hitches-of elsewhere</code> only the time spent outside it, and <code>--max-hitches-of loading</code> only the scene loads drawn behind a fade, which the other three leave out. The failure line’s worst hitch and causes are that class’s too. A hitch fix is then provable: the same input script, fewer lines. <code>flint play</code> takes the same four flags. The gate reads the wall clock, so a machine busy with other work hitches too. Keep it out of CI, and gate <code>player</code> hitches when the machine is shared. Pass <code>--no-hot-reload</code> to a gated run as to any capture: in a debug build the reload poll can itself take 14 ms, which the log names as <code>reload poll</code>. A debug build’s own spikes can still cross the 24 ms floor. <code>FLINT_HITCH_FLOOR_MS</code> raises it for a gate.</p>
+<p><strong>Look inside it.</strong> The log says which phase and which script, and what the engine was doing. To see what happened inside a slow phase, build with the <code>profile</code> feature and open the frame in Tracy (above). To see inside a scope, sample it (<a href="#when-scopes-arent-enough">When scopes aren’t enough</a>).</p>
+<h2 id="load-time"><a class="header" href="#load-time">Load time</a></h2>
+<p>The longest hitch in a game is usually a load: the start-up, a scene transition, a chunk streaming in. <code>--load-report</code> (and <code>--perf</code>, and the web page’s <code>?perf=1</code>, which print it to the console) gives each load a table of where its time went:</p>
+<pre><code class="language-bash">flint play levels/tavern_hub.scene.toml --load-report --exit-after 1
+</code></pre>
+<pre><code class="language-text">load (transition) showcase_game/levels/tavern_hub.scene.toml: 1272.5 ms to the first frame
+  stage              ms   share  count
+  procgen        1088.7   85.6%      4
+  scripts          75.3    5.9%     15
+  models           39.0    3.1%      1
+  scene read       26.8    2.1%      1
+  first frame      10.1    0.8%      1
+  on_init           6.2    0.5%      1
+  ...
+  not named        21.8    1.7%
+  slowest:    466.8 ms  procgen asset tavern_wood_plank
+              458.7 ms  procgen asset tavern_stone
+              116.2 ms  procgen asset cracked_plaster
+               39.0 ms  model showcase_game/models/YBotWithIdle.glb
+               26.8 ms  scene read tavern_hub.scene.toml
+</code></pre>
+<p>A start-up runs from the process’s start to its first frame on screen. A transition runs from the frame that asked for it to the new scene’s first frame, and a chunk from its load to the next frame. The stages are what the engine already notes for hitches (<a href="#hitches">frame notes</a>): every model, texture, pipeline, style and script load, plus the bring-up’s own steps (scene read, window, GPU device, audio device, renderer, HUD, teardown, procgen, physics, audio, animation, particles, <code>on_init</code>). The first frame is what ran after the bring-up, less what it built on first sight: a pipeline built on its first draw counts as a pipeline. Each stage counts its own time <strong>less what ran inside it</strong>, so a model’s row leaves out its textures and the rows add up to the measured time. What no stage named is a row of its own, <code>not named</code>. On the desktop it is usually under 2%. On the web it holds the page’s fetches and the device’s promise, which nothing times. The slowest list is by each item’s whole time, so a model there includes its textures.</p>
+<p><code>flint render</code> takes the flag too, for a load with no window: its table runs to the first capture, and <code>--report json</code> carries it as <code>load</code> (<code>kind</code>, <code>name</code>, <code>total_ms</code>, <code>stages</code> of <code>stage</code>/<code>ms</code>/<code>count</code>, <code>unnamed_ms</code>, <code>slowest</code> of <code>kind</code>/<code>name</code>/<code>ms</code>):</p>
+<pre><code class="language-bash">flint render levels/tavern_hub.scene.toml -o shot.png --load-report --report json
+</code></pre>
+<p>A headless render loads less than the player. It resolves procgen only for living props, opens no sound device and starts no scripts unless <code>--scripts</code> is given. So use it to measure what the renderer loads (models, textures, pipelines), and the player for a game’s whole start-up. Time in other threads (a hot reload’s compile, the frame-capture writer) never shows in a table: a load report is the frame thread’s.</p>
+<h2 id="when-scopes-arent-enough"><a class="header" href="#when-scopes-arent-enough">When scopes aren’t enough</a></h2>
+<p>The overlay, the hitch log and Tracy see only what Flint timed: a phase, a scope, a script callback. When the slow part is inside one of those, in wgpu, the driver, Rapier, Rhai or a loop nobody scoped, a <strong>sampling profiler</strong> can see it. It stops the program thousands of times a second and records where each thread was. Flint doesn’t ship one. It builds for the ones that already exist (<a href="https://github.com/chrischaps/Flint/issues/1101">#1101</a>).</p>
+<h3 id="which-tool-answers-which-question"><a class="header" href="#which-tool-answers-which-question">Which tool answers which question</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>The question</th><th>The tool</th></tr>
+</thead>
+<tbody>
+<tr><td>Was a frame slow, and which phase or script took the time?</td><td>the F2 graph, <code>--perf</code>, <code>--hitch-log</code> (<a href="#finding-a-hitch">Finding a hitch</a>)</td></tr>
+<tr><td>Which scope inside that phase?</td><td>the <code>profile</code> feature and Tracy (<a href="#the-profile-feature">above</a>)</td></tr>
+<tr><td>Which function inside that scope, in Flint or below it?</td><td>a sampling profiler (this section)</td></tr>
+<tr><td>What did the GPU draw, with what state, and for how long?</td><td><a href="#gpu-timing">GPU timing</a>, the <a href="frame-debugger.html">frame debugger</a>, <a href="#capturing-a-frame-in-renderdoc">RenderDoc or PIX</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>Work down the table. Each step costs more to set up and tells you more about less.</p>
+<h3 id="the-profiling-build"><a class="header" href="#the-profiling-build">The <code>profiling</code> build</a></h3>
+<pre><code class="language-sh">cargo build --profile profiling -p flint-player
+</code></pre>
+<p>The profile (in the root <code>Cargo.toml</code>) is release’s code with line tables in every crate, dependencies included. A plain release build already names each function that wasn’t inlined: on Windows it writes a PDB, and on Linux it keeps the symbol table. But optimized Rust inlines most small functions into their callers, and without line tables they drop out of the stack. Sampling the same 100 ms script stall in both builds (<a href="#lining-a-sample-up-with-a-hitch">below</a>):</p>
+<ul>
+<li>each stack held about 45 frames in both builds;</li>
+<li>release named 55 functions on an average stack and the profiling build 86: the 31 more were inlined into the frames around them;</li>
+<li>68% of the profiling build’s frames named a file and line, against 5% of release’s (only Windows’ own);</li>
+<li>across the stall’s samples, the profiling build named 1306 distinct functions and release 434.</li>
+</ul>
+<p>It writes <code>target/profiling/</code>, beside <code>target/release/</code> and sharing nothing with it. A cold build took 3 min 46 s and 2.7 GB on a 24-thread machine. <code>flint-player.exe</code> is 73 MB of that and its PDB 187 MB (release’s PDB is 30 MB). Delete <code>target/profiling</code> when you’re done with it.</p>
+<p><strong>Frame pointers</strong> are not a profile setting on stable Cargo, and none of the samplers here needs them. On Windows, every sampler walks the stack from the unwind tables every x64 binary carries: the screenshot below was taken without frame pointers. samply on Linux unwinds from <code>.eh_frame</code>, which Rust always emits: sampling the script stall below on Linux, the plain profiling build’s stacks held 35.8 frames and a frame-pointer build’s 35.2 (57.6 and 56.9 functions with the inlined ones), so frame pointers bought nothing. <code>perf record --call-graph fp</code> is the exception. Without frame pointers its stall stacks stopped 2.3 frames up, inside Rhai’s timer, and never reached Flint; with them they held 38.8 and ran up through <code>flint_script</code>’s <code>ScriptEngine::call_updates</code>. For it, build on Linux with <code>RUSTFLAGS="-C force-frame-pointers=yes" cargo build --profile profiling -p flint-player</code>. There <code>.cargo/config.toml</code> sets no flags for the variable to replace. Changing the variable rebuilds the whole profile.</p>
+<p><strong>A game binary</strong> in its own workspace gets the profile only from its own root <code>Cargo.toml</code>. Cargo reads <code>[profile.*]</code> only from the root of the workspace it builds, as it does <code>[patch]</code> (<a href="upgrading-the-engine.html#cargo">Upgrading the Engine</a>). Copy the three lines:</p>
+<pre><code class="language-toml">[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+</code></pre>
+<p>Then <code>cargo build --profile profiling</code> writes <code>target/profiling/&lt;your-game&gt;</code>.</p>
+<h3 id="on-windows"><a class="header" href="#on-windows">On Windows</a></h3>
+<p>Windows’ samplers read the kernel’s sampling events (ETW), and only an Administrator, or a service running as one, can start those. Each sampler finds <code>flint_player.pdb</code> beside the exe.</p>
+<ul>
+<li>
+<p><strong>Superluminal</strong> (commercial, made for games): launch <code>target\profiling\flint-player.exe</code> from it, with the game’s folder as the working directory and the scene as the argument. It shows each thread’s waits beside its samples, which a CPU sampler alone can’t (<a href="#lining-a-sample-up-with-a-hitch">below</a>).</p>
+</li>
+<li>
+<p><strong>samply</strong> (free, <code>cargo install --locked samply</code>), from an Administrator terminal. It records through <code>xperf.exe</code>, which comes with the <a href="https://learn.microsoft.com/en-us/windows-hardware/test/wpt/">Windows Performance Toolkit</a> (in the Windows ADK’s installer, uncheck everything else), and says so when it can’t find it:</p>
+<pre><code class="language-powershell">samply record target\profiling\flint-player.exe flint-examples\hitch_metronome.scene.toml --exit-after 12 --hitch-log hitches.jsonl
+</code></pre>
+<p>When the player exits, samply stops xperf and reads its trace (47 s on a 4-core CI runner, so give it time), writes <code>profile.json.gz</code> in the folder it ran in, opens that in the <a href="https://profiler.firefox.com">Firefox Profiler</a> in your browser, and serves its symbols from your machine until Ctrl+C. <code>samply load profile.json.gz</code> opens it again later. Started from a terminal that isn’t elevated, samply asks Windows for Administrator for its recording helper, through a UAC prompt, and waits for the answer: in a session where that prompt never reached anyone, it printed nothing and waited.</p>
+</li>
+<li>
+<p><strong>Without Administrator</strong>, Visual Studio 2022’s collector samples, because its service already runs elevated. Any edition works if its profiling tools are installed; replace <code>Community</code> in the path with yours. From the project’s folder in PowerShell (the <code>/launchArgs</code> paths can’t hold spaces):</p>
+<pre><code class="language-powershell">$vsd = "C:\Program Files\Microsoft Visual Studio\2022\Community\Team Tools\DiagnosticsHub\Collector"
+&amp; "$vsd\VSDiagnostics.exe" start 7 "/launch:$PWD\target\profiling\flint-player.exe" "/launchArgs:$PWD\flint-examples\hitch_metronome.scene.toml --exit-after 12 --hitch-log $PWD\hitches.jsonl" "/loadConfig:$vsd\AgentConfigs\CpuUsageHigh.json"
+# when the player has exited:
+&amp; "$vsd\VSDiagnostics.exe" stop 7 "/output:$PWD\metronome.diagsession"
+&amp; "$vsd\VSDiagnostics.exe" expandDiagSession "$PWD\metronome.diagsession"
+samply import --main-thread-only (Get-ChildItem metronome -Recurse -Filter *.etl).FullName
+</code></pre>
+<p><code>metronome.diagsession</code> opens in Visual Studio’s CPU Usage view. <code>samply import</code> opens the trace inside it in the Firefox Profiler, as above, and writes the profile to <code>profile.json.gz</code> in the folder it runs in (<code>-o</code> names another file). WPA reads the trace too. The collector records every process on the machine, so pick <code>flint-player.exe</code>’s track. The Firefox Profiler’s <strong>Upload</strong> button publishes a profile: don’t upload one that carries your machine’s process list.</p>
+</li>
+</ul>
+<h3 id="on-linux"><a class="header" href="#on-linux">On Linux</a></h3>
+<p>samply records through perf events, which need <code>kernel.perf_event_paranoid</code> at 1 or lower (<code>sudo sysctl kernel.perf_event_paranoid=1</code>, until the next reboot). samply tells you when it’s higher: Ubuntu sets 4, and samply then prints the level, a command that lowers it, and exits.</p>
+<pre><code class="language-sh">cargo build --profile profiling -p flint-player
+samply record ./target/profiling/flint-player flint-examples/hitch_metronome.scene.toml --exit-after 12 --hitch-log hitches.jsonl
+</code></pre>
+<p>As on Windows, samply writes <code>profile.json.gz</code> when the player exits, opens it in the Firefox Profiler and serves its symbols until Ctrl+C. Each frame names its function and its file, but from the line tables, which hold no paths: the stall reads <code>tick</code>, <code>run_scripts</code>, <code>call_updates</code>, where Windows reads <code>flint_player::player_app::PlayerApp::tick()</code> and <code>flint_script::engine::ScriptEngine::call_updates()</code>. Filter on the bare name.</p>
+<p><code>perf record --call-graph dwarf</code> recorded this build but didn’t read it back. With Ubuntu 24.04’s perf 7.0, built with libdw’s unwinder, <code>perf script</code> named almost none of the player’s frames and its stacks stopped after a few. Not one sample showed the stall that <code>--call-graph fp</code> found in a fifth of them. The recording itself was sound: <code>samply import</code> unwinds the same file, to 15 frames a sample at perf’s default 8 KB of stack and to 24 with <code>--call-graph dwarf,65528</code> (the most perf copies), as deep as <code>samply record</code>. So record with samply, or hand perf’s recording to it:</p>
+<pre><code class="language-sh">perf record -F 199 --call-graph dwarf,65528 -o perf.data ./target/profiling/flint-player flint-examples/hitch_metronome.scene.toml --exit-after 12
+samply import perf.data
+</code></pre>
+<p><a href="https://github.com/KDAB/hotspot">Hotspot</a> opens the same <code>perf.data</code> with its own parser.</p>
+<h3 id="lining-a-sample-up-with-a-hitch"><a class="header" href="#lining-a-sample-up-with-a-hitch">Lining a sample up with a hitch</a></h3>
+<p>The hitch log’s <code>wall_time</code> counts from when the player began recording frames. A sampler’s timeline counts from when the sampler began. So <code>--hitch-log</code> marks each hitch on the sampler’s timeline too, where the sampler records it and on its clock (<a href="https://github.com/chrischaps/Flint/issues/1250">#1250</a>). You find a hitch there by its name, the way the log describes it:</p>
+<pre><code class="language-text">hitch 112.7 ms player: script stall.rhai:on_update 100.0 ms (frame 230, wall_time 5.934)
+</code></pre>
+<p><code>frame</code> and <code>wall_time</code> are the log line’s own fields, so a mark and its line find each other. The exit report’s last hitch line says where the marks went:</p>
+<pre><code class="language-text">[perf] hitch log: /home/runner/work/Flint/Flint/out/hitches.jsonl (3 lines); sampler marks: samply marker file /home/runner/work/Flint/Flint/out/marker-15935.txt
+</code></pre>
+<p>Nothing is marked without <code>--hitch-log</code>. With it and no sampler, the player pays once at the start (opening a file, or registering an ETW provider: 92 µs in a debug build) and 5 ns for each hitch ETW drops unheard.</p>
+<p><strong>On Linux</strong>, samply reads the marks from a marker file. The player writes <code>marker-&lt;pid&gt;.txt</code> beside the hitch log, one line a hitch, <code>&lt;start&gt; &lt;end&gt; &lt;name&gt;</code> in <code>CLOCK_MONOTONIC</code> nanoseconds (the clock samply’s timeline counts on), and maps the file into memory once so samply sees it. Run the player under samply as above. The marks are on the main thread as spans, each as long as its frame: the <strong>Marker Chart</strong> shows them in place, and the <strong>Marker Table</strong> lists them with their times. Filter either on <code>hitch</code>. Selecting a mark selects its frame’s samples.</p>
+<p><img src="../images/samply-hitch-marks.png" alt="The Firefox Profiler’s marker table for a samply recording of flint-player on Linux, filtered on “hitch”: three markers at 5.951, 8.958 and 11.949 s, each about 113 ms long, named “hitch 112.7 ms player: script stall.rhai:on_update 100.0 ms (frame 230, wall_time 5.934)” and the like. Above them, the main thread’s CPU track peaks at the same three moments"></p>
+<p><em><code>hitch_metronome.scene.toml</code> under <code>samply record</code> on a Linux CI runner, the three hitch marks in the marker table. The main thread’s CPU track above peaks at each.</em></p>
+<p><img src="../images/samply-hitch-mark-zoomed.png" alt="The Firefox Profiler zoomed to 238 ms around one hitch: in the main thread’s CPU track, a 100 ms block of solid CPU; in the marker chart below it, a mark named “hitch 117.5 ms player: script stall.rhai:on_update 100.1 ms (frame 165, wall_time 7.126)” starting at the block’s left edge"></p>
+<p><em>The same scene on a later run, zoomed to one hitch: the mark starts where the stall’s CPU does. Its frame runs on past the stall by the rest of its 117 ms.</em></p>
+<p>On the first run each mark held its stall: the 100 ms of <code>stall.rhai</code>’s samples began 0.27, 0.87 and 1.24 ms after their marks began, and ended 12 to 14 ms before them, the rest of each 113 ms frame. The file’s first line marks <code>wall_time</code> 0 (<code>flint wall_time 0</code>), so any moment of the log, not only a hitch, is that mark plus its <code>wall_time</code>. samply reads the file when it writes the profile, from the path the player mapped: keep it until then. <code>samply record --unlink-aux-files</code> deletes it afterwards; otherwise it stays beside the log.</p>
+<p><strong>On Windows</strong>, the marks are ETW events from the provider <strong><code>Flint.Player</code></strong>, GUID <code>89d78a2a-cb1c-507a-4e4b-896621b7b194</code> (the name’s standard hash, so tools that take a provider’s name find it too). A trace session that enables the provider records them on the kernel’s clock, beside its samples. <code>samply record</code> enables only its own providers, so record with xperf, from the same Windows Performance Toolkit samply records with, as Administrator:</p>
+<pre><code class="language-powershell">xperf -on PROC_THREAD+LOADER+PROFILE -stackwalk Profile -f kernel.etl -start flint -on 89d78a2a-cb1c-507a-4e4b-896621b7b194 -f user.etl
+target\profiling\flint-player.exe flint-examples\hitch_metronome.scene.toml --exit-after 12 --hitch-log hitches.jsonl
+xperf -stop flint -stop -d trace.etl
+samply import --unknown-event-markers trace.etl
+</code></pre>
+<p><code>xperf -stop ... -d</code> merges the two sessions into <code>trace.etl</code>. <code>samply import --unknown-event-markers</code> shows each event on the main thread as an instant marker named <code>Hitch/Info</code>, its fields as text: <code>name</code>, <code>frame</code>, <code>wall_time_us</code>, <code>duration_us</code>, <code>now_us</code>, <code>class</code> and <code>cause</code>. WPA opens the same <code>trace.etl</code>, with the events under <strong>Generic Events</strong> (provider <code>Flint.Player</code>) beside <strong>CPU Usage (Sampled)</strong>.</p>
+<p>An ETW event is stamped when it’s written, and the player writes it when it finds the hitch, on the next frame. So the event’s own time is the hitch’s end plus a moment, and its fields place the hitch exactly: <code>now_us</code> is the <code>wall_time</code> it was written at, so the hitch began <code>now_us − wall_time_us</code> microseconds before the event and lasted <code>duration_us</code>. A <code>WallTimeZero</code> event at the start carries <code>now_us</code> too, for the whole run. On a Windows CI runner, recorded as above and imported with samply, a script hitch’s stall samples began 1.05 ms after the start its event gives (0.54 ms on a second run), each event was written 0.02 to 0.09 ms after its hitch ended, and every hitch agreed with <code>WallTimeZero</code> to within 0.23 ms.</p>
+<p>Visual Studio’s collector (<a href="#on-windows">above</a>) records the kernel’s samples only. No configuration we tried had it record a provider beside them, so a trace from it carries no marks. Line one of its traces up with a hitch by its shape: a <code>player</code> hitch is a stretch of solid CPU on the main thread, as long as its <code>ms</code>, and the log’s gaps between hitches are the gaps between those stretches. Once one is placed, the offset holds for the whole run. macOS and the web mark nothing yet.</p>
+<p><img src="../images/samply-script-stall-flame-graph.png" alt="The Firefox Profiler’s flame graph of a 100 ms script hitch: under PlayerApp::tick and GameCore::run_scripts, ScriptEngine::call_updates runs Rhai’s evaluator down to time_functions::elapsed"></p>
+<p><em>The 100 ms script hitch in the profiling build, sampled by Visual Studio’s collector and opened with <code>samply import</code>. Under <code>PlayerApp::tick</code> and <code>GameCore::run_scripts</code>, <code>ScriptEngine::call_updates</code> runs the script through Rhai’s evaluator down to <code>time_functions::elapsed</code>: <code>stall.rhai</code>’s busy wait, reading the clock. A flame graph’s width is time spent, not order.</em></p>
+<p><strong>An <code>elsewhere</code> hitch shows almost nothing.</strong> A sampler records running threads, and a frame lost to <code>acquire</code> is a thread waiting. In the run that raised #1250, a 515 ms acquire hitch held 5 samples, so finding it by its samples’ shape was impossible. Its mark finds it now, and the question it leaves is what the thread waited on. That takes a context-switch trace: Superluminal records one by default, and WPA’s <strong>CPU Usage (Precise)</strong> reads one from a WPR trace. The hitch log’s <code>gpu_ms</code> already says whether the wait was for the GPU.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="debug-panels.html">Debug Panels</a>: F2, F3 and F4, and a game’s own panels</li>
@@ -285,7 +1072,7 @@ fn pre_update(&amp;mut self, ctx: &amp;mut ExtensionCtx) {
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../guides/particle-editor.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../guides/frame-debugger.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -299,7 +1086,7 @@ fn pre_update(&amp;mut self, ctx: &amp;mut ExtensionCtx) {
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../guides/particle-editor.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../guides/frame-debugger.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

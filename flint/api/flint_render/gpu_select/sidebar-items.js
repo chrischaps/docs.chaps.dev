@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["backends","instance","list_adapters","request_adapter","set_gpu_override"]};
+window.SIDEBAR_ITEMS = {"constant":["STATIC_DXC"],"enum":["Dx12Shaders"],"fn":["adapter_line","adapter_short","backends","dx12_shaders","gpu_required","instance","list_adapters","no_adapter_hint","request_adapter","set_gpu_override","shader_compiler","skip_without_gpu","static_dxc"],"struct":["StaticDxcInfo"]};

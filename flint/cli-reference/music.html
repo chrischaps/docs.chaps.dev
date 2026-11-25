@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,31 +179,29 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="music-commands"><a class="header" href="#music-commands">Music Commands</a></h1>
-<p>Seven subcommands drive the rhythm system described in <a href="../concepts/music-sessions.html">Music Sessions</a>. They work on a <strong>suite manifest</strong> (<code>*.suite.toml</code>), a <strong>chart</strong> (<code>*.chart.toml</code>) and the optional tuning files under <code>config/</code>; see <a href="../formats/overview.html#music-session-files">File Formats: Music Session Files</a> for the file grammar.</p>
+<p><code>flint music</code> and its subcommands drive the rhythm system described in <a href="../concepts/music-sessions.html">Music Sessions</a>. They work on a <strong>suite manifest</strong> (<code>*.suite.toml</code>), a <strong>chart</strong> (<code>*.chart.toml</code>) and the optional tuning files under <code>config/</code>; see <a href="../formats/overview.html#music-session-files">File Formats: Music Session Files</a> for the file grammar.</p>
 <p>The usual order is: validate the suite, play it raw to hear the stems, calibrate the player’s latency, play the chart live, replay the recording headless to reproduce judgment, and render a scripted session to WAV for listening or CI.</p>
-<p>Every command takes <code>--base-dir &lt;path&gt;</code>: the directory the manifest’s file paths are relative to (default: the current directory). Reports and logs land under that directory’s <code>logs/</code>.</p>
-<h2 id="flint-validate-suite"><a class="header" href="#flint-validate-suite"><code>flint validate-suite</code></a></h2>
-<p>Check a suite manifest, and optionally cross-check a chart against it.</p>
-<pre><code class="language-bash">flint validate-suite music/prototype.suite.toml
-flint validate-suite music/prototype.suite.toml --chart music/prototype.chart.toml --no-assets
-</code></pre>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+<tr><th>Command</th><th>What it does</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
-<tr><td><code>--chart &lt;path&gt;</code></td><td>(none)</td><td>Chart to cross-check: channels, pulse kinds, interpolation modes, beats inside the suite</td></tr>
-<tr><td><code>--no-assets</code></td><td><code>false</code></td><td>Skip the asset pass (stem file existence, sample rate, duration)</td></tr>
-<tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
+<tr><td><code>flint music validate &lt;manifest&gt;</code></td><td>Check a suite manifest, its stems and an optional chart</td></tr>
+<tr><td><code>flint music play &lt;manifest&gt;</code></td><td>Play the stems sample-locked, no judgment</td></tr>
+<tr><td><code>flint music calibrate &lt;manifest&gt;</code></td><td>Tap-to-beat latency calibration</td></tr>
+<tr><td><code>flint music chart play &lt;manifest&gt; --chart &lt;chart&gt;</code></td><td>Play a chart live with gamepad capture</td></tr>
+<tr><td><code>flint music chart replay &lt;manifest&gt; --chart &lt;chart&gt;</code></td><td>Replay a session through judgment, headless</td></tr>
+<tr><td><code>flint music render &lt;manifest&gt; -o out.wav</code></td><td>Render a scripted session to WAV</td></tr>
 </tbody>
 </table>
 </div>
-<p>Validation is shape-tolerant: unknown channels or pulse kinds parse fine and are reported here rather than rejected at load.</p>
-<h2 id="flint-play-suite"><a class="header" href="#flint-play-suite"><code>flint play-suite</code></a></h2>
-<p>Play a validated suite’s stems on the six fixed buses, sample-locked, with no chart and no judgment. This is the “does the music itself work” check.</p>
-<pre><code class="language-bash">flint play-suite music/prototype.suite.toml --bars 8
+<p>Until #709 these were top-level commands: <code>validate-suite</code>, <code>play-suite</code>, <code>calibrate</code>, <code>play-chart</code>, <code>replay-chart</code> and <code>render-suite</code>. The old names ran for one release, each printing its new spelling, and are unknown commands since #1141: write <code>flint music ...</code>. The rumble spike that sat beside them is an example program now (<a href="#the-rumble-spike">below</a>).</p>
+<p>Every command takes <code>--base-dir &lt;path&gt;</code>: the directory the manifest’s file paths are relative to (default: the current directory). Reports and logs land under that directory’s <code>logs/</code>.</p>
+<h2 id="flint-music-validate"><a class="header" href="#flint-music-validate"><code>flint music validate</code></a></h2>
+<p>Check a suite manifest, and optionally cross-check a chart against it.</p>
+<pre><code class="language-bash">flint music validate music/prototype.suite.toml
+flint music validate music/prototype.suite.toml --chart music/prototype.chart.toml --no-assets
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -211,15 +209,35 @@ flint validate-suite music/prototype.suite.toml --chart music/prototype.chart.to
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
+<tr><td><code>--chart &lt;path&gt;</code></td><td>(none)</td><td>Chart to cross-check: channels, pulse kinds, interpolation modes, beats inside the suite</td></tr>
+<tr><td><code>--no-assets</code></td><td><code>false</code></td><td>Skip the asset pass (stem file existence, sample rate, duration)</td></tr>
+<tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
+<tr><td><code>--rhythm</code></td><td><code>false</code></td><td>Hold the suite to the rhythm contract even without <code>[reintegration]</code> or a chart</td></tr>
+</tbody>
+</table>
+</div>
+<p>A suite that only plays music (any buses, named as it likes, no <code>[reintegration]</code>) is checked against the general contract. One that declares <code>[reintegration]</code>, or is given <code>--chart</code> or <code>--rhythm</code>, is also held to the rhythm contract: the six buses, the seam and a judgment window per section (<a href="../concepts/music-sessions.html#the-rhythm-contract">The rhythm contract</a>). The <code>OK</code> line says which (<code>, rhythm contract</code>) and counts the buses.</p>
+<p>Validation is shape-tolerant: unknown channels or pulse kinds parse fine and are reported here rather than rejected at load.</p>
+<h2 id="flint-music-play"><a class="header" href="#flint-music-play"><code>flint music play</code></a></h2>
+<p>Play a validated suite’s stems on its buses, sample-locked, with no chart and no judgment. This is the “does the music itself work” check.</p>
+<pre><code class="language-bash">flint music play music/prototype.suite.toml --bars 8
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Flag</th><th>Default</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
 <tr><td><code>--bars &lt;n&gt;</code></td><td>(to the end)</td><td>Stop after this many bars</td></tr>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
 </tbody>
 </table>
 </div>
-<h2 id="flint-calibrate"><a class="header" href="#flint-calibrate"><code>flint calibrate</code></a></h2>
-<p>Tap-to-beat latency calibration. Plays the suite’s beat grid, collects the player’s taps, and writes the median offset to <code>logs/latency/calibration-*.toml</code>. Later <code>play-chart</code> sessions read the offset so judgment is measured against what the player heard, not what the clock said.</p>
-<pre><code class="language-bash">flint calibrate music/prototype.suite.toml --taps 24
+<h2 id="flint-music-calibrate"><a class="header" href="#flint-music-calibrate"><code>flint music calibrate</code></a></h2>
+<p>Tap-to-beat latency calibration. Plays the suite’s beat grid, collects the player’s taps, and writes the median offset to <code>logs/latency/calibration-*.toml</code>. Later <code>music chart play</code> sessions read the offset so judgment is measured against what the player heard, not what the clock said.</p>
+<pre><code class="language-bash">flint music calibrate music/prototype.suite.toml --taps 24
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -227,16 +245,16 @@ flint validate-suite music/prototype.suite.toml --chart music/prototype.chart.to
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
 <tr><td><code>--taps &lt;n&gt;</code></td><td><code>16</code></td><td>Number of taps to collect</td></tr>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
 </tbody>
 </table>
 </div>
-<h2 id="flint-play-chart"><a class="header" href="#flint-play-chart"><code>flint play-chart</code></a></h2>
+<h2 id="flint-music-chart-play"><a class="header" href="#flint-music-chart-play"><code>flint music chart play</code></a></h2>
 <p>Play a suite against its chart with live gamepad capture. This is the development harness for the whole reactive loop: coherence, the disintegration ladder, the seam and reintegration, the audio gradient and haptics. A gamepad is expected; input is captured on a dedicated 1 kHz thread using the XInput backend.</p>
-<pre><code class="language-bash">flint play-chart music/prototype.suite.toml --chart music/prototype.chart.toml
-flint play-chart music/prototype.suite.toml --chart music/prototype.chart.toml \
+<pre><code class="language-bash">flint music chart play music/prototype.suite.toml --chart music/prototype.chart.toml
+flint music chart play music/prototype.suite.toml --chart music/prototype.chart.toml \
   --window --record take_03 --ladder config/ladder.toml --input-map full
 </code></pre>
 <div class="table-wrapper">
@@ -245,7 +263,7 @@ flint play-chart music/prototype.suite.toml --chart music/prototype.chart.toml \
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
 <tr><td><code>--chart &lt;path&gt;</code></td><td>(required)</td><td>Beatmap chart for the suite</td></tr>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
 <tr><td><code>--bars &lt;n&gt;</code></td><td>(to the end)</td><td>Stop after this many bars</td></tr>
@@ -262,14 +280,14 @@ flint play-chart music/prototype.suite.toml --chart music/prototype.chart.toml \
 </table>
 </div>
 <p>If the input backend sees no gamepad the command warns loudly at startup rather than recording a silent session. The player’s debug keyboard fallback (arrows = lean, Space = pulse) applies only to <code>flint play</code> scenes with a <code>music_session</code> component, not to this command.</p>
-<h2 id="flint-replay-chart"><a class="header" href="#flint-replay-chart"><code>flint replay-chart</code></a></h2>
+<h2 id="flint-music-chart-replay"><a class="header" href="#flint-music-chart-replay"><code>flint music chart replay</code></a></h2>
 <p>Replay a recorded or synthetic session through judgment, fully headless. The same recording replayed twice produces the same judgment log, which is what makes the feel work reviewable.</p>
 <pre><code class="language-bash"># Reproduce a recorded take
-flint replay-chart music/prototype.suite.toml --chart music/prototype.chart.toml \
+flint music chart replay music/prototype.suite.toml --chart music/prototype.chart.toml \
   --session logs/sessions/take_03.session.jsonl
 
 # Synthetic player, 40 ms late on everything, with reactive audio rendered to WAV
-flint replay-chart music/prototype.suite.toml --chart music/prototype.chart.toml \
+flint music chart replay music/prototype.suite.toml --chart music/prototype.chart.toml \
   --synthetic late:40 --ladder config/ladder.toml --render out/late40.wav
 </code></pre>
 <div class="table-wrapper">
@@ -278,7 +296,7 @@ flint replay-chart music/prototype.suite.toml --chart music/prototype.chart.toml
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
 <tr><td><code>--chart &lt;path&gt;</code></td><td>(required)</td><td>Beatmap chart for the suite</td></tr>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
 <tr><td><code>--session &lt;path&gt;</code></td><td>(none)</td><td>Session file to replay. Conflicts with <code>--synthetic</code></td></tr>
@@ -293,11 +311,11 @@ flint replay-chart music/prototype.suite.toml --chart music/prototype.chart.toml
 </tbody>
 </table>
 </div>
-<h2 id="flint-render-suite"><a class="header" href="#flint-render-suite"><code>flint render-suite</code></a></h2>
-<p>Given a <code>*.goldens.toml</code> instead of a suite manifest, <code>render-suite</code> gates scenes against golden PNGs; see <a href="../guides/headless-rendering.html#golden-suites">Golden Suites</a>.</p>
+<h2 id="flint-music-render"><a class="header" href="#flint-music-render"><code>flint music render</code></a></h2>
+<p>Golden image suites (<code>*.goldens.toml</code>) have their own command, <code>flint goldens</code>; see <a href="../guides/headless-rendering.html#golden-suites">Golden Suites</a>. The flags below are the music suite’s only.</p>
 <p>Render a scripted suite session to a 32-bit float stereo WAV, offline and deterministic. The event script schedules bus gain, low-pass and detune changes on bars or beats, so a whole arrangement can be auditioned or diffed without playing it.</p>
-<pre><code class="language-bash">flint render-suite music/prototype.suite.toml --script music/intro.events.toml -o out/intro.wav
-flint render-suite music/prototype.suite.toml -o out/full.wav --duration-bars 32 --status-every beat
+<pre><code class="language-bash">flint music render music/prototype.suite.toml --script music/intro.events.toml -o out/intro.wav
+flint music render music/prototype.suite.toml -o out/full.wav --duration-bars 32 --status-every beat
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -305,8 +323,8 @@ flint render-suite music/prototype.suite.toml -o out/full.wav --duration-bars 32
 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest</td></tr>
-<tr><td><code>-o</code>, <code>--output &lt;path&gt;</code></td><td>(required for music)</td><td>Output WAV path</td></tr>
+<tr><td><code>&lt;manifest&gt;</code></td><td>(required)</td><td>Path to the suite manifest (<code>.suite.toml</code>)</td></tr>
+<tr><td><code>-o</code>, <code>--output &lt;path&gt;</code></td><td>(required)</td><td>Output WAV path</td></tr>
 <tr><td><code>--script &lt;path&gt;</code></td><td>(none)</td><td>Event script (<code>*.events.toml</code>) of scheduled bus changes and markers</td></tr>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Manifest path root</td></tr>
 <tr><td><code>--duration-bars &lt;n&gt;</code></td><td>length of the longest stem</td><td>Render this many bars. Conflicts with <code>--duration-seconds</code></td></tr>
@@ -316,10 +334,11 @@ flint render-suite music/prototype.suite.toml -o out/full.wav --duration-bars 32
 </tbody>
 </table>
 </div>
-<h2 id="flint-spike-rumble"><a class="header" href="#flint-spike-rumble"><code>flint spike-rumble</code></a></h2>
-<p>Fire the gamepad’s force-feedback motors, time the command paths, and write the report beside the audio-latency and input-granularity spikes in <code>logs/latency/</code>. Used to characterise a controller before enabling haptics.</p>
-<pre><code class="language-bash">flint spike-rumble
-flint spike-rumble --no-feel
+<h2 id="the-rumble-spike"><a class="header" href="#the-rumble-spike">The rumble spike</a></h2>
+<p>Fire the gamepad’s force-feedback motors, time the command paths, and write the report beside the audio-latency and input-granularity spikes in <code>logs/latency/</code>. Used to characterise a controller before enabling haptics (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0025-rumble-through-direct-xinput.md">ADR 0025</a>).</p>
+<p>It is an experiment rather than a tool a game needs, so since #709 it is an example program in <code>flint-input-capture</code>, run from the engine checkout (the old <code>spike-rumble</code> command, which ran it for one release, is gone since #1141):</p>
+<pre><code class="language-bash">cargo run -p flint-input-capture --example spike_rumble
+cargo run -p flint-input-capture --example spike_rumble -- --no-feel --base-dir path/to/game
 </code></pre>
 <div class="table-wrapper">
 <table>
@@ -328,7 +347,7 @@ flint spike-rumble --no-feel
 </thead>
 <tbody>
 <tr><td><code>--base-dir &lt;path&gt;</code></td><td>cwd</td><td>Directory whose <code>logs/latency/</code> receives the report</td></tr>
-<tr><td><code>--no-feel</code></td><td><code>false</code></td><td>Skip the operator-felt tick / thump / grind demo; timing only</td></tr>
+<tr><td><code>--no-feel</code></td><td>off</td><td>Skip the operator-felt tick / thump / grind demo; timing only</td></tr>
 </tbody>
 </table>
 </div>
@@ -341,7 +360,7 @@ flint spike-rumble --no-feel
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../formats/overview.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../cli-reference/environment.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -355,7 +374,7 @@ flint spike-rumble --no-feel
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../formats/overview.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../cli-reference/environment.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

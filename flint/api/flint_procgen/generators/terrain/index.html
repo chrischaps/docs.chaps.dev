@@ -1,0 +1,112 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="`terrain_v1`: a terrain spec’s heightmap and splat map, as a procgen generator (#1168)."><title>flint_procgen::generators::terrain - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_procgen" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module terrain</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../flint_procgen/index.html">flint_<wbr>procgen</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module terrain</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In flint_<wbr>procgen::<wbr>generators</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">flint_procgen</a>::<wbr><a href="../index.html">generators</a></div><h1>Module <span>terrain</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/flint_procgen/generators/terrain.rs.html#1-594">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p><code>terrain_v1</code>: a terrain spec’s heightmap and splat map, as a procgen
+generator (#1168).</p>
+<p>The maps are <code>flint_terrain::bake</code>’s, the one bake the terrain editor and
+<code>flint gen</code> run, so this generator adds nothing to what a terrain looks
+like: it puts terrain inside the procgen system, where the parameter
+schema, <code>flint gen --describe</code>, <code>--register</code>, <code>--validate</code>, the disk
+cache and the AI steps already are.</p>
+<p><strong>Two spellings of one spec.</strong> A <code>.terrain.toml</code> (the terrain editor’s
+file: <code>[meta]</code>, <code>[seed]</code>, <code>[geometry]</code>, <code>[[height_layers]]</code>,
+<code>[[splat_rules]]</code>, <code>[textures]</code>, <code>[grass]</code>) loads as a <code>terrain_v1</code>
+<a href="../../struct.ProcGenSpec.html" title="struct flint_procgen::ProcGenSpec"><code>ProcGenSpec</code></a> through <a href="fn.from_terrain_toml.html" title="fn flint_procgen::generators::terrain::from_terrain_toml"><code>from_terrain_toml</code></a>: <code>[meta]</code> and <code>[seed]</code> stay
+where they are and every other table moves under <code>[params]</code>. A
+<code>*.procgen.toml</code> with <code>generator = "terrain_v1"</code> is written that way
+already. <a href="fn.terrain_spec.html" title="fn flint_procgen::generators::terrain::terrain_spec"><code>terrain_spec</code></a> maps either back to the <code>TerrainSpec</code> the bake
+takes.</p>
+<p><strong>The output</strong> is an image set of two: the heightmap as 16-bit grey
+(<a href="../../enum.PixelFormat.html" title="enum flint_procgen::PixelFormat"><code>PixelFormat::L16</code></a>, the samples
+[<code>flint_terrain::height_samples</code>] makes, so its PNG is
+<code>flint_terrain::encode_heightmap_png</code>’s byte for byte) with
+<a href="../../enum.ChannelSemantics.html#variant.Height" title="variant flint_procgen::ChannelSemantics::Height"><code>ChannelSemantics::Height</code></a>, then the RGBA8 splat map with
+<a href="../../enum.ChannelSemantics.html#variant.Splat" title="variant flint_procgen::ChannelSemantics::Splat"><code>ChannelSemantics::Splat</code></a>. <code>flint gen</code> writes them as <code>&lt;stem&gt;_height.png</code>
+and <code>&lt;stem&gt;_splat.png</code>.</p>
+<p><code>[textures]</code> and <code>[grass]</code> are the terrain component’s, not the bake’s:
+the schema describes them, so a typo in them is still reported, but
+nothing here reads them.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.TerrainGenerator.html" title="struct flint_procgen::generators::terrain::TerrainGenerator">Terrain<wbr>Generator</a></dt><dd>The terrain generator. See the module docs.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.TERRAIN_GENERATOR.html" title="constant flint_procgen::generators::terrain::TERRAIN_GENERATOR">TERRAIN_<wbr>GENERATOR</a></dt><dd>The generator’s registered name.</dd><dt><a class="constant" href="constant.TERRAIN_SUFFIX.html" title="constant flint_procgen::generators::terrain::TERRAIN_SUFFIX">TERRAIN_<wbr>SUFFIX</a></dt><dd>The ending of a terrain editor’s spec file.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.check_terrain_toml.html" title="fn flint_procgen::generators::terrain::check_terrain_toml">check_<wbr>terrain_<wbr>toml</a></dt><dd>Everything <code>flint gen</code> would say of a <code>.terrain.toml</code>’s params: each key
+the bake won’t read and each value it can’t use, by path. What the
+terrain editor shows in its status bar, so the two say the same.</dd><dt><a class="fn" href="fn.from_terrain_toml.html" title="fn flint_procgen::generators::terrain::from_terrain_toml">from_<wbr>terrain_<wbr>toml</a></dt><dd>A <code>.terrain.toml</code>’s text as a <code>terrain_v1</code> spec: <code>[meta]</code> and <code>[seed]</code>
+as a procgen spec has them (a terrain spec’s seed defaults to fixed 42,
+its version to 1.0.0), every other top-level key under <code>[params]</code>, where
+the schema reports any it doesn’t know.</dd><dt><a class="fn" href="fn.is_terrain_spec.html" title="fn flint_procgen::generators::terrain::is_terrain_spec">is_<wbr>terrain_<wbr>spec</a></dt><dd>Whether <code>path</code> names a terrain editor’s spec (<code>x.terrain.toml</code>).</dd><dt><a class="fn" href="fn.param_schema.html" title="fn flint_procgen::generators::terrain::param_schema">param_<wbr>schema</a></dt><dd><code>terrain_v1</code>’s parameter schema: the terrain format’s tables, every key
+with its default and range.</dd><dt><a class="fn" href="fn.terrain_spec.html" title="fn flint_procgen::generators::terrain::terrain_spec">terrain_<wbr>spec</a></dt><dd>The <code>TerrainSpec</code> a <code>terrain_v1</code> spec bakes: its params’ tables under the
+terrain format’s own names, with <code>seed</code> as its fixed seed. A value the
+terrain types can’t hold (a wrong type, an unknown <code>op</code>) is
+<a href="../../enum.ProcGenError.html#variant.InvalidParameter" title="variant flint_procgen::ProcGenError::InvalidParameter"><code>ProcGenError::InvalidParameter</code></a>; <a href="../../params/fn.validate_params.html" title="fn flint_procgen::params::validate_params"><code>crate::validate_params</code></a> names the
+same problems by path first.</dd></dl></section></div></main></body></html>

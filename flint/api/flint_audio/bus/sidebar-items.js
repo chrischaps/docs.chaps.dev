@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LOWPASS_MIN","LOWPASS_OPEN","MAIN","MANIFEST_TABLE"],"fn":["clamp_lowpass"],"struct":["Bus","BusDecl","Buses","Duck"]};

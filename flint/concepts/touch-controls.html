@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="on-screen-touch-controls"><a class="header" href="#on-screen-touch-controls">On-Screen Touch Controls</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>A phone has no keyboard and no gamepad. A game whose actions are bound only to keys can still be played on one: add a <code>[touch_controls]</code> block to its input config and the engine draws a virtual stick, buttons and a menu button, and turns a drag on the screen into mouse-look.</p>
 <p><img src="../images/touch-controls-tavern.png" alt="Two thumbs in the tavern: the stick pushed forward, JUMP held"></p>
 <h2 id="why-the-engine-draws-them"><a class="header" href="#why-the-engine-draws-them">Why the engine draws them</a></h2>
@@ -233,9 +236,9 @@ sensitivity = 2.0                  # mouse counts per point of finger travel
 action = "pause"                   # default
 anchor = "top_right"               # default
 </code></pre>
-<p><code>demo/input_touch.toml</code> is this block for the first-person demos:</p>
-<pre><code class="language-bash">cargo run --bin flint-player -- demo/phase4_runtime.scene.toml --schemas schemas \
-  --input-config demo/input_touch.toml --touch-controls always
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/input_touch.toml"><code>flint-examples/input_touch.toml</code></a> is this block for the first-person demos:</p>
+<pre><code class="language-bash">cargo run --bin flint-player -- flint-examples/phase4_runtime.scene.toml \
+  --input-config flint-examples/input_touch.toml --touch-controls always
 </code></pre>
 <h3 id="sticks"><a class="header" href="#sticks">Sticks</a></h3>
 <p>A stick’s deflection is x right and y <strong>up</strong>, each in <code>[-1, 1]</code>, with the deadzone cut out and the rest rescaled to start at 0, clamped to the unit circle. Direction actions read their side’s share (<code>up</code> reads <code>max(y, 0)</code>); a <code>button</code> action is pressed from 0.5, so a diagonal push presses two. Axis actions (<code>x</code>, <code>y</code>) add the signed value to the action’s other bindings.</p>
@@ -278,6 +281,8 @@ egui ──► extensions ──► InputState: in the look region? turn the vie
 </thead>
 <tbody>
 <tr><td><code>touch_controls_visible()</code></td><td><code>bool</code></td><td>Whether the controls are on screen now</td></tr>
+<tr><td><code>is_touch_device()</code></td><td><code>bool</code></td><td>Whether the device is touch-first (a web page whose main pointer is a finger, <code>pointer: coarse</code>, or Android), from the first frame, before any finger has landed. A title screen can show tap hints and size rows for a thumb up front</td></tr>
+<tr><td><code>safe_area()</code></td><td><code>Map</code></td><td><code>#{ left, top, right, bottom }</code>: the safe-area insets in points (the space of <code>screen_width()</code> and <code>draw_*</code>), the same ones the controls keep inside. Zeros where there are none, as on every desktop</td></tr>
 <tr><td><code>set_touch_controls(enabled)</code></td><td></td><td><code>false</code> puts the controls away, <code>true</code> brings them back. While away they hold no fingers and every touch reaches the game, so a menu’s rows can be tapped where a floating stick would take them. Applied after the frame’s scripts; it lasts across scene changes, like <code>set_cursor_captured</code></td></tr>
 </tbody>
 </table>
@@ -285,7 +290,7 @@ egui ──► extensions ──► InputState: in the look region? turn the vie
 <p>Flint Kart’s menu scene calls <code>set_touch_controls(false)</code> on entering, and its race HUD brings them out while racing and puts them away under the pause and finish menus:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
-</span>let want = if current_state() != "paused" &amp;&amp; !finish_menu_active { 1 } else { 0 };
+</span>let want = if get_current_state() != "paused" &amp;&amp; !finish_menu_active { 1 } else { 0 };
 if want != touch_controls_out {
     set_touch_controls(want == 1);
     touch_controls_out = want;

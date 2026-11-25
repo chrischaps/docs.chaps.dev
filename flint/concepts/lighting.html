@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="lighting"><a class="header" href="#lighting">Lighting</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Lights in Flint are ordinary entities with a <code>light</code> component. The renderer reads them every frame, sorts them by name so the shadow-casting sun is stable across reloads, and feeds them to the PBR shader alongside a set of scene-wide shading levers authored in the <code>[environment]</code> block. This page owns all of that: the light component, cascaded and contact-hardening shadows, area lights, and the “clay look” levers.</p>
 <h2 id="the-light-component"><a class="header" href="#the-light-component">The Light Component</a></h2>
 <pre><code class="language-toml">[entities.sun.light]
@@ -197,45 +200,84 @@ source_radius = 0.15               # meters; softens the specular hotspot
 
 [entities.spot.light]
 type = "spot"
-direction = [0.0, -1.0, 0.0]
+direction = [0.0, -1.0, 0.0]       # the way it shines; leave it out to follow the entity's rotation
 color = [1.0, 1.0, 1.0]
 intensity = 20.0
 range = 15.0
-inner_angle = 0.3                  # radians
-outer_angle = 0.5
+inner_angle_deg = 17               # degrees, like every other angle in a scene
+outer_angle_deg = 28
 source_radius = 0.1
 </code></pre>
 <p>Point and spot lights sit at their entity’s world position, so they follow transform hierarchies and animation like any other entity. Directional lights ignore position.</p>
+<p><strong>Direction follows rotation when it isn’t written</strong> (#682). A light with no <code>direction</code> shines down its entity’s own -Y axis, turned by the entity’s rotation and every parent’s: a spot light under a hand, a car or a swinging lamp turns with it. Unturned, a spot points straight down and a directional light is a sun overhead. A <code>direction</code> that is written is world space and stays put whatever the entity does, as it always has. <a href="https://github.com/chrischaps/flint-examples/blob/main/swinging_lamp.scene.toml"><code>flint-examples/swinging_lamp.scene.toml</code></a> hangs a lamp on an arm a script swings, and its beam sweeps the yard with it.</p>
+<pre><code class="language-toml">[entities.arm.transform]
+position = [0, 4, 0]
+rotation = [0, 0, 40]              # degrees: the beam swings toward +x
+
+[entities.torch]
+parent = "arm"
+
+[entities.torch.light]
+type = "spot"                      # no direction: it shines down the arm's -Y
+intensity = 40
+range = 14
+inner_angle_deg = 14
+outer_angle_deg = 23
+</code></pre>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Field</th><th>Applies to</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>type</code></td><td>all</td><td>string</td><td><code>"directional"</code></td><td><code>directional</code>, <code>point</code> or <code>spot</code></td></tr>
+<tr><td><code>type</code></td><td>all</td><td>string</td><td>directional, warned</td><td><code>directional</code>, <code>point</code> or <code>spot</code>. Any other value lights nothing and says so by entity name; left out, the light is directional and that is said once too</td></tr>
 <tr><td><code>color</code></td><td>all</td><td>[f32; 3]</td><td><code>[1, 1, 1]</code></td><td>Linear RGB</td></tr>
 <tr><td><code>intensity</code></td><td>all</td><td>f32</td><td><code>1.0</code></td><td>Radiance multiplier</td></tr>
-<tr><td><code>direction</code></td><td>directional, spot</td><td>[f32; 3]</td><td><code>[0, -1, 0]</code></td><td>For directional lights this points <strong>toward</strong> the light; for spots it is the cone axis</td></tr>
-<tr><td><code>angular_size</code></td><td>directional</td><td>f32</td><td><code>0.0</code></td><td>Apparent size of the source in degrees (sun about 0.5, softbox 2–5). 0 keeps hard 3x3 PCF shadows (ADR 0056)</td></tr>
+<tr><td><code>direction</code></td><td>directional, spot</td><td>[f32; 3]</td><td>the entity’s -Y, turned</td><td>World space. For directional lights this points <strong>toward</strong> the light; for spots it is the cone axis, the way the light shines. Unset: the light shines down its entity’s own -Y and turns with it (above)</td></tr>
+<tr><td><code>angular_size</code></td><td>directional</td><td>f32</td><td><code>0.0</code></td><td>Apparent size of the source in degrees (sun about 0.5, softbox 2–5). 0 keeps hard 3x3 PCF shadows (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0056-source-radius-area-lights.md">ADR 0056</a>)</td></tr>
 <tr><td><code>range</code> (alias <code>radius</code>)</td><td>point, spot</td><td>f32</td><td><code>10.0</code></td><td>Falloff distance in world units</td></tr>
-<tr><td><code>source_radius</code></td><td>point, spot</td><td>f32</td><td><code>0.0</code></td><td>Physical radius of the emitter in meters; 0 = punctual (ADR 0056)</td></tr>
-<tr><td><code>inner_angle</code></td><td>spot</td><td>f32</td><td><code>0.3</code></td><td>Full-intensity cone half-angle, radians</td></tr>
-<tr><td><code>outer_angle</code></td><td>spot</td><td>f32</td><td><code>0.5</code></td><td>Cone edge half-angle, radians</td></tr>
+<tr><td><code>source_radius</code></td><td>point, spot</td><td>f32</td><td><code>0.0</code></td><td>Physical radius of the emitter in meters; 0 = punctual (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0056-source-radius-area-lights.md">ADR 0056</a>)</td></tr>
+<tr><td><code>inner_angle_deg</code></td><td>spot</td><td>f32</td><td>about 17.2</td><td>Full-intensity cone half-angle, degrees (0 to 90). Wins over <code>inner_angle</code></td></tr>
+<tr><td><code>outer_angle_deg</code></td><td>spot</td><td>f32</td><td>about 28.6</td><td>Cone edge half-angle, degrees (0 to 90). Wins over <code>outer_angle</code></td></tr>
+<tr><td><code>inner_angle</code></td><td>spot</td><td>f32</td><td><code>0.3</code></td><td>The older form, radians; read when <code>inner_angle_deg</code> is unset</td></tr>
+<tr><td><code>outer_angle</code></td><td>spot</td><td>f32</td><td><code>0.5</code></td><td>The older form, radians; read when <code>outer_angle_deg</code> is unset</td></tr>
+<tr><td><code>cast_shadows</code></td><td>spot, point</td><td>bool</td><td><code>false</code></td><td>The light casts a shadow from a shadow map of its own (a cube of six for a point light), softened by <code>source_radius</code>; one spot and one point light cast, the first of each by name that asks (<a href="#spot-light-shadows">Spot light shadows</a>, <a href="#point-light-shadows">Point light shadows</a>)</td></tr>
 <tr><td><code>volumetric_intensity</code></td><td>directional</td><td>f32</td><td><code>0.0</code></td><td>God-ray strength for this light; see <a href="post-processing.html#volumetric-lighting-god-rays">Post-Processing</a></td></tr>
 <tr><td><code>volumetric_color</code></td><td>directional</td><td>[f32; 3]</td><td>light color</td><td>Tint of the shafts</td></tr>
 </tbody>
 </table>
 </div>
-<p>There is no <code>light.toml</code> in <code>schemas/components</code>; the renderer reads these keys straight from the component table, so <code>flint validate</code> will not catch a typo in a light field. Scenes that need a schema can add one in their own <code>schemas/</code> layer.</p>
-<p>Limits: the shader takes a fixed number of directional, point and spot lights. Only one directional light casts cascaded shadows: the one with the highest <code>intensity</code>, with entity-name order breaking ties (ADR 0045), so a fill light can never steal the sun’s shadows because of how it was named. If no scene light exists at all, the renderer falls back to a built-in warm key light and cool fill.</p>
+<p>The same fields are the engine’s <code>light</code> schema (<code>schemas/components/light.toml</code>), so <code>flint schema light</code> prints them from a terminal, with each fallback in its description. Only <code>color</code> and <code>intensity</code> carry a schema default: a default is written into the component at load, so <code>range</code> given one would beat an authored <code>radius</code>, and <code>type</code> given one would hide a light that forgot it.</p>
+<h3 id="angles-are-degrees"><a class="header" href="#angles-are-degrees">Angles are degrees</a></h3>
+<p>Every angle a scene writes is in degrees: transforms, joints, a directional light’s <code>angular_size</code>, and a spot’s cone as <code>inner_angle_deg</code> and <code>outer_angle_deg</code> (#682). The radian keys <code>inner_angle</code> and <code>outer_angle</code> are the older spelling and still read exactly as before, so no scene changes its look; write the <code>_deg</code> keys in anything new. Where both are written the degrees win, and the light says so once (<code>two-forms</code>). A radian key holding more than a quarter turn (1.5708) is almost surely degrees in the wrong key: <code>flint validate</code> reports it as out of range, and the renderer says which key to use:</p>
+<pre><code class="language-text">WARN warning[out-of-range] entity 'torch' light.outer_angle: 30 is past a quarter turn, and `outer_angle` is in radians (for 30 degrees, write `outer_angle_deg = 30`)
+</code></pre>
+<h3 id="when-a-light-cant-be-drawn"><a class="header" href="#when-a-light-cant-be-drawn">When a light can’t be drawn</a></h3>
+<p>The renderer reads each light through a typed view (<a href="schemas.html#diagnostics-while-the-game-runs">Diagnostics while the game runs</a>), so what it can’t use is said once per entity, by name, with the reason, and not just at load: a <code>type</code> a script sets is checked too.</p>
+<pre><code class="language-text">WARN error[bad-enum-value] entity 'lamp' light.type: "spott" is not a light type, so this light is off (did you mean `spot`? a light is directional, point or spot)
+WARN 1 light entity but none the renderer can use: the built-in key and fill light the scene (each light's problem is above)
+WARN warning[light-cap] entity 'lamp_01' component 'light': the shader takes 16 point lights, the nearest the camera, and this one is not among them; it is off while it isn't (fewer point lights, or merge near ones into one stronger light)
+</code></pre>
+<p>The second line matters most: a scene whose only light is misspelled used to come out lit by the built-in pair with nothing said, which looks like a working scene.</p>
+<p><strong>A light is the <code>light</code> table and no other.</strong> Nothing reads <code>[entities.sun.directional_light]</code> or <code>[entities.lamp.point_light]</code>: a scene whose only lights are spelled that way is lit by the built-in key and fill described below, and looks plausible enough that the mistake can live for a long time (about forty of the engine’s own examples carried it until #681). To turn one into a real light, name the table <code>light</code>, add <code>type = "directional"</code>, and check <code>direction</code>: it points <em>toward</em> the light, so a sun written as the way its rays travel, <code>[-0.5, -0.6, -0.3]</code>, becomes <code>[0.5, 0.6, 0.3]</code>.</p>
+<p>Limits: the shader takes 4 directional, 16 point and 8 spot lights. Past that, it keeps the strongest directional lights by <code>intensity</code>, and the point and spot lights <strong>nearest the camera</strong>, chosen again each frame (and for each <a href="comic-panels.html">comic panel</a>’s camera), so a street of lamps lights the stretch you’re looking at; each light left out is named once a scene (<code>light-cap</code>, above). Under the cap every light is drawn in name order, exactly as before. Only one directional light casts cascaded shadows: the one with the highest <code>intensity</code>, with entity-name order breaking ties (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0045-deterministic-shadow-caster-order.md">ADR 0045</a>), so a fill light can never steal the sun’s shadows because of how it was named. If no scene light exists at all, the renderer falls back to a built-in warm key light and cool fill, unless the scene says <code>default_lights = false</code> in <a href="#the-environment-block"><code>[environment]</code></a>.</p>
+<h3 id="grass-and-water"><a class="header" href="#grass-and-water">Grass and water</a></h3>
+<p>Point and spot lights reach <a href="grass-ground.html">grass</a> and the <a href="ocean.html">ocean</a> as they reach meshes and terrain (#1048): a lantern in a meadow lights the blades around it, and a lamp over a harbour lays its light on the water. Before, both shaders read only the sun, so the pool of a lamp stopped at the grass line and the waterline. Each takes the same falloff, <code>source_radius</code> distance, cone and casting spot’s shadow as a mesh, and shades in its own look:</p>
+<ul>
+<li><strong>Grass</strong>: a wrapped diffuse (light from low beside a blade still reaches it, as light through a blade would), divided by pi like the ground’s, so a pool runs on from the ground into the grass at the brightness it has on the ground, plus the glow of tips with the lamp behind them, as the sun’s backlight does.</li>
+<li><strong>Water</strong>: the sun’s cel glint from each lamp, inside a wider band of the lamp’s colour, so its reflection breaks into a streak of hard sparkles on the swell; the lamp’s light scattered in the surface (the water’s own colour, foam brightest) and glowing through the wave flanks facing the eye. The glint is weighted by Fresnel, as the sun’s is, and laid over the sky’s reflection.</li>
+</ul>
+<p>With no point or spot light in a scene, grass and water draw exactly what they drew before. <a href="https://github.com/chrischaps/flint-examples/blob/main/woozy_grove_grass.scene.toml"><code>flint-examples/woozy_grove_grass.scene.toml</code></a>’s lantern now lights the grass under it.</p>
 <h2 id="area-lights"><a class="header" href="#area-lights">Area Lights</a></h2>
-<p><code>source_radius</code> on point and spot lights, and <code>angular_size</code> on directional lights, turn punctual lights into small area sources (ADR 0056). The specular lobe uses the representative-point approximation: effective roughness widens by <code>source_radius / (2 * distance)</code> and shading distance never falls inside the source, so the hotspot on a glossy floor becomes a soft disc instead of a pinprick. Diffuse lighting is unaffected. A value of 0 takes the original code path exactly.</p>
+<p><code>source_radius</code> on point and spot lights, and <code>angular_size</code> on directional lights, turn punctual lights into small area sources (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0056-source-radius-area-lights.md">ADR 0056</a>). The specular lobe uses the representative-point approximation: effective roughness widens by <code>source_radius / (2 * distance)</code> and shading distance never falls inside the source, so the hotspot on a glossy floor becomes a soft disc instead of a pinprick. Diffuse lighting is unaffected. A value of 0 takes the original code path exactly.</p>
 <h2 id="shadows"><a class="header" href="#shadows">Shadows</a></h2>
-<p>Directional lights cast shadows through cascaded shadow maps: several cascades cover increasing distance bands from the camera, giving crisp shadows nearby and broad coverage far away. Shadows can be disabled per launch with <code>--no-shadows</code>, and toggled at runtime in the Rendering &amp; Effects menu (F4).</p>
-<p><strong>Resolution.</strong> <code>--shadow-resolution</code> defaults to 2048 texels per cascade. Before ADR 0049 the shader hardcoded a 1/2048 texel size, so any other resolution filtered incorrectly and the flag was effectively decorative. The texel size is now uploaded with the cascade uniforms, so 512, 1024 and 4096 are real choices; the F4 menu’s Shadows section rebuilds the shadow pass when you pick one.</p>
-<p><strong>Contact hardening (PCSS).</strong> When the shadow-casting directional light has a non-zero <code>angular_size</code>, the shader switches from a fixed 3x3 PCF kernel to percentage-closer soft shadows (ADR 0057): a Vogel-disk blocker search estimates the average occluder depth, the penumbra width grows with the occluder-to-receiver distance and <code>tan(angular_size)</code>, and the filter kernel is sized to match. Shadows are sharp where an object touches the ground and soften as it lifts away. <code>angular_size = 0</code> takes the legacy PCF path verbatim, which keeps existing renders byte-identical.</p>
+<p>Directional lights cast shadows through cascaded shadow maps: several cascades cover increasing distance bands from the camera, giving crisp shadows nearby and broad coverage far away. One spot light can cast too (<a href="#spot-light-shadows">below</a>). Shadows can be disabled per launch with <code>--no-shadows</code>, toggled at runtime in the Rendering &amp; Effects menu (F4), and turned off for a whole scene with <code>[environment] shadows = false</code> (below).</p>
+<p><strong>A dark sun casts nothing.</strong> When the shadow-casting directional light has <code>intensity = 0</code> (and no <code>volumetric_intensity</code>, whose god rays read the maps), or there is no directional light at all, the shadow pass is skipped with every caster in it (#627). Nothing it drew could have darkened a pixel, so the frame is byte-identical; the stats line’s <code>in shadows</code> reads 0. The tavern with its sun at 0 went from 166,884 shadow triangles a frame to 0.</p>
+<p><strong>Resolution.</strong> <code>--shadow-resolution</code> defaults to 2048 texels per cascade. Before <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0049-upload-shadow-texel-size-per-resolution.md">ADR 0049</a> the shader hardcoded a 1/2048 texel size, so any other resolution filtered incorrectly and the flag was effectively decorative. The texel size is now uploaded with the cascade uniforms, so 512, 1024 and 4096 are real choices; the F4 menu’s Shadows section rebuilds the shadow pass when you pick one.</p>
+<p><strong>Contact hardening (PCSS).</strong> When the shadow-casting directional light has a non-zero <code>angular_size</code>, the shader switches from a fixed 3x3 PCF kernel to percentage-closer soft shadows (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0057-pcss-contact-hardening-shadows.md">ADR 0057</a>): a Vogel-disk blocker search estimates the average occluder depth, the penumbra width grows with the occluder-to-receiver distance and <code>tan(angular_size)</code>, and the filter kernel is sized to match. Shadows are sharp where an object touches the ground and soften as it lifts away. <code>angular_size = 0</code> takes the legacy PCF path verbatim, which keeps existing renders byte-identical.</p>
 <p><strong>Skinned casters.</strong> Skinned meshes cast shadows through a dedicated <code>vs_skinned_shadow</code> entry point that applies bone transforms before the depth write.</p>
-<p><strong>Turning casting off.</strong> Every mesh casts by default, transparent ones included: the shadow pass writes depth only, so a sheet at <code>opacity = 0.02</code> casts as dark a shadow as a wall. Set <strong><code>material.cast_shadows = false</code></strong> (ADR 0100) on anything that shouldn’t, like mist, glass, spray or a smoke card:</p>
+<p><strong>One lighting for every surface.</strong> Meshes, skinned meshes and terrain shade through the same BRDF and the same loop over the scene’s lights (#738), so everything on this page applies to all three alike: area lights, the clay levers below, the cascades’ normal offset, the spot’s shadow. The ocean takes the same cascades, PCSS included, with no normal offset; grass and the god rays read the same light uniforms. Until #738 each shader had its own copy and they had drifted: skinned characters ignored <code>diffuse_wrap</code>, <code>oren_nayar</code>, sheen and <code>source_radius</code>, terrain ignored all of those and took its shadows without the normal offset, and the ocean’s shadows stayed hard under a sun with an <code>angular_size</code>.</p>
+<p><strong>Turning casting off.</strong> Every mesh casts by default, transparent ones included: the shadow pass writes depth only, so a sheet at <code>opacity = 0.02</code> casts as dark a shadow as a wall. Set <strong><code>material.cast_shadows = false</code></strong> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0100-entity-can-opt-out-of-shadows.md">ADR 0100</a>) on anything that shouldn’t, like mist, glass, spray or a smoke card:</p>
 <pre><code class="language-toml">[entities.valley_mist.material]
 opacity = 0.3
 cast_shadows = false
@@ -244,6 +286,59 @@ cast_shadows = false
 <li><strong>Where it applies:</strong> imported, runtime, skinned and procedural (<code>bounds</code>) meshes, opaque or transparent. An entity with no value of its own takes its parent’s, so a GLB expanded into child nodes stops casting as one.</li>
 <li><strong>It’s read every frame</strong>, so a script or extension can turn it on and off. It costs nothing: the draw just stays out of the cascades. The mesh still takes shadows from everything else.</li>
 <li><strong>Terrain and grass</strong> don’t read it: terrain chunks always cast, and grass casts into the two nearest cascades.</li>
+</ul>
+<h3 id="spot-light-shadows"><a class="header" href="#spot-light-shadows">Spot light shadows</a></h3>
+<p>A spot light with <strong><code>cast_shadows = true</code></strong> casts a shadow of its own (#504, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0124-one-spot-shadow-as-a-layer-of-the-shadow-map-array.md">ADR 0124</a>). It is the case the cascades can’t serve: one key light over one subject on a dark floor. A sun placed along the key to get its shadow floods the whole floor and erases the pool the key makes; the spot’s own shadow keeps the pool and gives the subject its contact with the ground.</p>
+<pre><code class="language-toml">[entities.key.transform]
+position = [0.6, 4.2, 1.4]
+
+[entities.key.light]
+type = "spot"
+direction = [-0.14, -1.0, -0.33]
+intensity = 34.0
+range = 9.0
+outer_angle_deg = 34.0
+source_radius = 0.3      # softens the shadow: sharp at contact, wider as caster and floor part
+cast_shadows = true
+</code></pre>
+<p><img src="../images/spot-shadow.png" alt="A figure and a floating ball under one spot light, each with its own shadow"></p>
+<p><em><a href="https://github.com/chrischaps/flint-examples/blob/main/spot_shadow.scene.toml"><code>flint-examples/spot_shadow.scene.toml</code></a>: the only light is the spot. The figure’s feet meet their shadow; the ball, a metre up, casts a wider and softer one.</em></p>
+<ul>
+<li><strong>One spot casts</strong>: the first by entity name that asks. Another spot that asks lights without a shadow and says so once (<code>shadow-cap</code>). It must be among the 8 spots the frame draws, and give light.</li>
+<li><strong>It works with or without a sun.</strong> The spot’s map is the last layer of the cascades’ texture, drawn from the light down its axis out to its <code>range</code>, and covering its cone up to 80 degrees from the axis. A wider cone is shadowed out to 80 degrees and lit past it.</li>
+<li><strong>Softness is <code>source_radius</code></strong>, the size of the lamp in metres, as <code>angular_size</code> is the sun’s: a blocker search finds how far the caster is from what it shadows, and the penumbra widens with that gap (PCSS). The kernel turns a little each pixel, so its edge is a fine grain rather than rings. <code>source_radius = 0</code> is a hard 3x3 PCF shadow.</li>
+<li><strong>What it shadows</strong>: meshes, skinned meshes, terrain, grass and the ocean receive it (grass and water since #1048, <a href="#grass-and-water">Grass and water</a>); grass doesn’t cast into it.</li>
+<li><strong>Off</strong> the same ways as every shadow: <code>--no-shadows</code>, F4, <code>[environment] shadows = false</code>, the quality tier’s <code>shadows</code>. <code>material.cast_shadows = false</code> keeps a mesh out of the spot’s map as it does out of the cascades.</li>
+<li><strong>Cost</strong>: one more depth pass over the casters in the spot’s view, the filter on the pixels the spot lights (it is skipped outside the cone and past <code>range</code>), and one more layer of the texture (16 MB at the default 2048 texels, allocated whether or not a scene uses it). <a href="https://github.com/chrischaps/flint-examples/blob/main/spot_shadow.scene.toml"><code>flint-examples/spot_shadow.scene.toml</code></a> at 1920 x 1080 on an RTX 4070 (debug build, <code>--gpu-time 240</code>, p50): the depth pass 0.024 ms, the scene pass 0.075 ms without the shadow and 0.316 ms with it, so about 0.26 ms a frame. A scene with no spot asking draws exactly what it drew before.</li>
+<li><strong>Point lights cast too</strong>, from a cube (<a href="#point-light-shadows">Point light shadows</a>, next). The strongest directional light casts the cascades whatever <code>cast_shadows</code> says, and a <code>false</code> on it is said once.</li>
+</ul>
+<h3 id="point-light-shadows"><a class="header" href="#point-light-shadows">Point light shadows</a></h3>
+<p>A point light with <strong><code>cast_shadows = true</code></strong> casts a shadow every way at once (#1112, <a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0132-one-point-light-shadow-as-a-cube-atlas-layer.md">ADR 0132</a>): a lantern on a table throws the table’s shadow onto the floor on every side of it, and the cup beside the lantern throws its own across the tabletop. A spot can’t stand in for that: whatever falls outside its cone goes unlit.</p>
+<pre><code class="language-toml">[entities.lantern_light.transform]
+position = [0.0, 0.94, 0.0]
+
+[entities.lantern_light.light]
+type = "point"
+color = [1.0, 0.72, 0.42]
+intensity = 9.0
+range = 9.0
+source_radius = 0.03     # a small flame: sharp near what casts, softer further off
+cast_shadows = true
+
+# The lantern's own glass and cap would shadow the whole room: keep them out
+[entities.lantern_cap.material]
+cast_shadows = false
+</code></pre>
+<p><img src="../images/point-shadow.png" alt="A lantern on a table, its light thrown onto the floor everywhere but under the table, and a cup’s shadow across the top"></p>
+<p><em>A lantern on a table, with and without <code>cast_shadows</code>: the table top hides the floor around it on every side; the stool, in the table’s shadow line, goes dark; the crate’s top, just outside it, stays lit.</em></p>
+<ul>
+<li><strong>One point light casts</strong>: the first by entity name that asks. Another point light that asks lights without a shadow and says so once (<code>shadow-cap</code>). It is a budget of its own: one spot and one point light can both cast. It must be among the 16 point lights the frame draws, and give light.</li>
+<li><strong>The lamp’s own body casts too.</strong> A light inside a mesh (a lantern’s glass, a bulb’s shade) is shadowed by it everywhere. Give those parts <code>material.cast_shadows = false</code>; what’s within a few centimetres of the light (its near plane, <code>range * 0.004</code>, at least 2 cm) is never drawn into the map.</li>
+<li><strong>Six faces in one layer.</strong> The map is a cube, one perspective down each axis out to the light’s <code>range</code>, laid side by side in one more layer of the shadow texture, each face a third of <code>shadow_resolution</code> wide (682 texels at the default 2048). Each face reaches a little past its quarter turn, so a soft shadow that crosses from one face to the next has no seam.</li>
+<li><strong>Softness is <code>source_radius</code></strong>, as for a spot: PCSS, the kernel turned a little each pixel; <code>0</code> is a hard 3x3 PCF shadow.</li>
+<li><strong>What it shadows</strong>: meshes, skinned meshes, terrain, grass and the ocean receive it; grass doesn’t cast into it.</li>
+<li><strong>Off</strong> the same ways as every shadow: <code>--no-shadows</code>, F4, <code>[environment] shadows = false</code>, the quality tier’s <code>shadows</code>.</li>
+<li><strong>Cost</strong>: one more pass over the casters near the lamp, each drawn once for each face it falls in, the filter on the pixels inside the light’s <code>range</code>, and one more layer of the texture (16 MB at the default 2048 texels, allocated whether or not a scene uses it). The lantern above at 1920 x 1080 on an RTX 4070 (debug build, <code>--gpu-time 240</code>, p50): the depth pass 0.011 ms, the scene pass 0.089 ms without the shadow and 0.518 ms with it, about 0.43 ms a frame, since every pixel is within the lamp’s <code>range</code> (a spot’s filter runs only inside its cone). A scene with no point light asking draws exactly what it drew before.</li>
 </ul>
 <h2 id="the-environment-block"><a class="header" href="#the-environment-block">The <code>[environment]</code> Block</a></h2>
 <p>Scene-wide shading lives in <code>[environment]</code>, next to the skybox path. Every lever here follows the same convention: absent or zero means the exact original shading, so scenes that never set them look the way they always did.</p>
@@ -266,17 +361,35 @@ sheen_strength = 0.15
 <tr><td><code>ambient_sky</code></td><td>[f32; 3]</td><td><code>[0.12, 0.13, 0.18]</code></td><td>Hemisphere ambient, upper half (linear RGB)</td></tr>
 <tr><td><code>ambient_ground</code></td><td>[f32; 3]</td><td><code>[0.06, 0.05, 0.04]</code></td><td>Hemisphere ambient, lower half</td></tr>
 <tr><td><code>diffuse_wrap</code></td><td>f32</td><td><code>0.0</code></td><td>Softens the diffuse terminator; 0.2–0.5 reads as matte or faintly subsurface</td></tr>
-<tr><td><code>oren_nayar</code></td><td>f32</td><td><code>0.0</code></td><td>Blend from Lambert toward the Fujii Oren-Nayar approximation, 0–1. Roughness supplies sigma; this only blends (ADR 0048)</td></tr>
+<tr><td><code>oren_nayar</code></td><td>f32</td><td><code>0.0</code></td><td>Blend from Lambert toward the Fujii Oren-Nayar approximation, 0–1. Roughness supplies sigma; this only blends (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0048-clay-lighting-levers-oren-nayar-and-sheen.md">ADR 0048</a>)</td></tr>
 <tr><td><code>sheen_color</code></td><td>[f32; 3]</td><td><code>[1, 1, 1]</code></td><td>Charlie-sheen rim tint</td></tr>
-<tr><td><code>sheen_strength</code></td><td>f32</td><td><code>0.0</code></td><td>Rim strength. No energy compensation, so keep it at or below about 0.3 (ADR 0048)</td></tr>
+<tr><td><code>sheen_strength</code></td><td>f32</td><td><code>0.0</code></td><td>Rim strength. No energy compensation, so keep it at or below about 0.3 (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0048-clay-lighting-levers-oren-nayar-and-sheen.md">ADR 0048</a>)</td></tr>
+<tr><td><code>shadows</code></td><td>bool</td><td><code>true</code></td><td><code>false</code>: the scene casts no shadows, whatever the quality tier or F4 say; they keep their own setting for the next scene (#627)</td></tr>
+<tr><td><code>default_lights</code></td><td>bool</td><td><code>true</code></td><td><code>false</code>: a scene with no light entities is lit by its ambient (and emission) alone, not the built-in key and fill (#627)</td></tr>
 </tbody>
 </table>
 </div>
 <p>Fog is <strong>not</strong> here; it lives in <code>[post_process]</code>.</p>
+<h3 id="unlit-and-ambient-only-scenes"><a class="header" href="#unlit-and-ambient-only-scenes">Unlit and ambient-only scenes</a></h3>
+<p>A scene lit by its ambient alone, or by nothing but what glows, needs no dummy light and no script (#627):</p>
+<pre><code class="language-toml">[environment]
+shadows = false
+default_lights = false
+ambient_sky = [0.95, 0.9, 0.82]
+ambient_ground = [0.32, 0.28, 0.3]
+
+[entities.neon.material]
+color = [1.0, 0.18, 0.55, 1.0]
+unlit = true
+emissive_scale = 3.0
+</code></pre>
+<p><strong><code>material.unlit = true</code></strong> draws a mesh’s base colour (texture and vertex colour included) times its <code>emissive_scale</code>, plus its emission, straight into the HDR target: no lights, ambient or shadows reach it, so unlit neon can stand among lit props, and above 1 it blooms. It is read every frame and inherited from the parent, on imported, skinned and procedural (<code>bounds</code>) meshes. It still casts a shadow unless <code>cast_shadows = false</code>, and post-processing (SSAO, fog, the grade) still applies, as it does to emission.</p>
+<p><img src="../images/unlit-ambient.png" alt="An ambient-only scene with unlit bars"></p>
+<p><em><a href="https://github.com/chrischaps/flint-examples/blob/main/unlit_ambient.scene.toml"><code>flint-examples/unlit_ambient.scene.toml</code></a>: props lit by the ambient alone, no shadow pass, and three unlit bars, two of them blooming.</em></p>
 <p>How they combine in the shader: hemisphere ambient interpolates between the two colors by the surface normal’s Y. Diffuse wrap replaces the raw <code>n·l</code> term; Oren-Nayar scales the diffuse magnitude; the Charlie sheen adds a rim lobe on top. The three are orthogonal, and when all are zero the shader takes the original code path. The wrap and Oren-Nayar values ride the <code>w</code> components of the ambient uniforms encoded as <code>1 + value</code>, which is why a stale or default uniform (w = 0) still means “off”.</p>
 <h3 id="the-clay-look"><a class="header" href="#the-clay-look">The clay look</a></h3>
-<p>ADRs 0042 through 0052 grew these levers to give a scene a soft, sculpted, matte “clay” reading without touching materials. A recipe that works on the tavern showcase:</p>
-<p><img src="../images/clay-off.png" alt="Clay levers off"></p>
+<p><a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0042-clay-look-research-spike.md">ADRs 0042</a> through 0052 grew these levers to give a scene a soft, sculpted, matte “clay” reading without touching materials. A recipe that works on the tavern showcase:</p>
+<p><img src="../images/room-unstyled.png" alt="Clay levers off"></p>
 <p><em>The tavern with default shading: Lambert diffuse, sharp terminator, neutral grade.</em></p>
 <p><img src="../images/clay-on.png" alt="Clay levers on"></p>
 <p><em>The same frame with Oren-Nayar 0.7, sheen 0.15, and a warm grade gain.</em></p>
@@ -294,7 +407,7 @@ film_grain = 0.02
 </code></pre>
 <p>The same levers are available headlessly, and CLI values win over the scene block:</p>
 <pre><code class="language-bash">flint render scene.toml --oren-nayar 0.7 --sheen-strength 0.15 --sheen-color 1,0.9,0.8 \
-    --grade-gain 1.04,1,0.94 --ssao-samples 16
+    --set post.grade_gain=1.04,1,0.94 --set post.ssao_samples=16
 </code></pre>
 <h2 id="runtime-control"><a class="header" href="#runtime-control">Runtime Control</a></h2>
 <p>The Rendering &amp; Effects menu’s <strong>Lighting</strong> section exposes all six <code>[environment]</code> levers with a Reset button, plus shadow enable and resolution under <strong>Shadows</strong>. In code, <code>SceneRenderer</code> offers <code>set_ambient</code> / <code>reset_ambient</code>, <code>set_diffuse_wrap</code>, <code>set_oren_nayar</code>, <code>set_sheen</code>, <code>set_shadow_resolution</code>, and <code>lighting_levers()</code> to read the current state back for seeding UI.</p>

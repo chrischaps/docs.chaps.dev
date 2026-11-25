@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["bake","encode_heightmap_png","encode_splat_png","height_samples","map_resolution"],"struct":["TerrainMaps"]};

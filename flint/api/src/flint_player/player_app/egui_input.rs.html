@@ -400,82 +400,87 @@
 <a href=#324 id=324 data-nosnippet>324</a>        <span class="macro">assert_eq!</span>(egui_key(KeyCode::BracketLeft), <span class="prelude-val">Some</span>(egui::Key::OpenBracket));
 <a href=#325 id=325 data-nosnippet>325</a>        <span class="macro">assert_eq!</span>(egui_key(KeyCode::Backspace), <span class="prelude-val">Some</span>(egui::Key::Backspace));
 <a href=#326 id=326 data-nosnippet>326</a>        <span class="macro">assert_eq!</span>(egui_key(KeyCode::F12), <span class="prelude-val">Some</span>(egui::Key::F12));
-<a href=#327 id=327 data-nosnippet>327</a>        <span class="comment">// Modifiers are egui's modifiers, not keys.
-<a href=#328 id=328 data-nosnippet>328</a>        </span><span class="macro">assert_eq!</span>(egui_key(KeyCode::ShiftLeft), <span class="prelude-val">None</span>);
-<a href=#329 id=329 data-nosnippet>329</a>    }
-<a href=#330 id=330 data-nosnippet>330</a>
-<a href=#331 id=331 data-nosnippet>331</a>    <span class="kw">const </span>E: Held = Held::Key(PhysicalKey::Code(KeyCode::KeyE));
-<a href=#332 id=332 data-nosnippet>332</a>    <span class="kw">const </span>LEFT: Held = Held::Mouse(MouseButton::Left);
-<a href=#333 id=333 data-nosnippet>333</a>
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="attr">#[test]
-<a href=#335 id=335 data-nosnippet>335</a>    </span><span class="kw">fn </span>typing_in_a_focused_field_is_consumed() {
-<a href=#336 id=336 data-nosnippet>336</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
-<a href=#337 id=337 data-nosnippet>337</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#338 id=338 data-nosnippet>338</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Repeat(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#339 id=339 data-nosnippet>339</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#340 id=340 data-nosnippet>340</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Ime, <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#341 id=341 data-nosnippet>341</a>    }
-<a href=#342 id=342 data-nosnippet>342</a>
-<a href=#343 id=343 data-nosnippet>343</a>    <span class="attr">#[test]
-<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">fn </span>keys_reach_the_game_with_nothing_focused() {
-<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
-<a href=#346 id=346 data-nosnippet>346</a>        <span class="comment">// egui-winit says it consumed Tab; with no focus the game keeps it.
-<a href=#347 id=347 data-nosnippet>347</a>        </span><span class="kw">let </span>tab = Held::Key(PhysicalKey::Code(KeyCode::Tab));
-<a href=#348 id=348 data-nosnippet>348</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Press(tab), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#349 id=349 data-nosnippet>349</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Release(tab), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#350 id=350 data-nosnippet>350</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Ime, <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#351 id=351 data-nosnippet>351</a>    }
-<a href=#352 id=352 data-nosnippet>352</a>
-<a href=#353 id=353 data-nosnippet>353</a>    <span class="attr">#[test]
-<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">fn </span>a_release_follows_its_press() {
-<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
-<a href=#356 id=356 data-nosnippet>356</a>        <span class="comment">// The game sees the press, then a field takes focus: the release
-<a href=#357 id=357 data-nosnippet>357</a>        // still reaches the game, so the key isn't stuck down there.
-<a href=#358 id=358 data-nosnippet>358</a>        </span><span class="macro">assert!</span>(!gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
-<a href=#359 id=359 data-nosnippet>359</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Repeat(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#360 id=360 data-nosnippet>360</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#361 id=361 data-nosnippet>361</a>        <span class="comment">// egui takes the press, then loses focus: egui keeps the release.
-<a href=#362 id=362 data-nosnippet>362</a>        </span><span class="macro">assert!</span>(gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#363 id=363 data-nosnippet>363</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
-<a href=#364 id=364 data-nosnippet>364</a>    }
-<a href=#365 id=365 data-nosnippet>365</a>
-<a href=#366 id=366 data-nosnippet>366</a>    <span class="attr">#[test]
-<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">fn </span>clicks_on_egui_are_consumed_and_clicks_elsewhere_are_not() {
-<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
-<a href=#369 id=369 data-nosnippet>369</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Press(LEFT), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#370 id=370 data-nosnippet>370</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(LEFT), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
-<a href=#371 id=371 data-nosnippet>371</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Press(LEFT), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
-<a href=#372 id=372 data-nosnippet>372</a>        <span class="comment">// Released over a panel, but the press was the game's.
-<a href=#373 id=373 data-nosnippet>373</a>        </span><span class="macro">assert!</span>(!gate.consumes(Routed::Release(LEFT), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#374 id=374 data-nosnippet>374</a>    }
-<a href=#375 id=375 data-nosnippet>375</a>
-<a href=#376 id=376 data-nosnippet>376</a>    <span class="attr">#[test]
-<a href=#377 id=377 data-nosnippet>377</a>    </span><span class="kw">fn </span>pointer_motion_follows_egui_and_other_events_pass() {
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Pointer, <span class="bool-val">true</span>, <span class="bool-val">false</span>));
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Pointer, <span class="bool-val">false</span>, <span class="bool-val">true</span>));
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Other, <span class="bool-val">true</span>, <span class="bool-val">true</span>));
-<a href=#382 id=382 data-nosnippet>382</a>    }
-<a href=#383 id=383 data-nosnippet>383</a>
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="attr">#[test]
-<a href=#385 id=385 data-nosnippet>385</a>    </span><span class="kw">fn </span>classify_sorts_events() {
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">let </span>device_id = winit::event::DeviceId::dummy();
-<a href=#387 id=387 data-nosnippet>387</a>        <span class="kw">let </span>click = WindowEvent::MouseInput {
-<a href=#388 id=388 data-nosnippet>388</a>            device_id,
-<a href=#389 id=389 data-nosnippet>389</a>            state: ElementState::Pressed,
-<a href=#390 id=390 data-nosnippet>390</a>            button: MouseButton::Left,
-<a href=#391 id=391 data-nosnippet>391</a>        };
-<a href=#392 id=392 data-nosnippet>392</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>click), Routed::Press(LEFT));
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span>moved = WindowEvent::CursorMoved {
-<a href=#394 id=394 data-nosnippet>394</a>            device_id,
-<a href=#395 id=395 data-nosnippet>395</a>            position: winit::dpi::PhysicalPosition::new(<span class="number">1.0</span>, <span class="number">2.0</span>),
+<a href=#327 id=327 data-nosnippet>327</a>        <span class="comment">// egui 0.36 names each side's modifier key too, and egui-winit sends
+<a href=#328 id=328 data-nosnippet>328</a>        // them as key presses (#946); egui's Modifiers still carry the state.
+<a href=#329 id=329 data-nosnippet>329</a>        </span><span class="macro">assert_eq!</span>(egui_key(KeyCode::ShiftLeft), <span class="prelude-val">Some</span>(egui::Key::ShiftLeft));
+<a href=#330 id=330 data-nosnippet>330</a>        <span class="macro">assert_eq!</span>(
+<a href=#331 id=331 data-nosnippet>331</a>            egui_key(KeyCode::ControlRight),
+<a href=#332 id=332 data-nosnippet>332</a>            <span class="prelude-val">Some</span>(egui::Key::ControlRight)
+<a href=#333 id=333 data-nosnippet>333</a>        );
+<a href=#334 id=334 data-nosnippet>334</a>    }
+<a href=#335 id=335 data-nosnippet>335</a>
+<a href=#336 id=336 data-nosnippet>336</a>    <span class="kw">const </span>E: Held = Held::Key(PhysicalKey::Code(KeyCode::KeyE));
+<a href=#337 id=337 data-nosnippet>337</a>    <span class="kw">const </span>LEFT: Held = Held::Mouse(MouseButton::Left);
+<a href=#338 id=338 data-nosnippet>338</a>
+<a href=#339 id=339 data-nosnippet>339</a>    <span class="attr">#[test]
+<a href=#340 id=340 data-nosnippet>340</a>    </span><span class="kw">fn </span>typing_in_a_focused_field_is_consumed() {
+<a href=#341 id=341 data-nosnippet>341</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
+<a href=#342 id=342 data-nosnippet>342</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Repeat(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#344 id=344 data-nosnippet>344</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Ime, <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#346 id=346 data-nosnippet>346</a>    }
+<a href=#347 id=347 data-nosnippet>347</a>
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="attr">#[test]
+<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">fn </span>keys_reach_the_game_with_nothing_focused() {
+<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
+<a href=#351 id=351 data-nosnippet>351</a>        <span class="comment">// egui-winit says it consumed Tab; with no focus the game keeps it.
+<a href=#352 id=352 data-nosnippet>352</a>        </span><span class="kw">let </span>tab = Held::Key(PhysicalKey::Code(KeyCode::Tab));
+<a href=#353 id=353 data-nosnippet>353</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Press(tab), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Release(tab), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Ime, <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#356 id=356 data-nosnippet>356</a>    }
+<a href=#357 id=357 data-nosnippet>357</a>
+<a href=#358 id=358 data-nosnippet>358</a>    <span class="attr">#[test]
+<a href=#359 id=359 data-nosnippet>359</a>    </span><span class="kw">fn </span>a_release_follows_its_press() {
+<a href=#360 id=360 data-nosnippet>360</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
+<a href=#361 id=361 data-nosnippet>361</a>        <span class="comment">// The game sees the press, then a field takes focus: the release
+<a href=#362 id=362 data-nosnippet>362</a>        // still reaches the game, so the key isn't stuck down there.
+<a href=#363 id=363 data-nosnippet>363</a>        </span><span class="macro">assert!</span>(!gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
+<a href=#364 id=364 data-nosnippet>364</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Repeat(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="comment">// egui takes the press, then loses focus: egui keeps the release.
+<a href=#367 id=367 data-nosnippet>367</a>        </span><span class="macro">assert!</span>(gate.consumes(Routed::Press(E), <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#368 id=368 data-nosnippet>368</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(E), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
+<a href=#369 id=369 data-nosnippet>369</a>    }
+<a href=#370 id=370 data-nosnippet>370</a>
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="attr">#[test]
+<a href=#372 id=372 data-nosnippet>372</a>    </span><span class="kw">fn </span>clicks_on_egui_are_consumed_and_clicks_elsewhere_are_not() {
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Press(LEFT), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Release(LEFT), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Press(LEFT), <span class="bool-val">false</span>, <span class="bool-val">false</span>));
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="comment">// Released over a panel, but the press was the game's.
+<a href=#378 id=378 data-nosnippet>378</a>        </span><span class="macro">assert!</span>(!gate.consumes(Routed::Release(LEFT), <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#379 id=379 data-nosnippet>379</a>    }
+<a href=#380 id=380 data-nosnippet>380</a>
+<a href=#381 id=381 data-nosnippet>381</a>    <span class="attr">#[test]
+<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">fn </span>pointer_motion_follows_egui_and_other_events_pass() {
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw">let </span><span class="kw-2">mut </span>gate = EguiInputGate::default();
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="macro">assert!</span>(gate.consumes(Routed::Pointer, <span class="bool-val">true</span>, <span class="bool-val">false</span>));
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Pointer, <span class="bool-val">false</span>, <span class="bool-val">true</span>));
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="macro">assert!</span>(!gate.consumes(Routed::Other, <span class="bool-val">true</span>, <span class="bool-val">true</span>));
+<a href=#387 id=387 data-nosnippet>387</a>    }
+<a href=#388 id=388 data-nosnippet>388</a>
+<a href=#389 id=389 data-nosnippet>389</a>    <span class="attr">#[test]
+<a href=#390 id=390 data-nosnippet>390</a>    </span><span class="kw">fn </span>classify_sorts_events() {
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span>device_id = winit::event::DeviceId::dummy();
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>click = WindowEvent::MouseInput {
+<a href=#393 id=393 data-nosnippet>393</a>            device_id,
+<a href=#394 id=394 data-nosnippet>394</a>            state: ElementState::Pressed,
+<a href=#395 id=395 data-nosnippet>395</a>            button: MouseButton::Left,
 <a href=#396 id=396 data-nosnippet>396</a>        };
-<a href=#397 id=397 data-nosnippet>397</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>moved), Routed::Pointer);
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>WindowEvent::RedrawRequested), Routed::Other);
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="macro">assert_eq!</span>(
-<a href=#400 id=400 data-nosnippet>400</a>            classify(<span class="kw-2">&amp;</span>WindowEvent::Resized(winit::dpi::PhysicalSize::new(<span class="number">8</span>, <span class="number">8</span>))),
-<a href=#401 id=401 data-nosnippet>401</a>            Routed::Other
-<a href=#402 id=402 data-nosnippet>402</a>        );
-<a href=#403 id=403 data-nosnippet>403</a>    }
-<a href=#404 id=404 data-nosnippet>404</a>}
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>click), Routed::Press(LEFT));
+<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw">let </span>moved = WindowEvent::CursorMoved {
+<a href=#399 id=399 data-nosnippet>399</a>            device_id,
+<a href=#400 id=400 data-nosnippet>400</a>            position: winit::dpi::PhysicalPosition::new(<span class="number">1.0</span>, <span class="number">2.0</span>),
+<a href=#401 id=401 data-nosnippet>401</a>        };
+<a href=#402 id=402 data-nosnippet>402</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>moved), Routed::Pointer);
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="macro">assert_eq!</span>(classify(<span class="kw-2">&amp;</span>WindowEvent::RedrawRequested), Routed::Other);
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="macro">assert_eq!</span>(
+<a href=#405 id=405 data-nosnippet>405</a>            classify(<span class="kw-2">&amp;</span>WindowEvent::Resized(winit::dpi::PhysicalSize::new(<span class="number">8</span>, <span class="number">8</span>))),
+<a href=#406 id=406 data-nosnippet>406</a>            Routed::Other
+<a href=#407 id=407 data-nosnippet>407</a>        );
+<a href=#408 id=408 data-nosnippet>408</a>    }
+<a href=#409 id=409 data-nosnippet>409</a>}
 </code></pre></div></section></main></body></html>

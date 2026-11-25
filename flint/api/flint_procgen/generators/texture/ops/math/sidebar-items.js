@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["COLOR_RAMP","MAP_RANGE","MATH"],"enum":["ColorRampInterp","MapRangeInterp","MathOperation"],"struct":["ColorRampOp","ColorStop","MapRangeOp","MathOp"]};

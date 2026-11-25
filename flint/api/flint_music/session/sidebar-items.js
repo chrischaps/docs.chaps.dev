@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["PREROLL_BEATS"],"struct":["FileStems","RealtimePlayer","SuiteSession"],"trait":["StemResolver"]};
+window.SIDEBAR_ITEMS = {"constant":["PREROLL_BEATS"],"fn":["open_device"],"struct":["FileStems","RealtimePlayer","SuiteSession"],"trait":["StemResolver"]};

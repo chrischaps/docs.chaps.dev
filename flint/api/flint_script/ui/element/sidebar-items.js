@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Anchor","ElementType","StyleValue"],"struct":["UiElement"]};
+window.SIDEBAR_ITEMS = {"enum":["Anchor","Dir","ElementType","StyleValue"],"struct":["UiElement"]};

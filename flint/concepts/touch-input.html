@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="touch-input"><a class="header" href="#touch-input">Touch Input</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>, the kernel: every game has it (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Flint’s input system extends seamlessly to touchscreens through <strong>touch zones</strong> — named screen regions that map to the same action bindings used by keyboard and gamepad. A single input config can drive a game on desktop and mobile without code changes.</p>
 <h2 id="how-it-works"><a class="header" href="#how-it-works">How It Works</a></h2>
 <p>Touch input integrates into the existing <code>InputState</code> system in <code>flint-runtime</code>:</p>
@@ -268,8 +271,9 @@ scale = 1.0            # Optional: action value multiplier
 </thead>
 <tbody>
 <tr><td><code>touch_count()</code></td><td><code>i64</code></td><td>Number of currently active touches</td></tr>
-<tr><td><code>touch_x(index)</code></td><td><code>f64</code></td><td>Normalized X position (0–1) of touch at index</td></tr>
-<tr><td><code>touch_y(index)</code></td><td><code>f64</code></td><td>Normalized Y position (0–1) of touch at index</td></tr>
+<tr><td><code>touch_id(index)</code></td><td><code>i64</code></td><td>The ID of the touch at <code>index</code>, <code>0</code> to <code>touch_count() - 1</code>, lowest ID first (<code>-1</code> past the last)</td></tr>
+<tr><td><code>touch_x(id)</code></td><td><code>f64</code></td><td>Normalized X position (0–1) of the touch with that ID (<code>-1.0</code> if none)</td></tr>
+<tr><td><code>touch_y(id)</code></td><td><code>f64</code></td><td>Normalized Y position (0–1) of the touch with that ID (<code>-1.0</code> if none)</td></tr>
 <tr><td><code>is_touching(id)</code></td><td><code>bool</code></td><td>Whether the given touch ID is currently active</td></tr>
 <tr><td><code>touch_just_started(id)</code></td><td><code>bool</code></td><td>Whether the touch ID just became active this frame</td></tr>
 <tr><td><code>touch_just_ended(id)</code></td><td><code>bool</code></td><td>Whether the touch ID just ended this frame</td></tr>
@@ -284,8 +288,8 @@ scale = 1.0            # Optional: action value multiplier
 </thead>
 <tbody>
 <tr><td><code>tap_count()</code></td><td><code>i64</code></td><td>Number of taps detected this frame</td></tr>
-<tr><td><code>tap_x(index)</code></td><td><code>f64</code></td><td>Normalized X position of tap at index</td></tr>
-<tr><td><code>tap_y(index)</code></td><td><code>f64</code></td><td>Normalized Y position of tap at index</td></tr>
+<tr><td><code>tap_x(index)</code></td><td><code>f64</code></td><td>Normalized X position of tap at index (<code>-1.0</code> if out of range)</td></tr>
+<tr><td><code>tap_y(index)</code></td><td><code>f64</code></td><td>Normalized Y position of tap at index (<code>-1.0</code> if out of range)</td></tr>
 </tbody>
 </table>
 </div>
@@ -314,11 +318,11 @@ fn on_update() {
     let dt = delta_time();
 
     // Action-based movement works with both keyboard and touch
-    if action_held("move_left") {
+    if is_action_pressed("move_left") {
         let pos = get_position(me);
         set_position(me, pos.x - speed * dt, pos.y, pos.z);
     }
-    if action_held("move_right") {
+    if is_action_pressed("move_right") {
         let pos = get_position(me);
         set_position(me, pos.x + speed * dt, pos.y, pos.z);
     }
@@ -336,8 +340,11 @@ fn on_draw_ui() {
     let h = screen_height();
 
     for i in 0..touch_count() {
-        let tx = touch_x(i) * w;
-        let ty = touch_y(i) * h;
+        // touch_x takes a touch's ID, which isn't its index: the platform
+        // names fingers (a browser's pointer IDs start well above 0)
+        let id = touch_id(i);
+        let tx = touch_x(id) * w;
+        let ty = touch_y(id) * h;
         draw_circle(tx, ty, 20.0, 1.0, 1.0, 1.0, 0.4);
     }
 }

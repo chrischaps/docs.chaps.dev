@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Shallow wooze’s clocks (#215), and woozy grass’s (#252): what a `shallow_wooze` component and `grass.wooze` ask of the renderer each frame, handed over as flint-render’s `FrameInputs::shallow_wooze`, `grass_time` and `grass_wooze`. The player’s living subsystem and the scene viewer each keep one of each (#739; they were the player’s alone). They were `flint_render::shallow_wooze` until #1330: the renderer takes only their answers, plain data in `flint_core::field_frame`, so it links nothing of the field."><title>flint_wooze::shallow - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_wooze" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module shallow</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_wooze/index.html">flint_<wbr>wooze</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module shallow</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>wooze</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_wooze</a></div><h1>Module <span>shallow</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_wooze/shallow.rs.html#1-553">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Shallow wooze’s clocks (#215), and woozy grass’s (#252): what a <code>shallow_wooze</code>
+component and <code>grass.wooze</code> ask of the renderer each frame, handed over as
+flint-render’s <code>FrameInputs::shallow_wooze</code>, <code>grass_time</code> and <code>grass_wooze</code>.
+The player’s living subsystem and the scene viewer each keep one of each
+(#739; they were the player’s alone). They were <code>flint_render::shallow_wooze</code>
+until #1330: the renderer takes only their answers, plain data in
+[<code>flint_core::field_frame</code>], so it links nothing of the field.</p>
+<p>A component covers its entity and everything below it, because a hand-made bench
+is usually several entities and a GLB can expand into several. The topmost
+entity with a component holds the clock for its whole group, read where it
+stands, so a group that crosses the edge of a zone can’t drift apart. A component
+further down changes its own branch’s amplitude or wavelength, or with an
+amplitude of 0 opts the branch out, while staying on the group’s clock.</p>
+<p>The clock counts the way a living prop’s does, from the same field and the same
+<code>dt</code>, so the two keep the same tempo side by side. A scene with no <code>[wooze]</code>
+table never gets here.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.GrassWooze.html" title="struct flint_wooze::shallow::GrassWooze">Grass<wbr>Wooze</a></dt><dd>Woozy grass (#252): a grass field with <code>grass.wooze</code> sways on the wooze field’s
+clock instead of the wall clock, and is combed each beat by the noise shallow
+wooze moves meshes by.</dd><dt><a class="struct" href="struct.ShallowWooze.html" title="struct flint_wooze::shallow::ShallowWooze">Shallow<wbr>Wooze</a></dt><dd>Every group’s clock, and who’s in each group.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.DEFAULT_AMPLITUDE.html" title="constant flint_wooze::shallow::DEFAULT_AMPLITUDE">DEFAULT_<wbr>AMPLITUDE</a></dt><dd>Metres at full swing, unless a component says.</dd><dt><a class="constant" href="constant.DEFAULT_WAVELENGTH.html" title="constant flint_wooze::shallow::DEFAULT_WAVELENGTH">DEFAULT_<wbr>WAVELENGTH</a></dt><dd>Metres from one swell to the next, unless a component says.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.warn_grass_without_a_field.html" title="fn flint_wooze::shallow::warn_grass_without_a_field">warn_<wbr>grass_<wbr>without_<wbr>a_<wbr>field</a></dt><dd><code>grass.wooze</code> does nothing without a field, which would otherwise be a silent
+way for a meadow to keep the wall clock. <code>asks</code> is whether the grass asks
+for it (<code>GrassConfig::wooze_comb</code> is some).</dd><dt><a class="fn" href="fn.warn_without_a_field.html" title="fn flint_wooze::shallow::warn_without_a_field">warn_<wbr>without_<wbr>a_<wbr>field</a></dt><dd>A <code>shallow_wooze</code> component does nothing without a field to read, which would
+otherwise be a silent way for a mesh to hold still.</dd></dl></section></div></main></body></html>

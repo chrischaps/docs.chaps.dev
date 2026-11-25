@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The wooze field (#213): how woozy any place in a scene is, as one function of position and time that every consumer reads, so that the world agrees."><title>flint_wooze - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_wooze" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_wooze</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_wooze/index.html">flint_<wbr>wooze</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#what-is-woozes-own-747-adr-0123" title="What is wooze’s own (#747, ADR 0123)">What is wooze’s own (#747, ADR 0123)</a></li><li><a href="#changing-a-knob-without-a-pop" title="Changing a knob without a pop">Changing a knob without a pop</a></li></ul><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#statics" title="Statics">Statics</a></li><li><a href="#functions" title="Functions">Functions</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>wooze</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_wooze/lib.rs.html#1-980">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The wooze field (#213): how woozy any place in a scene is, as one function of
+position and time that every consumer reads, so that the world agrees.</p>
+<p>A sample has four knobs. <code>step</code> and <code>glide</code> set the hold-and-glide clock in
+absolute terms. <code>amplitude</code> and <code>jitter</code> are shares of what each consumer was
+authored with: 1 means as authored, 0 means none of it.</p>
+<p>The field is the scene’s global values with its zones laid over them in
+order, each by how far inside it the point is. A script can move any of it,
+at once or over some seconds, which is what makes it a function of time.</p>
+<p>Sampling is free of side effects and allocates nothing. A scene with no
+<code>[wooze]</code> table has no field, so nothing samples and nothing pays.</p>
+<h2 id="what-is-woozes-own-747-adr-0123"><a class="doc-anchor" href="#what-is-woozes-own-747-adr-0123">§</a>What is wooze’s own (#747, ADR 0123)</h2>
+<p>Neither the clock nor the field is. The hold-and-glide clock is
+[<code>flint_core::step_clock</code>] (<a href="fn.warp.html" title="fn flint_wooze::warp"><code>warp</code></a>, <a href="struct.Cycle.html" title="struct flint_wooze::Cycle"><code>Cycle</code></a> and <a href="constant.STEP_MIN.html" title="constant flint_wooze::STEP_MIN"><code>STEP_MIN</code></a> are
+re-exported here), the same one motion held on twos and a style’s <code>boil</code>
+tick on. The zones, falloff and ramps are [<code>flint_core::field::ParamField</code>];
+a <a href="struct.WoozeField.html" title="struct flint_wooze::WoozeField"><code>WoozeField</code></a> is that field over <a href="static.WOOZE_KEYS.html" title="static flint_wooze::WOOZE_KEYS"><code>WOOZE_KEYS</code></a>, the four knobs, with the
+presets below. What stays here is what makes them wooze: the knobs’ ranges,
+the presets, the shading boil’s film-frame cadence and the shallow clock.</p>
+<h2 id="changing-a-knob-without-a-pop"><a class="doc-anchor" href="#changing-a-knob-without-a-pop">§</a>Changing a knob without a pop</h2>
+<p>Two things keep a change from reading as the very pop this system exists to
+avoid. A consumer counts its clock in beats and advances it by <code>dt / step</code>,
+so a new step bends the clock from wherever it stands instead of moving it.
+And <a href="struct.Cycle.html" title="struct flint_wooze::Cycle"><code>Cycle</code></a> holds the glide and amplitude a part started its cycle with
+until that cycle ends, because neither can change mid-cycle continuously:
+a new glide would move the eased weight, and a new amplitude the whole pose.</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="components/index.html" title="mod flint_wooze::components">components</a></dt><dd>The component names of the wooze field’s consumers (#754; they were in
+<code>flint_core::components</code>).</dd><dt><a class="mod" href="shallow/index.html" title="mod flint_wooze::shallow">shallow</a></dt><dd>Shallow wooze’s clocks (#215), and woozy grass’s (#252): what a <code>shallow_wooze</code>
+component and <code>grass.wooze</code> ask of the renderer each frame, handed over as
+flint-render’s <code>FrameInputs::shallow_wooze</code>, <code>grass_time</code> and <code>grass_wooze</code>.
+The player’s living subsystem and the scene viewer each keep one of each
+(#739; they were the player’s alone). They were <code>flint_render::shallow_wooze</code>
+until #1330: the renderer takes only their answers, plain data in
+[<code>flint_core::field_frame</code>], so it links nothing of the field.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.BoilClock.html" title="struct flint_wooze::BoilClock">Boil<wbr>Clock</a></dt><dd>The shading boil’s clock: a [<code>StepClock</code>] on the field’s step, like any
+other consumer’s, so a change of step bends it from where it stands. It runs
+on game time, so a drawing lasts as long at 30 frames a second as at 144.</dd><dt><a class="struct" href="struct.BoilFrame.html" title="struct flint_wooze::BoilFrame">Boil<wbr>Frame</a></dt><dd>Which drawing the shading boil (#214) is on, and how hard it boils.</dd><dt><a class="struct" href="struct.Cycle.html" title="struct flint_wooze::Cycle">Cycle</a></dt><dd>One part’s way through its current cycle, as of when the cycle began.</dd><dt><a class="struct" href="struct.CycleNow.html" title="struct flint_wooze::CycleNow">Cycle<wbr>Now</a></dt><dd>What <a href="struct.Cycle.html#method.read" title="method flint_wooze::Cycle::read"><code>Cycle::read</code></a> says.</dd><dt><a class="struct" href="struct.ShallowClock.html" title="struct flint_wooze::ShallowClock">Shallow<wbr>Clock</a></dt><dd>The hold-and-glide clock of something with no poses of its own (#215), such
+as a hand-made mesh that shallow wooze displaces.</dd><dt><a class="struct" href="struct.ShallowNow.html" title="struct flint_wooze::ShallowNow">Shallow<wbr>Now</a></dt><dd>What <a href="struct.ShallowClock.html#method.advance" title="method flint_wooze::ShallowClock::advance"><code>ShallowClock::advance</code></a> says.</dd><dt><a class="struct" href="struct.ShallowWoozeDraw.html" title="struct flint_wooze::ShallowWoozeDraw">Shallow<wbr>Wooze<wbr>Draw</a></dt><dd>What one entity’s draws do this frame under shallow wooze (#215).</dd><dt><a class="struct" href="struct.WoozeField.html" title="struct flint_wooze::WoozeField">Wooze<wbr>Field</a></dt><dd>The whole field: global values and zones, the general
+[<code>ParamField</code>] over <a href="static.WOOZE_KEYS.html" title="static flint_wooze::WOOZE_KEYS"><code>WOOZE_KEYS</code></a> read back as <a href="struct.WoozeSample.html" title="struct flint_wooze::WoozeSample"><code>WoozeSample</code></a>s.</dd><dt><a class="struct" href="struct.WoozeSample.html" title="struct flint_wooze::WoozeSample">Wooze<wbr>Sample</a></dt><dd>How woozy one place is at one moment.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.AMPLITUDE_MAX.html" title="constant flint_wooze::AMPLITUDE_MAX">AMPLITUDE_<wbr>MAX</a></dt><dd>The largest <code>amplitude</code>: a consumer’s whole authored motion.</dd><dt><a class="constant" href="constant.FILM_FRAMES_PER_BEAT.html" title="constant flint_wooze::FILM_FRAMES_PER_BEAT">FILM_<wbr>FRAMES_<wbr>PER_<wbr>BEAT</a></dt><dd>Film frames to one beat of the field. Six is what ones, twos and threes all
+divide, so a drawing lands on every beat whichever a scene picks, and the
+<code>linklater</code> preset’s half-second step is exactly 12 frames a second.</dd><dt><a class="constant" href="constant.JITTER_MAX.html" title="constant flint_wooze::JITTER_MAX">JITTER_<wbr>MAX</a></dt><dd>The largest <code>jitter</code>: enough to make a zone boil harder than its specs.</dd><dt><a class="constant" href="constant.PRESETS.html" title="constant flint_wooze::PRESETS">PRESETS</a></dt><dd>The built-in presets.</dd><dt><a class="constant" href="constant.SHAPE_KEYS.html" title="constant flint_wooze::SHAPE_KEYS">SHAPE_<wbr>KEYS</a></dt><dd>The keys every zone table takes before the field’s own.</dd><dt><a class="constant" href="constant.STEP_MIN.html" title="constant flint_wooze::STEP_MIN">STEP_<wbr>MIN</a></dt><dd>The shortest step, in seconds. A step under a frame can’t be seen anyway,
+and it asks for targets far faster than anything can make them.</dd><dt><a class="constant" href="constant.WAVELENGTH_MIN.html" title="constant flint_wooze::WAVELENGTH_MIN">WAVELENGTH_<wbr>MIN</a></dt><dd>The shortest shallow-wooze wavelength, in metres. Under this it stops
+reading as drift and starts tearing a mesh’s triangles apart.</dd><dt><a class="constant" href="constant.ZONE_KEYS.html" title="constant flint_wooze::ZONE_KEYS">ZONE_<wbr>KEYS</a></dt><dd>Every key a <code>[[wooze.zone]]</code> table takes: the field’s <a href="constant.SHAPE_KEYS.html" title="constant flint_wooze::SHAPE_KEYS"><code>SHAPE_KEYS</code></a>, then
+the four knobs.</dd></dl><h2 id="statics" class="section-header">Statics<a href="#statics" class="anchor">§</a></h2><dl class="item-table"><dt><a class="static" href="static.WOOZE_KEYS.html" title="static flint_wooze::WOOZE_KEYS">WOOZE_<wbr>KEYS</a></dt><dd>The wooze field’s key set: its four knobs, how each is checked, and the
+presets. A <a href="struct.WoozeField.html" title="struct flint_wooze::WoozeField"><code>WoozeField</code></a> is the general field over these.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.check_knob_named.html" title="fn flint_wooze::check_knob_named">check_<wbr>knob_<wbr>named</a></dt><dd>Check a knob by name (<code>amplitude</code>, <code>step</code>, <code>glide</code> or <code>jitter</code>), as the field
+checks its own: for anything else that holds one, such as a species (#246).</dd><dt><a class="fn" href="fn.preset.html" title="fn flint_wooze::preset">preset</a></dt><dd>A built-in preset by name.</dd><dt><a class="fn" href="fn.warp.html" title="fn flint_wooze::warp">warp</a></dt><dd>The clock at <code>beats</code>, counted in steps: <code>(index, weight)</code> means <code>weight</code> of
+the way from target <code>index</code> to the next. It holds for the first
+<code>1 - glide</code> of a step and eases over the rest (the living-props design’s
+t’). A glide of 0 never leaves the target and moves to the next on the
+beat. Before the start reads as the start.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.WoozeZone.html" title="type flint_wooze::WoozeZone">Wooze<wbr>Zone</a></dt><dd>One part of the world woozier or calmer than the rest: a zone of the
+general field over the four knobs.</dd></dl></section></div></main></body></html>

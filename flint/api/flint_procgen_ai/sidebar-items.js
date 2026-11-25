@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["agent","anthropic","config","cost","error","http","measure","mock","preview","prompt","schema"]};
+window.SIDEBAR_ITEMS = {"mod":["agent","anthropic","config","cost","error","http","measure","mock","preview","prompt","schema"],"struct":["CostEntry","CostLedger","CostMeter","CostSummary","Distance","HttpRequest","HttpResponse","ScriptedTransport","Usage"],"trait":["Transport"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_POLLS","POLL_INTERVAL"],"fn":["cost_error","endpoint_label"],"struct":["Calls"]};

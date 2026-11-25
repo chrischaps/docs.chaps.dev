@@ -74,7 +74,7 @@
     <span style="color: #999;">API Reference</span>
 </div>
 
-</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_web</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_web/index.html">flint_<wbr>web</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#functions">Crate Items</a></h3><ul class="block"><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>web</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_web/flint_web.rs.html#1-587">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Flint in a browser (#94; async startup #99, bundles #98, docs/design/web.md).</p>
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_web</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_web/index.html">flint_<wbr>web</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#functions">Crate Items</a></h3><ul class="block"><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>web</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_web/flint_web.rs.html#1-674">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Flint in a browser (#94; async startup #99, bundles #98, docs/design/web.md).</p>
 <p>The web twin of <code>main.rs</code>. Arguments come from the page’s query string
 instead of clap, and the player starts with winit’s <code>spawn_app</code> instead of
 the blocking <code>run_app</code>. <code>PlayerApp</code> then asks for its GPU device without
@@ -86,7 +86,10 @@ loads the scene the manifest names, exactly as the desktop reads a game
 folder. Its late bundles (audio) are fetched once the player is handed to
 the browser; when one lands the vfs grows and the player loads the sounds
 it couldn’t find at start.</p>
-<p>Query string (all optional):
+<p>Query string (all optional). The options the desktop shares are read by
+<code>flint_player::PlayOptions::from_query</code> (#1142), with the desktop’s
+readers; a value that doesn’t read is a console warning and the default
+plays:
 game=<id>       a game on play.chaps.dev (#103): the bundle at
 games/<id>/<id>.flintpack, which the site’s deploy packs
 bundle=<url>    a .flintpack, relative to the page (wins over game)
@@ -103,14 +106,23 @@ frames run over budget for seconds
 quality=k=v,… quality settings over msaa and scale (FlintKart#55), as
 flint-player’s –quality: <code>quality=shadow_cascades=1,ssao=0</code>
 (comma-separated; scripts change them with set_quality)
+style=<word>    a style over the scene’s post-processing, as
+flint-player’s –style (#328): <code>style=ascii:cell=12</code>;
+repeat the key for more (<code>style=ascii&amp;style=invert</code>),
+kept through scene transitions
 width=, height= fix the canvas to this many CSS pixels instead of the page
 frame_step=<s>  step game time exactly s per frame (<code>--frame-step</code>)
+seed=<n>        seed scripts’ random() (<code>--seed</code>, #635); frame_step
+seeds it too, as the player’s –frame-step does
 hold_at=<s>     stop game time at s seconds, for a screenshot of an
 exact moment (with frame_step; <code>PlayerApp::hold_at</code>)
 perf=1|cpu      the perf readout in a corner (#120): frame times over
 the last 10 s, each phase’s CPU time, each pass’s GPU
 time where the adapter has timestamp-query (<code>cpu</code>
 leaves GPU timing off), and a line to copy
+scissor=0       per-entity styles draw their whole frame instead of
+only their entities’ (<code>FLINT_STYLE_SCISSOR=0</code>), to
+measure what the scissor saves (#385, #538)
 fps=30|60|auto|native  which refreshes are drawn (#140). A rate is
 drawn as a whole number of refreshes (30 is every
 other at 60 Hz, every fourth at 120); <code>auto</code> draws
@@ -118,9 +130,20 @@ every refresh while the frames hold it and drops to
 the rate they do hold when they don’t; <code>native</code> draws
 every refresh unpaced. Default: <code>auto</code> where the
 primary pointer is a finger, <code>native</code> elsewhere
+begin=auto      lift the Begin gate as soon as it’s ready, with no
+click (#381): for a measuring driver (tools/web-perf).
+With no gesture the browser refuses the pointer lock,
+and sound starts only where autoplay is allowed
 loop=poll       run winit’s loop flat out (<code>ControlFlow::Poll</code>), as
 before #121, to compare against; the default draws once
-per <code>requestAnimationFrame</code></p>
+per <code>requestAnimationFrame</code>
+scope_bench=1   in a build with the scope recorder (<code>--features trace</code>),
+time a scope at start, before the game plays
+(<code>flint_core::profile::cost</code>, #1266): the line goes to
+the console and the numbers to <code>window.flintScopeCost</code>,
+which <code>tools/web-perf/run.mjs</code> keeps. The page then
+plays without the recorder, since the bench’s records
+would fill its ring</p>
 <p>Build and serve from <code>crates/flint-player</code>:
 trunk serve            # http://127.0.0.1:8080
 trunk build –release  # dist/, wasm-opt -Oz applied</p>

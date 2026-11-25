@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,7 +179,7 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="crate-dependency-graph"><a class="header" href="#crate-dependency-graph">Crate Dependency Graph</a></h1>
-<p>This page shows how Flint’s twenty-six crates (plus the <code>tools/arch-analyzer</code> workspace member) depend on each other. Dependencies flow downward — higher crates depend on lower ones, never the reverse.</p>
+<p>This page shows how Flint’s crates depend on each other. Dependencies flow downward — higher crates depend on lower ones, never the reverse.</p>
 <h2 id="dependency-diagram"><a class="header" href="#dependency-diagram">Dependency Diagram</a></h2>
 <pre><code>                     ┌─────────────┐
                      │  flint-cli  │  (binary; also embeds the player)
@@ -209,7 +209,7 @@
       ▼      ▼      ▼        ▼         ▼                 │  runtime  │
   ┌──────┐┌────────────────────────────────────────┐     └─────┬─────┘
   │scene ││                 flint-ecs               │◄──────────┘
-  └──┬───┘│      (hecs wrapper, stable IDs)        │
+  └──┬───┘│    (stable IDs, components, index)     │
      │    └──────────────────┬──────────────────────┘
      │                       ▼
      │                ┌──────────────┐        ┌────────┐        ┌────────┐
@@ -221,49 +221,61 @@
                       │       (EntityId, Vec3, Transform, Hash)      │
                       └─────────────────────────────────────────────┘
 </code></pre>
-<p>The long arrow into <code>render</code> comes from the player (top right) and from <code>viewer</code> and <code>debug-ui</code>; the systems row beneath it (<code>script</code>, <code>physics</code>, <code>audio</code>, <code>animation</code>, <code>particles</code>) does not depend on <code>render</code>. Some edges are left out for legibility (every crate reaches <code>flint-core</code>; <code>render</code>, <code>animation</code>, <code>viewer</code> and <code>asset-gen</code> reach <code>import</code>; <code>render</code> reaches <code>scene</code>; <code>terrain</code> also feeds <code>debug-ui</code>). The table below is complete.</p>
+<p>The long arrow into <code>render</code> comes from the player (top right) and from <code>viewer</code> and <code>debug-ui</code>; the systems row beneath it (<code>script</code>, <code>physics</code>, <code>audio</code>, <code>animation</code>, <code>particles</code>) does not depend on <code>render</code>. Some edges are left out for legibility (every crate reaches <code>flint-core</code>; <code>render</code>, <code>animation</code>, <code>viewer</code> and <code>asset-gen</code> reach <code>import</code>; <code>render</code> reaches <code>scene</code>; <code>terrain</code> also feeds <code>debug-ui</code>), and so are nine crates: <code>living</code> (the living props’ runtime, over <code>procgen</code>, under the player and the CLI), <code>rhythm</code> (over <code>music</code>, under <code>input-capture</code>, the player and the CLI), <code>procgen-ai</code> (under the CLI), <code>ai-core</code> (under <code>procgen-ai</code>, <code>asset-gen</code> and the CLI: what every paid AI call goes through), <code>android</code> (the Android entry, over the player), the small <code>wooze</code> and <code>geometry</code> layers just above <code>flint-core</code>, <code>pixels</code> (no dependencies, under <code>render</code>), and <code>audio-worklet</code>, a separate wasm with no engine dependency at all. The table below is complete: <code>tools/arch-analyzer</code> writes it from each crate’s <code>Cargo.toml</code>, and CI fails a pull request that leaves it stale.</p>
 <h2 id="dependency-details"><a class="header" href="#dependency-details">Dependency Details</a></h2>
+<!-- crate-table:begin -->
+<!-- Written by tools/arch-analyzer from each Cargo.toml; don't edit by hand.
+     Rewrite: cargo run -p flint-arch-analyzer -- --book. CI's crate-table job runs --check-book. -->
+<p>The workspace has 33 crates under <code>crates/</code>, plus one tool (<code>tools/arch-analyzer</code>). Rows run bottom-up: a crate’s <strong>tier</strong> is the longest chain of engine crates beneath it, so every crate depends only on crates of a lower tier. Optional and target-only dependencies are marked; dev-dependencies are left out.</p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Crate</th><th>Depends On</th><th>Depended On By</th></tr>
+<tr><th style="text-align: right">Tier</th><th>Crate</th><th>Depends On</th><th>Depended On By</th></tr>
 </thead>
 <tbody>
-<tr><td><code>flint-core</code></td><td><em>(none)</em></td><td>all other crates</td></tr>
-<tr><td><code>flint-schema</code></td><td>core</td><td>ecs, scene, constraint, viewer, player, cli, android</td></tr>
-<tr><td><code>flint-ecs</code></td><td>core, schema</td><td>scene, query, render, constraint, runtime, physics, audio, animation, particles, script, viewer, player, cli, android</td></tr>
-<tr><td><code>flint-asset</code></td><td>core</td><td>import, asset-gen, player, cli</td></tr>
-<tr><td><code>flint-import</code></td><td>core, asset</td><td>render, animation, asset-gen, viewer, player, cli</td></tr>
-<tr><td><code>flint-query</code></td><td>core, ecs</td><td>constraint, cli</td></tr>
-<tr><td><code>flint-scene</code></td><td>core, ecs, schema</td><td>render, debug-ui, viewer, player, cli, android</td></tr>
-<tr><td><code>flint-constraint</code></td><td>core, ecs, schema, query</td><td>viewer, cli</td></tr>
-<tr><td><code>flint-terrain</code></td><td>core</td><td>render, debug-ui, player, cli</td></tr>
-<tr><td><code>flint-render</code></td><td>core, ecs, scene, import, terrain</td><td>debug-ui, viewer, player, cli</td></tr>
-<tr><td><code>flint-debug-ui</code></td><td>core, render, terrain, scene</td><td>viewer, player (optional, <code>debug-hud</code> feature)</td></tr>
-<tr><td><code>flint-runtime</code></td><td>core, ecs</td><td>physics, audio, animation, particles, script, player, cli</td></tr>
-<tr><td><code>flint-physics</code></td><td>core, ecs, runtime</td><td>script, player, cli</td></tr>
-<tr><td><code>flint-audio</code></td><td>core, ecs, runtime</td><td>player</td></tr>
-<tr><td><code>flint-music</code></td><td>core</td><td>input-capture, player, cli</td></tr>
-<tr><td><code>flint-input-capture</code></td><td>core, music</td><td>player, cli</td></tr>
-<tr><td><code>flint-animation</code></td><td>core, ecs, import, runtime</td><td>script, player, cli</td></tr>
-<tr><td><code>flint-particles</code></td><td>core, ecs, runtime</td><td>player</td></tr>
-<tr><td><code>flint-script</code></td><td>core, ecs, runtime, physics, animation</td><td>player</td></tr>
-<tr><td><code>flint-asset-gen</code></td><td>core, asset, import</td><td>cli</td></tr>
-<tr><td><code>flint-procgen</code></td><td>core</td><td>procgen-ai, player, cli</td></tr>
-<tr><td><code>flint-procgen-ai</code></td><td>procgen</td><td><em>(tool-time only; not a default member)</em></td></tr>
-<tr><td><code>flint-viewer</code></td><td>core, ecs, scene, schema, render, debug-ui, import, constraint</td><td>cli</td></tr>
-<tr><td><code>flint-player</code></td><td>core, asset, schema, ecs, scene, render, runtime, physics, import, audio, music, input-capture, animation, particles, terrain, script, procgen, debug-ui (optional)</td><td>cli, android</td></tr>
-<tr><td><code>flint-android</code></td><td>player, scene, schema, ecs</td><td><em>(binary entry point, excluded from default members)</em></td></tr>
-<tr><td><code>flint-cli</code></td><td>core, schema, ecs, scene, query, render, constraint, asset, asset-gen, import, animation, runtime, physics, player, terrain, procgen, viewer, music, input-capture</td><td><em>(binary entry point)</em></td></tr>
-<tr><td><code>flint-arch-analyzer</code> (<code>tools/</code>)</td><td><em>(no engine crates)</em></td><td><em>(standalone tool; not a default member)</em></td></tr>
+<tr><td style="text-align: right">0</td><td><code>flint-ai-core</code></td><td><em>(none)</em></td><td>asset-gen, cli (optional), procgen-ai</td></tr>
+<tr><td style="text-align: right">0</td><td><code>flint-arch-analyzer</code> (<code>tools/arch-analyzer</code>)</td><td><em>(none)</em></td><td><em>(none)</em></td></tr>
+<tr><td style="text-align: right">0</td><td><code>flint-audio-worklet</code></td><td><em>(none)</em></td><td><em>(none)</em></td></tr>
+<tr><td style="text-align: right">0</td><td><code>flint-core</code></td><td><em>(none)</em></td><td>android, animation, asset, asset-gen, audio, cli, constraint, debug-ui, ecs, geometry, import, input-capture, living, music, particles, physics, player, procgen, query, render, rhythm, runtime, scene, schema, script, terrain, viewer, wooze</td></tr>
+<tr><td style="text-align: right">0</td><td><code>flint-pixels</code></td><td><em>(none)</em></td><td>player, render</td></tr>
+<tr><td style="text-align: right">1</td><td><code>flint-asset</code></td><td>core</td><td>asset-gen, cli, import, player, scene</td></tr>
+<tr><td style="text-align: right">1</td><td><code>flint-schema</code></td><td>core</td><td>android, cli, constraint, debug-ui, ecs, player, procgen, render, scene, script, viewer</td></tr>
+<tr><td style="text-align: right">2</td><td><code>flint-ecs</code></td><td>core, schema</td><td>android, animation, audio, cli, constraint, debug-ui, geometry, particles, physics, player, query, render, runtime, scene, script, terrain, viewer, wooze</td></tr>
+<tr><td style="text-align: right">2</td><td><code>flint-import</code></td><td>asset, core</td><td>animation, asset-gen, cli, player, procgen, render, viewer</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-geometry</code></td><td>core, ecs</td><td>cli, debug-ui, player, procgen, render, script, viewer</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-query</code></td><td>core, ecs</td><td>cli, constraint, player</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-runtime</code></td><td>core, ecs</td><td>animation, audio, cli, input-capture, particles, physics, player, script, viewer</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-scene</code></td><td>asset, core, ecs, schema</td><td>android, cli, debug-ui, player, procgen, render, viewer</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-terrain</code></td><td>core, ecs</td><td>cli, debug-ui, player, procgen, render, script</td></tr>
+<tr><td style="text-align: right">3</td><td><code>flint-wooze</code></td><td>core, ecs</td><td>cli (optional), living, player (optional), procgen, viewer (optional)</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-animation</code></td><td>core, ecs, import, runtime</td><td>cli, player, script</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-audio</code></td><td>core, ecs, runtime</td><td>music, player</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-constraint</code></td><td>core, ecs, query, schema</td><td>cli, viewer</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-particles</code></td><td>core, ecs, runtime</td><td>cli, debug-ui, player, render, viewer</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-physics</code></td><td>core, ecs, runtime</td><td>cli, player, script</td></tr>
+<tr><td style="text-align: right">4</td><td><code>flint-procgen</code></td><td>core, geometry, import, scene, schema, terrain, wooze</td><td>asset-gen, cli, debug-ui (optional), living, player (optional), procgen-ai, viewer</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-asset-gen</code></td><td>ai-core, asset, core, import, procgen</td><td>cli (optional)</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-living</code></td><td>core, procgen, wooze</td><td>cli (optional), player (optional)</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-music</code></td><td>audio, core</td><td>cli (optional), input-capture, player (optional), rhythm</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-procgen-ai</code></td><td>ai-core, procgen</td><td>cli (optional)</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-render</code></td><td>core, ecs, geometry, import, particles, pixels, scene, schema, terrain</td><td>cli, debug-ui, player, viewer</td></tr>
+<tr><td style="text-align: right">5</td><td><code>flint-script</code></td><td>animation, core, ecs, geometry, physics, runtime, schema, terrain</td><td>cli, player</td></tr>
+<tr><td style="text-align: right">6</td><td><code>flint-debug-ui</code></td><td>core, ecs, geometry, particles, procgen (optional), render, scene, schema, terrain</td><td>cli, player (optional), viewer</td></tr>
+<tr><td style="text-align: right">6</td><td><code>flint-rhythm</code></td><td>core, music</td><td>cli (optional), input-capture, player (optional)</td></tr>
+<tr><td style="text-align: right">7</td><td><code>flint-input-capture</code></td><td>core, music, rhythm, runtime</td><td>cli (optional), player (optional)</td></tr>
+<tr><td style="text-align: right">7</td><td><code>flint-viewer</code></td><td>constraint, core, debug-ui, ecs, geometry, import, particles, procgen, render, runtime, scene, schema, wooze (optional)</td><td>cli</td></tr>
+<tr><td style="text-align: right">8</td><td><code>flint-player</code></td><td>animation, asset, audio, core, debug-ui (optional), ecs, geometry, import, input-capture (optional), living (optional), music (optional), particles, physics, pixels, procgen (optional), query, render, rhythm (optional), runtime, scene, schema, script, terrain, wooze (optional)</td><td>android, cli</td></tr>
+<tr><td style="text-align: right">9</td><td><code>flint-android</code></td><td>core, ecs, player, scene, schema</td><td><em>(none)</em></td></tr>
+<tr><td style="text-align: right">9</td><td><code>flint-cli</code></td><td>ai-core (optional), animation, asset, asset-gen (optional), constraint, core, debug-ui, ecs, geometry, import, input-capture (optional), living (optional), music (optional), particles, physics, player, procgen, procgen-ai (optional), query, render, rhythm (optional), runtime, scene, schema, script, terrain, viewer, wooze (optional)</td><td><em>(none)</em></td></tr>
 </tbody>
 </table>
 </div>
+<!-- crate-table:end -->
 <h2 id="key-properties"><a class="header" href="#key-properties">Key Properties</a></h2>
 <p><strong>Acyclic.</strong> The dependency graph has no cycles. This is enforced by Cargo and ensures clean compilation ordering.</p>
 <p><strong>Layered.</strong> Crates form clear layers:</p>
 <ol>
-<li><strong>Core</strong> — fundamental types (<code>flint-core</code>)</li>
+<li><strong>Core</strong> — fundamental types (<code>flint-core</code>), with the maths only some features read just above it (<code>flint-wooze</code>, <code>flint-geometry</code>, #754), so an edit there rebuilds only their readers</li>
 <li><strong>Schema</strong> — data definitions (<code>flint-schema</code>)</li>
 <li><strong>Storage</strong> — entity and asset management (<code>flint-ecs</code>, <code>flint-asset</code>)</li>
 <li><strong>Logic</strong> — query, scene, constraint, import, asset-gen, procgen, procgen-ai, music</li>
@@ -272,8 +284,8 @@
 <li><strong>Applications</strong> — player, android</li>
 <li><strong>Interface</strong> — CLI binary (<code>flint-cli</code>), player binary (<code>flint-player</code>)</li>
 </ol>
-<p><strong>Two entry points.</strong> The CLI binary (<code>flint-cli</code>) serves scene authoring, validation, and the rhythm-game tooling (<code>play-chart</code>, <code>replay-chart</code>, <code>render-suite</code>). The player binary (<code>flint-player</code>) serves interactive gameplay, and <code>flint-cli</code> embeds it so <code>flint play</code> and <code>flint-player</code> run the same code. Both share the same underlying crate hierarchy.</p>
-<p><strong>Mostly independent subsystems.</strong> The constraint, asset, physics, audio, particles, asset generation, and render systems don’t depend on each other. The exceptions are deliberate: <code>flint-script</code> depends on <code>flint-physics</code> (raycasts, camera direction) and <code>flint-animation</code> (layer and sequence bindings); <code>flint-input-capture</code> depends on <code>flint-music</code> for the <code>InputEvent</code> type and clock bridge; <code>flint-render</code> depends on <code>flint-terrain</code> for the shared vertex format and on <code>flint-scene</code> for the post-process and environment definitions; and <code>flint-debug-ui</code> depends on <code>flint-render</code> because its panels mirror and write through to renderer state. Most subsystems can still be built and tested in isolation.</p>
+<p><strong>Two entry points.</strong> The CLI binary (<code>flint-cli</code>) serves scene authoring, validation, and the rhythm-game tooling (<code>flint music</code>). The player binary (<code>flint-player</code>) serves interactive gameplay, and <code>flint-cli</code> embeds it so <code>flint play</code> and <code>flint-player</code> run the same code. Both share the same underlying crate hierarchy.</p>
+<p><strong>Mostly independent subsystems.</strong> The constraint, asset, physics, audio, particles, asset generation, and render systems don’t depend on each other. The exceptions are deliberate: <code>flint-script</code> depends on <code>flint-physics</code> (raycasts, camera direction) and <code>flint-animation</code> (layer and sequence bindings); <code>flint-input-capture</code> depends on <code>flint-music</code> for the <code>InputEvent</code> type and clock bridge, and on <code>flint-runtime</code> for the gamepad backend it shares with the player; <code>flint-render</code> depends on <code>flint-terrain</code> for the shared vertex format and on <code>flint-scene</code> for the post-process and environment definitions; and <code>flint-debug-ui</code> depends on <code>flint-render</code> because its panels mirror and write through to renderer state. Most subsystems can still be built and tested in isolation.</p>
 <h2 id="external-dependencies"><a class="header" href="#external-dependencies">External Dependencies</a></h2>
 <p>Key third-party crates used across the workspace:</p>
 <div class="table-wrapper">
@@ -282,17 +294,16 @@
 <tr><th>Crate</th><th>Used By</th><th>Purpose</th></tr>
 </thead>
 <tbody>
-<tr><td><code>hecs</code></td><td>flint-ecs</td><td>Underlying ECS implementation</td></tr>
 <tr><td><code>toml</code></td><td>most crates</td><td>TOML parsing and serialization</td></tr>
 <tr><td><code>serde</code></td><td>all crates</td><td>Serialization framework</td></tr>
 <tr><td><code>pest</code></td><td>flint-query</td><td>PEG parser generator</td></tr>
 <tr><td><code>wgpu</code></td><td>flint-render, flint-viewer, flint-player</td><td>GPU abstraction layer</td></tr>
 <tr><td><code>winit</code></td><td>flint-render, flint-viewer, flint-runtime, flint-player</td><td>Window and input management</td></tr>
 <tr><td><code>rapier3d</code></td><td>flint-physics</td><td>3D physics simulation</td></tr>
-<tr><td><code>kira</code></td><td>flint-audio, flint-music</td><td>Spatial audio engine; stem playback and the six-bus mixer</td></tr>
+<tr><td><code>kira</code></td><td>flint-audio, flint-music, flint-rhythm</td><td>Spatial audio engine; stem playback and the stem mixer</td></tr>
 <tr><td><code>glam</code></td><td>flint-audio</td><td>Vec3/Quat types for Kira spatial positioning (via mint interop)</td></tr>
 <tr><td><code>symphonia</code></td><td>flint-music</td><td>Stem decoding for validation and offline rendering</td></tr>
-<tr><td><code>hound</code></td><td>flint-music</td><td>WAV output for <code>flint render-suite</code></td></tr>
+<tr><td><code>hound</code></td><td>flint-music</td><td>WAV output for <code>flint music render</code></td></tr>
 <tr><td><code>egui</code></td><td>flint-viewer, flint-player, flint-cli, flint-debug-ui</td><td>Immediate-mode GUI framework (inspector, HUD, debug panels)</td></tr>
 <tr><td><code>egui-snarl</code></td><td>flint-cli</td><td>Node graph widget for the texture pipeline editor</td></tr>
 <tr><td><code>rfd</code></td><td>flint-cli</td><td>Native file dialogs in the editors</td></tr>
@@ -302,11 +313,10 @@
 <tr><td><code>gltf</code></td><td>flint-import</td><td>glTF file parsing (meshes, materials, skins, animations)</td></tr>
 <tr><td><code>crossbeam</code></td><td>flint-physics</td><td>Channel-based event collection (Rapier)</td></tr>
 <tr><td><code>rhai</code></td><td>flint-script</td><td>Embedded scripting language</td></tr>
-<tr><td><code>gilrs</code></td><td>flint-player, flint-input-capture</td><td>Gamepad input (buttons, axes, multi-controller)</td></tr>
+<tr><td><code>gilrs</code></td><td>flint-runtime (optional, <code>gamepad</code>)</td><td>Gamepad input (buttons, axes, multi-controller) and a script’s <code>rumble()</code>; the player and the rhythm capture read it through <code>flint_runtime::pad</code></td></tr>
 <tr><td><code>gilrs-core</code></td><td>flint-input-capture</td><td>Direct 1 kHz polling and XInput rumble</td></tr>
 <tr><td><code>noise</code></td><td>flint-procgen, flint-terrain</td><td>Perlin / simplex / Worley noise</td></tr>
 <tr><td><code>rand</code>, <code>rand_chacha</code></td><td>flint-procgen, flint-procgen-ai, flint-terrain</td><td>Seeded, reproducible randomness</td></tr>
-<tr><td><code>bimap</code></td><td>flint-ecs</td><td>The <code>EntityId</code> ↔ hecs <code>Entity</code> map</td></tr>
 <tr><td><code>syn</code></td><td>flint-arch-analyzer</td><td>Rust source parsing for the architecture analyzer</td></tr>
 <tr><td><code>ureq</code></td><td>flint-asset-gen</td><td>HTTP client for AI provider APIs</td></tr>
 <tr><td><code>uuid</code></td><td>flint-asset-gen</td><td>Unique job identifiers</td></tr>

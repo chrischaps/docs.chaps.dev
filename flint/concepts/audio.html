@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,6 +179,9 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="audio"><a class="header" href="#audio">Audio</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>: every game has it. Its audio is grouped in the engine’s manifest as the package it becomes in a later phase, with no switch yet (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Flint’s audio system provides spatial 3D sound via the <code>flint-audio</code> crate, built on <a href="https://github.com/tesselode/kira">Kira</a> 0.11. Sounds can be positioned in 3D space with distance attenuation, played as ambient loops, or triggered by game events like collisions.</p>
 <h2 id="spatial-audio"><a class="header" href="#spatial-audio">Spatial Audio</a></h2>
 <p>Spatial sounds are attached to entities via the <code>audio_source</code> component. The sound’s volume attenuates with distance from the listener (the player camera):</p>
@@ -190,40 +193,103 @@
 <p>The listener position and orientation are updated each frame to match the first-person camera, so sounds pan and attenuate as you move through the scene.</p>
 <h2 id="ambient-loops"><a class="header" href="#ambient-loops">Ambient Loops</a></h2>
 <p>Non-spatial sounds play on the main audio track at constant volume regardless of listener position. Set <code>spatial = false</code> on an <code>audio_source</code> to use this mode — useful for background music, ambient atmosphere, and UI sounds.</p>
+<h3 id="what-a-loop-loops-over"><a class="header" href="#what-a-loop-loops-over">What a loop loops over</a></h3>
+<p>A looping <code>audio_source</code> (<code>loop = true</code>) plays the whole decoded sound, first sample to last, then starts again with nothing between: no crossfade, no silence, nothing trimmed. So a loop has to be authored to close on its own length. Its last sample should lead into its first the way any two neighbouring samples do. A loop that only closes after a fade, or that carries a tail of silence or reverb, clicks or gaps at every wrap.</p>
+<p>What “the whole sound” means is exactly the samples the encoder was given. A Vorbis encoder ends a stream on a whole block, so its last packet decodes up to a few hundred samples past the source. Flint decodes gaplessly (#632): it reads the stream’s last granule position and drops that excess, as ffmpeg does, so an OGG loop is as long as the WAV it was encoded from. Before #632 that padding played (64 to 832 samples, up to 19 ms, on plain <code>ffmpeg -c:a libvorbis</code> encodes), and since ffmpeg’s own decode trims it, a check made with ffmpeg didn’t show the gap. WAV and FLAC have no padding. MP3 encoders pad both ends, and how much of that can be trimmed depends on the file’s headers; prefer OGG or WAV for loops.</p>
 <h2 id="preloading"><a class="header" href="#preloading">Preloading</a></h2>
-<p>At scene load the player loads every file named by an <code>audio_source</code> component, then preloads every audio file it finds under <code>audio/</code> (searching the scene directory, then its parent, the game root) so that <code>play_sound("name")</code> from a script never stalls on decode. A scene with a large stem library pays for that in load time. Opt out per scene:</p>
+<p>At scene load the player loads every file named by an <code>audio_source</code> component, then preloads every audio file it finds under <code>audio/</code> (searching the scene directory, then its parent, the game root) so that <code>play_sound("audio/name.ogg")</code> from a script never stalls on decode. Each file is cached under its path from there, extension included (<code>audio/whoosh.ogg</code>); subfolders of <code>audio/</code> are not searched. See <a href="#sound-names">Sound names</a>. A scene with a large stem library pays for that in load time. Opt out per scene:</p>
 <pre><code class="language-toml">[scene]
 name = "Silent Corridor"
 preload_audio = false
 </code></pre>
-<p>With <code>preload_audio = false</code> only <code>audio_source</code> files load, and <a href="music-sessions.html">music sessions</a> resolve their stems through their own path. The default is <code>true</code> (ADR 0066, scene audio preload opt-out).</p>
+<p>With <code>preload_audio = false</code> only <code>audio_source</code> files load, and <a href="music-sessions.html">music sessions</a> resolve their stems through their own path. The default is <code>true</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0066-scene-audio-preload-opt-out.md">ADR 0066</a>, scene audio preload opt-out).</p>
 <p>In the browser, and whenever a late bundle of audio arrives, nothing is decoded in one go: each sound joins a decode queue that the player works through 2 ms a frame, one packet at a time, autoplay sources above silence first and then the rest smallest first. An <code>audio_source</code> starts once its sound is decoded. A script’s <code>play_sound</code> of a sound still queued decodes it on the spot if the file is 64 KB or less; a bigger one moves to the front of the queue and that play is skipped with a warning. The desktop decodes at scene load, as before.</p>
 <h2 id="mixer-buses"><a class="header" href="#mixer-buses">Mixer Buses</a></h2>
-<p>Every ordinary sound routes through one of two buses — <code>music</code> and <code>sfx</code> — both children
-of Kira’s main track. (A running <a href="music-sessions.html">music session</a> adds its own six-bus stem mixer on the same device; that mixer is owned by <code>flint-music</code>, not by <code>audio_source</code>, and is described on its own page.)</p>
-<pre><code>main  ──┬── music     (audio_source.bus = "music")
-        └── sfx       (everything else, including all one-shots)
+<p>Every ordinary sound routes through a bus. Every game has two, <code>sfx</code> and <code>music</code>, both children
+of Kira’s main track, and a game adds its own in its <code>flint.toml</code>. (A running <a href="music-sessions.html">music session</a> adds its own stem mixer, one bus per stem the suite names, on the same device; that mixer is owned by <code>flint-music</code>, not by <code>audio_source</code>, and is described on its own page.)</p>
+<pre><code class="language-toml"># flint.toml, beside [project]
+[audio.buses.voice]          # under the main track
+volume = 0.9
+
+[audio.buses.ui]
+parent = "sfx"               # turned down whenever sfx is
+volume = 0.7
+
+[audio.buses.music]          # a built-in bus takes a starting volume, not a parent
+volume = 0.8
+duck = { under = "voice", by_db = -9, attack = 0.08, release = 0.6 }
+
+[audio.buses.radio]
+parent = "sfx"
+lowpass = 3000               # starts muffled: its own low-pass, Hz
 </code></pre>
-<p>Opt a source into the music bus in the scene:</p>
+<pre><code>main  ──┬── sfx       (the default: one-shots and sources that name no bus)
+        │    ├── ui
+        │    └── radio   (low-pass 3000 Hz)
+        ├── music        (ducks 9 dB while voice plays)
+        └── voice
+</code></pre>
+<p>A bus’s <code>parent</code> is another bus, or <code>master</code> (the default) for the main track; <code>volume</code> is where it starts, linear, 1 by default; <code>lowpass</code> is its own low-pass cutoff in Hz, from 10 to 20000 (open, the default). A bus’s volume and low-pass act on everything under it, its children’s buses included. A mistake in the table (a parent that isn’t a bus, a loop, an unknown key, a negative volume, a cutoff out of range, a duck under no bus) is an error naming <code>flint.toml</code> and the key, and the game keeps the buses it had. The game’s buses are numbered after the built-in two, by name with each parent first, and are made in the mixer whether it runs on this thread or in the browser’s worklet.</p>
+<p>Opt a source into a bus in the scene:</p>
 <pre><code class="language-toml">[entities.score.audio_source]
 file = "audio/theme_night.ogg"
 bus = "music"
 loop = true
 autoplay = true
 </code></pre>
-<p>Initial gains come from the CLI:</p>
+<p>A script names a bus in <code>play_sound</code>’s options (<code>#{ bus: "voice" }</code>), turns one up or down by name with <code>set_bus_volume("voice", 0.5)</code> and muffles one with <code>set_bus_lowpass("sfx", 800)</code> (back with <code>20000</code>). A name that is no bus is reported once: a sound plays on <code>sfx</code>, and <code>set_bus_volume</code> and <code>set_bus_lowpass</code> change nothing.</p>
+<h3 id="ducking"><a class="header" href="#ducking">Ducking</a></h3>
+<p>A bus with a <code>duck</code> dips while anything plays on its <code>under</code> bus, or on a bus under that one, and comes back once nothing does: <code>by_db</code> down (0 or less, -9 by default) over <code>attack</code> seconds (0.08), back over <code>release</code> (0.6). Only <code>under</code> is required. Music under dialogue is the usual one: a script plays its line on <code>voice</code> and the score makes room, with no fade written in the script that speaks.</p>
+<p>The engine knows what it started on each bus, so a duck needs no metering: a script’s sounds (until they end or are stopped), placed one-shots, an extension’s or a trigger’s one-shot (for its length), and <code>audio_source</code>s that are playing (not paused out of earshot or at volume 0). A line played at volume 0 still ducks; a loop an extension plays itself doesn’t. The dip multiplies the volume the game asked for, so <code>set_bus_volume</code> while ducked keeps the dip, and it reaches the mixer as a bus volume, here or in the browser’s worklet. A bus can’t duck under itself, nor under a bus above or below it (its own sounds would duck it).</p>
+<p>The CLI’s flags scale the built-in two from where the game starts them:</p>
 <pre><code class="language-bash">flint play scene.toml --music-volume 0.8 --sfx-volume 1.0
 flint play scene.toml --music-volume 0     # mute the score, keep the world
 </code></pre>
 <p><strong>Bus gain multiplies underneath per-sound volume.</strong> A script crossfading
-between two music beds keeps working at any bus gain, and a player who has
-turned the music down does not have their fades overridden.</p>
-<p>The master low-pass applies to both buses, so <code>set_audio_lowpass</code> muffles the
+between two music beds keeps working at any bus gain.</p>
+<h3 id="the-players-own-volume"><a class="header" href="#the-players-own-volume">The player’s own volume</a></h3>
+<p>A bus has a second volume, the player’s: what a settings menu’s “Music 40%”
+slider sets. The mixer hears the game’s volume times the player’s, so a script
+fading music to 0.5 under a player’s 0.4 is heard at 0.2, and neither
+overwrites the other: the fade can’t undo the setting, and the slider never
+moves the game’s mix. A <a href="#ducking">duck</a> comes on top of both: ducked, the bus is heard at
+the game’s volume times the player’s times the duck’s gain.</p>
+<pre><code class="language-rhai">// A settings menu's slider, 0..1
+fn on_ui(id, event) {
+    if id == "music_slider" &amp;&amp; event == "change" {
+        set_user_bus_volume("music", ui_get_value("music_slider"));
+    }
+}
+fn on_init() {
+    ui_set_slider("music_slider", user_bus_volume("music"));
+}
+</code></pre>
+<p><code>set_user_bus_volume(bus, volume)</code> takes 0 to 1 (a value outside is
+clamped; a boost is the game’s own volume) and is read back by
+<code>user_bus_volume(bus)</code> on the same frame; a bus the player never set reads 1.
+The player keeps the setting between runs without the game saving it: it is
+written half a second after the last change, at a scene transition and on
+exit, and read at the next start before the first sound and before <code>on_init</code>.
+It lives in the player’s own config folder, beside the game’s saves, as
+<code>&lt;config&gt;/&lt;game id&gt;/audio.toml</code> (<code>%APPDATA%</code>, <code>~/.config</code> or
+<code>~/Library/Application Support</code>; the id is <code>[project] id</code> in <code>flint.toml</code>),
+or <code>&lt;config&gt;/flint/audio.toml</code> for a game with no id; in the browser it is the
+<code>localStorage</code> entry <code>flint:/config/&lt;game id&gt;/audio.toml</code>. With <code>--save-dir</code>
+it is that folder’s <code>audio.user.toml</code>, and <code>flint playtest</code> keeps it in memory.
+A saved bus the game no longer declares is kept, for the build that does.</p>
+<pre><code class="language-toml"># &lt;config&gt;/radio_play/audio.toml
+[buses]
+music = 0.4
+</code></pre>
+<p>The master low-pass applies to every bus, so <code>set_audio_lowpass</code> muffles the
 entire mix — score included — which is what you want when the effect is
-“something is between you and the world” rather than “the sfx got quieter”.</p>
-<p>One-shots (<code>play_sound</code>, <code>play_sound_at</code>) are always sfx.</p>
+“something is between you and the world” rather than “the sfx got quieter”.
+A bus’s own <code>set_bus_lowpass</code> is the other case: the world underwater while
+the score plays on clear. A bus whose low-pass is open costs nothing; one
+that is muffled costs about as much as a voice.</p>
+<p>When the page holds the game (it is hidden, or paused by the browser), every bus under the main track fades out and comes back to the volume it was at.</p>
 <h2 id="music-sessions"><a class="header" href="#music-sessions">Music Sessions</a></h2>
-<p>A scene that carries a <code>music_session</code> component turns the audio engine into the host for a rhythm-driven chart: <code>flint-music</code> opens a <code>ChartSession</code> on the <strong>same</strong> Kira manager the ordinary buses use (ADR 0017, shared audio manager), so the world’s sounds and the suite’s stems mix together and one master low-pass muffles both. For the length of the session the gamepad is handed to a 1 kHz capture thread that stamps every stick and button event with the audio clock (ADR 0018, gamepad handoff).</p>
+<p>A scene that carries a <code>music_session</code> component turns the audio engine into the host for a rhythm-driven chart: <code>flint-rhythm</code> opens a <code>ChartSession</code> on the <strong>same</strong> Kira manager the ordinary buses use (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0017-one-shared-audio-manager.md">ADR 0017</a>, shared audio manager), so the world’s sounds and the suite’s stems mix together and one master low-pass muffles both. For the length of the session the gamepad is handed to a 1 kHz capture thread that stamps every stick and button event with the audio clock (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0018-gamepad-handoff-and-inputstate-downsample.md">ADR 0018</a>, gamepad handoff).</p>
 <blockquote>
 <p><strong>While a session is active, only the lean stick and the pulse button reach <code>InputState</code>.</strong> Every other gamepad control is consumed by the capture thread; keyboard input still flows through winit as normal. Scripts that need the pad for anything else during a chart should read the <a href="scripting.html#conducted-parameters-api">conducted parameters</a> instead.</p>
 </blockquote>
@@ -237,7 +303,7 @@ entire mix — score included — which is what you want when the effect is
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>file</code></td><td>string</td><td></td><td>Path to audio file (relative to scene directory)</td></tr>
+<tr><td><code>file</code></td><td>string</td><td></td><td>The sound’s file, as a path from the scene’s directory or from any directory above it up to the project root (<code>audio/fire.ogg</code>); see <a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a></td></tr>
 <tr><td><code>volume</code></td><td>f32</td><td>1.0</td><td>Playback volume (0.0–2.0)</td></tr>
 <tr><td><code>pitch</code></td><td>f32</td><td>1.0</td><td>Playback speed/pitch (0.1–4.0)</td></tr>
 <tr><td><code>loop</code></td><td>bool</td><td>false</td><td>Loop the sound continuously</td></tr>
@@ -245,7 +311,7 @@ entire mix — score included — which is what you want when the effect is
 <tr><td><code>min_distance</code></td><td>f32</td><td>1.0</td><td>Distance at full volume</td></tr>
 <tr><td><code>max_distance</code></td><td>f32</td><td>25.0</td><td>Distance at silence</td></tr>
 <tr><td><code>autoplay</code></td><td>bool</td><td>true</td><td>Start playing on scene load</td></tr>
-<tr><td><code>bus</code></td><td>string</td><td><code>"sfx"</code></td><td>Mixer bus: <code>"sfx"</code> or <code>"music"</code></td></tr>
+<tr><td><code>bus</code></td><td>string</td><td><code>"sfx"</code></td><td>Mixer bus: <code>"sfx"</code>, <code>"music"</code> or one the game declares in <code>flint.toml</code> (<a href="#mixer-buses">Mixer Buses</a>). Any other name plays on <code>sfx</code> and is reported once (<a href="schemas.html#diagnostics-while-the-game-runs">Diagnostics while the game runs</a>)</td></tr>
 </tbody>
 </table>
 </div>
@@ -254,17 +320,7 @@ entire mix — score included — which is what you want when the effect is
 play/stop API — scripts can only fade their volume. If you need a sound that
 starts on cue, use a one-shot instead.</p>
 </blockquote>
-<p><strong>audio_listener</strong> (<code>audio_listener.toml</code>) — marks which entity receives audio:</p>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
-</thead>
-<tbody>
-<tr><td><code>active</code></td><td>bool</td><td>true</td><td>Whether this listener is active</td></tr>
-</tbody>
-</table>
-</div>
+<p><strong>The listener is the camera.</strong> The player moves it to the camera’s position and facing every frame, so there is no listener component. (An <code>audio_listener</code> component used to be declared and nothing read it; #792 removed it, and a scene that still writes one gets an <code>unknown-component</code> warning. Delete the table.)</p>
 <p><strong>audio_trigger</strong> (<code>audio_trigger.toml</code>) — event-driven sounds:</p>
 <div class="table-wrapper">
 <table>
@@ -298,7 +354,7 @@ set_field(engine_sound, "audio_source", "volume", 0.3 + rpm_ratio * 0.7);
 <li><strong>AudioSync</strong> — bridges TOML <code>audio_source</code> components to Kira spatial tracks. Discovers new audio entities each frame and updates spatial positions from entity transforms.</li>
 <li><strong>AudioTrigger</strong> — maps game events (collisions, interactions) to <code>AudioCommand</code>s that play sounds at specific positions.</li>
 </ul>
-<p>The system implements the <code>RuntimeSystem</code> trait, ticking in the <code>update()</code> phase of the game loop (not <code>fixed_update()</code>, since audio doesn’t need fixed-timestep processing).</p>
+<p>The system implements the <code>RuntimeSystem</code> trait: the player calls its <code>update()</code> once a frame, not at the fixed physics rate, since audio doesn’t need fixed-timestep processing. A game state with <code>audio: "pause"</code> skips it.</p>
 <h2 id="graceful-degradation"><a class="header" href="#graceful-degradation">Graceful Degradation</a></h2>
 <p><code>AudioManager::new()</code> can fail on headless machines or CI environments without an audio device. The engine wraps the manager in <code>Option</code> and silently skips audio operations when unavailable. This means scenes with audio components work correctly in all environments — you just won’t hear anything.</p>
 <h2 id="adding-audio-to-a-scene"><a class="header" href="#adding-audio-to-a-scene">Adding Audio to a Scene</a></h2>
@@ -326,7 +382,7 @@ volume = 0.3
 loop = true
 spatial = false
 </code></pre>
-<p>Supported audio formats: OGG, WAV, MP3, FLAC (via Kira’s symphonia backend).</p>
+<p>Supported audio formats: OGG, WAV, MP3, FLAC (decoded with symphonia, gapless; see <a href="#what-a-loop-loops-over">What a loop loops over</a>).</p>
 <h2 id="scripting-integration"><a class="header" href="#scripting-integration">Scripting Integration</a></h2>
 <p>Audio can be controlled from <a href="scripting.html">Rhai scripts</a> using deferred commands. The script API produces <code>ScriptCommand</code> values that the player processes after the script update phase:</p>
 <div class="table-wrapper">
@@ -335,13 +391,25 @@ spatial = false
 <tr><th>Function</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>play_sound(name)</code></td><td>Play a non-spatial sound at default volume</td></tr>
+<tr><td><code>play_sound(name)</code></td><td>Play a non-spatial sound at default volume; returns its handle</td></tr>
 <tr><td><code>play_sound(name, volume)</code></td><td>Play a non-spatial sound at the given volume (0.0–1.0)</td></tr>
+<tr><td><code>play_sound(name, opts)</code></td><td>Play a non-spatial sound with options: <code>volume</code>, <code>pitch</code>, <code>looping</code>, <code>bus</code> (<code>"sfx"</code>, <code>"music"</code> or a bus the game declares), each optional</td></tr>
 <tr><td><code>play_sound(name, volume, pitch)</code></td><td>As above, with a pitch multiplier</td></tr>
-<tr><td><code>play_sound_at(name, x, y, z, volume)</code></td><td>Play a spatial sound at a 3D position</td></tr>
+<tr><td><code>play_sound_at(name, x, y, z, volume)</code></td><td>Play a spatial sound at a 3D position; returns its handle</td></tr>
 <tr><td><code>play_sound_at(name, x, y, z, volume, pitch)</code></td><td>As above, with a pitch multiplier</td></tr>
-<tr><td><code>play_sound_at(name, x, y, z, opts)</code></td><td>Play a spatial sound with options: <code>volume</code>, <code>pitch</code>, <code>min_distance</code>, <code>max_distance</code>, <code>rolloff</code>, each optional</td></tr>
-<tr><td><code>stop_sound(name)</code></td><td>Stop a playing sound</td></tr>
+<tr><td><code>play_sound_at(name, x, y, z, opts)</code></td><td>Play a spatial sound with options: <code>volume</code>, <code>pitch</code>, <code>looping</code>, <code>bus</code>, <code>min_distance</code>, <code>max_distance</code>, <code>rolloff</code>, each optional</td></tr>
+<tr><td><code>stop_sound(handle)</code></td><td>Stop the sound that handle names</td></tr>
+<tr><td><code>stop_sound(name)</code></td><td>Stop every sound a script started by that name</td></tr>
+<tr><td><code>stop_sound(handle_or_name, fade)</code></td><td>As above, fading out over <code>fade</code> seconds</td></tr>
+<tr><td><code>set_sound_volume(handle, volume)</code></td><td>Set a playing sound’s volume (0.0–1.0)</td></tr>
+<tr><td><code>set_sound_volume(handle, volume, fade)</code></td><td>Fade it there over <code>fade</code> seconds</td></tr>
+<tr><td><code>is_sound_playing(handle)</code></td><td>Whether that sound is still playing, as the frame began: <code>true</code> from the frame after <code>play_sound</code> until it ends or is stopped</td></tr>
+<tr><td><code>set_bus_volume(bus, volume)</code></td><td>Set a <a href="#mixer-buses">mixer bus</a>’s volume by name (<code>"music"</code>, <code>"voice"</code>…): it scales every sound on the bus and on the buses under it</td></tr>
+<tr><td><code>set_bus_lowpass(bus, cutoff_hz)</code></td><td>Set a <a href="#mixer-buses">mixer bus</a>’s own low-pass by name: <code>set_bus_lowpass("sfx", 800)</code> muffles the bus and the buses under it, nothing else; <code>20000</code> opens it</td></tr>
+<tr><td><code>set_user_bus_volume(bus, volume)</code></td><td>Set <a href="#the-players-own-volume">the player’s own volume</a> for a bus (0..1), heard times the game’s and saved for the next run</td></tr>
+<tr><td><code>user_bus_volume(bus)</code></td><td>The player’s own volume for a bus; 1 for one they never set</td></tr>
+<tr><td><code>audio_position(entity)</code></td><td>Seconds into the sound the entity’s <code>audio_source</code> is playing, wrapped for a loop, on the mixer’s clock; <code>-1.0</code> before it has started and after it ends. See <a href="#keeping-time-with-the-music">Keeping time with the music</a></td></tr>
+<tr><td><code>audio_output_latency()</code></td><td>How long after it is mixed a sound is heard, seconds, where the platform says (the browser); <code>-1.0</code> where it doesn’t (the desktop)</td></tr>
 </tbody>
 </table>
 </div>
@@ -349,16 +417,94 @@ spatial = false
 </span><span class="boring">fn main() {
 </span>// In a Rhai script:
 fn on_interact() {
-    play_sound("door_open");                          // Non-spatial
-    play_sound_at("glass_clink", 5.0, 1.0, 3.0, 0.8); // Spatial at position
+    play_sound("audio/door_open.ogg");                // Non-spatial
+    play_sound_at("glass_clink", 5.0, 1.0, 3.0, 0.8); // Spatial; the bare stem finds audio/glass_clink.ogg
     play_sound_at("bell", 0.0, 30.0, 0.0,             // Heard across town
         #{ volume: 0.6, min_distance: 20.0, max_distance: 600.0, rolloff: 0.7 });
 }
 <span class="boring">}</span></code></pre>
+<h3 id="stopping-looping-and-fading"><a class="header" href="#stopping-looping-and-fading">Stopping, looping and fading</a></h3>
+<p>Every <code>play_sound</code> and <code>play_sound_at</code> returns a handle, a number the script keeps to name that sound later. A sound that plays once can be left to end. A loop plays until it is stopped, or until the scene ends: a transition stops every loop a script started, as it does the scene’s <code>audio_source</code> loops.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let rain = 0;
+
+fn on_trigger_enter(other) {
+    // Fade in over two seconds: start silent, then ramp up
+    rain = play_sound("rain_loop", #{ looping: true, volume: 0.0 });
+    set_sound_volume(rain, 0.7, 2.0);
+}
+
+fn on_trigger_exit(other) {
+    stop_sound(rain, 1.5);           // fade out and stop
+}
+
+fn on_interact() {
+    stop_sound("alarm");             // every alarm a script started
+}
+<span class="boring">}</span></code></pre>
+<p><code>is_sound_playing(handle)</code> says whether a sound is still going, so a script can wait for one voice line to finish before it starts the next:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let lines = ["guide_hello", "guide_follow_me", "guide_mind_the_gap"];
+let next = 0;
+let speaking = 0;
+
+fn on_update() {
+    if next &lt; lines.len() &amp;&amp; !is_sound_playing(speaking) {
+        speaking = play_sound(lines[next], #{ bus: "voice" });
+        next += 1;
+    }
+}
+<span class="boring">}</span></code></pre>
+<ul>
+<li><code>is_sound_playing</code> reads what the mixer said as the frame began. It is <code>true</code> from the frame after <code>play_sound</code>, until the sound plays out or the frame after <code>stop_sound</code>; the frame a sound is started or stopped it still gives the answer from before the call. A loop is playing until it is stopped, even while faded to 0.</li>
+<li>It is <code>false</code> for a sound that never started: a name that finds no file, no sound device, a one-shot placed out of earshot, the web before Begin. It is <code>false</code> for a handle that was never given (<code>0</code>, <code>-1</code>, any other number) and always <code>false</code> in a headless capture (<code>flint render --scripts</code>), which has no sound. On the web a one-shot’s end is reckoned from its length, since the worklet reports only the voices it watches.</li>
+<li><code>stop_sound(handle)</code> stops one sound. <code>stop_sound(name)</code> stops every sound a script started under that name, found the same way <code>play_sound</code> finds it (see <a href="#sound-names">Sound names</a>). Neither touches <code>audio_source</code>s or trigger sounds.</li>
+<li>A stop or volume change with no fade still takes 10 ms, so a cut doesn’t click.</li>
+<li>A handle for a sound that has ended, was stopped, or never started (an unknown name, a one-shot placed out of earshot) does nothing and gives no warning.</li>
+<li>The options map’s loop key is <code>looping</code>. <code>loop</code> is a Rhai keyword, so <code>#{ loop: true }</code> doesn’t parse. An unknown key or a value of the wrong type is ignored, and the script gets one warning per function and key; a <code>bus</code> that names no bus plays on <code>sfx</code>, with one warning from the engine.</li>
+<li>A placed loop starts even when the listener is out of earshot, so it is heard when the listener comes back. A placed one-shot out of earshot isn’t started at all.</li>
+<li>The desktop and the browser behave the same: the handle reaches kira on the desktop, and the worklet’s mixer on the web.</li>
+</ul>
+<h3 id="sound-names"><a class="header" href="#sound-names">Sound names</a></h3>
+<p>A sound is cached under its file’s path from the folder that holds its <code>audio/</code>, extension included: <code>audio/door_open.ogg</code>. The preload reads every <code>audio/</code> the scene can see (<a href="assets.html#where-the-engine-looks-for-a-file">beside the scene, beside each directory above it up to the project root, then the engine’s</a>), and a nearer file hides a farther one of the same file name. That full name always works. A name that isn’t cached as written tries <code>audio/&lt;name&gt;</code>, then <code>audio/&lt;name&gt;.ogg</code>, <code>.wav</code>, <code>.flac</code> and <code>.mp3</code>, in that order, so <code>"door_open"</code>, <code>"door_open.ogg"</code> and <code>"audio/door_open.ogg"</code> all play the same file. A sound cached under exactly the name given wins over the search (one an extension loaded as <code>"blip"</code> is <code>"blip"</code>), and two files that share a stem want the full path, since the search takes the first extension it finds.</p>
+<p>A name nothing cached is looked for, the first time it is played, the way an <code>audio_source.file</code> is: a path from the scene’s folder or from any folder above it up to the project root, then each <code>audio/</code> on the way, then the engine’s (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>). So <code>play_sound("../sfx/door.ogg")</code> plays a file outside every <code>audio/</code>, and so does any sound with <code>preload_audio = false</code>. The file is kept under the name as written. A small one is decoded and plays at once; a large one (a song) misses that first play and is decoded over the next frames, so preload what must sound the first time. <code>flint check</code> holds a script’s sound strings to this same search, so a sound the check passes is one the player finds, and one it reports (<code>missing-file</code>, with the paths tried) plays nothing. A file beside the script, or in some other asset folder, is in neither.</p>
+<p>A name that finds nothing plays nothing. The warning names the nearest cached sound, by file stem first:</p>
+<pre><code class="language-text">WARN script: play_sound error: AudioError("Sound not cached: whosh (nearest: \"audio/whoosh.ogg\")")
+</code></pre>
+<p>Extensions’ <code>ctx.audio.play</code> resolves names the same way.</p>
 <p>A placed sound is at full volume within <code>min_distance</code> and silent past <code>max_distance</code>. Between them it is <code>-60·r^rolloff</code> dB, where <code>r</code> is how far the listener is along the way from one to the other. The default <code>rolloff</code> of 2 holds a sound up most of the way and drops it near <code>max_distance</code>, which suits a small room. A sound heard across open ground wants a rolloff below 1: it falls away soon after <code>min_distance</code> and then tails off slowly, close to a real sound’s inverse-distance fade. For example, <code>rolloff: 0.6</code> between 32 m and 1250 m stays within 1.5 dB of <code>(32/d)^1.2</code> out to 300 m.</p>
-<p>Sound names match files in the <code>audio/</code> directory. All <code>.ogg</code>, <code>.wav</code>, <code>.mp3</code>, and <code>.flac</code> files are automatically loaded at startup.</p>
+<p>Sound names match files in the <code>audio/</code> directory. All <code>.ogg</code>, <code>.wav</code>, <code>.mp3</code>, and <code>.flac</code> files there are loaded at startup; a path to a file elsewhere is loaded on its first play (see <a href="#sound-names">Sound names</a>).</p>
+<h2 id="keeping-time-with-the-music"><a class="header" href="#keeping-time-with-the-music">Keeping time with the music</a></h2>
+<p>A picture that moves with its music needs the music’s own clock. Adding up <code>delta_time()</code> is not it: the sum is clamped at 250 ms a frame and paced to the display while the sound runs on the device’s clock, so a hitch separates them for good, and on the web an <code>audio_source</code> whose sound is in the late bundle starts at a moment no script can see. <code>audio_position(entity)</code> asks the mixer instead: seconds into the sound that entity’s <code>audio_source</code> is playing, wrapped for a loop.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let music = -1;
+
+fn on_init() {
+    music = get_entity("music");
+}
+
+fn on_draw_ui() {                      // runs paused or not
+    let at = audio_position(music);    // -1.0 until the sound has started
+    if at &lt; 0.0 { return; }
+    let latency = audio_output_latency();
+    let heard = if latency &gt; 0.0 { at - latency } else { at };
+    let sixteenth = ((heard / 0.125).floor().to_int() + 16) % 16;  // 120 bpm
+    // ... light what this sixteenth holds
+}
+<span class="boring">}</span></code></pre>
+<p>It is <code>-1.0</code> until the sound has been mixed: on the web, that is once the late bundle’s sound is in and the worklet has played it, so a game needs no platform check. It holds still while the sound is paused, comes back to <code>-1.0</code> when a one-shot source ends, and is read every frame whether or not the game is paused (a loop plays on under a pause menu), so <code>on_draw_ui</code> sees it move.</p>
+<p>Where the number comes from:</p>
+<ul>
+<li><strong>Desktop:</strong> kira’s handle, which moves once per device callback (its position is where the callback’s last 128-frame chunk began). A small clock in <code>flint-audio</code> (<code>clock::PlayClock</code>) runs it on at the sound’s pitch between callbacks and eases toward each new value, so it moves every frame and never steps backwards by a jitter. After a stall it snaps back to the sound. In a simulated ten minutes it stays within one callback plus 20 ms of the sound.</li>
+<li><strong>Web:</strong> the worklet’s mixer reports each watched voice every 1024 frames (about 21 ms), stamped with the <code>AudioContext</code>‘s <code>currentTime</code> at the start of the quantum it describes. The page’s own <code>currentTime</code> trails those stamps, so it keeps the audio clock itself: the offset from <code>performance.now()</code> to the report that crossed fastest, following the clocks’ slow drift and taken afresh only when several reports in a row say it jumped (the context slept). A busy main thread delays reports but doesn’t move that clock. A report arrives only for a voice that has been mixed.</li>
+</ul>
+<p><code>audio_output_latency()</code> is the time from mixing to hearing: the browser’s <code>baseLatency + outputLatency</code>. Show <code>audio_position(e) - audio_output_latency()</code> to light what is heard rather than what is being mixed. kira’s desktop stream doesn’t say what its device adds, so there it is <code>-1.0</code> and a game keeps its own estimate.</p>
+<p><a href="https://github.com/chrischaps/flint-examples/blob/main/audio_clock.scene.toml"><code>flint-examples/audio_clock.scene.toml</code></a> lights four pads from a looping click track: Space stalls the frame for 500 ms and E pauses, and the pads stay on the clicks while the summed <code>delta_time()</code> shown above them falls behind.</p>
 <h2 id="from-rust-player-extensions"><a class="header" href="#from-rust-player-extensions">From Rust: Player Extensions</a></h2>
-<p>A game that wraps the player in its own binary reaches the same engine from Rust through <code>ExtensionCtx::audio</code> (ADR 0084). It plays sounds with no script in between, chooses each placed sound’s falloff, sets the bus volumes, and loads sounds it makes in memory (samples, or encoded bytes) rather than from files under <code>audio/</code>. A sound loaded there can be played by scripts and <code>audio_source</code>s by its name. See <a href="../guides/player-extensions.html#sound">Player Extensions: Sound</a>.</p>
+<p>A game that wraps the player in its own binary reaches the same engine from Rust through <code>ExtensionCtx::audio</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0084-extensions-reach-the-audio-engine.md">ADR 0084</a>). It plays sounds with no script in between, chooses each placed sound’s falloff, sets the bus volumes, and loads sounds it makes in memory (samples, or encoded bytes) rather than from files under <code>audio/</code>. A sound loaded there can be played by scripts and <code>audio_source</code>s by its name. See <a href="../guides/player-extensions.html#sound">Player Extensions: Sound</a>.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>
 <ul>
 <li><a href="scripting.html">Scripting</a> — full scripting API including audio functions</li>

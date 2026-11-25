@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["BoneDef","SkeletonDef","SkinnedMeshData","SkinnedVertex"]};
+window.SIDEBAR_ITEMS = {"constant":["MAX_SKINNED_BONES"],"struct":["BoneDef","SkeletonDef","SkinnedMeshData","SkinnedVertex"]};

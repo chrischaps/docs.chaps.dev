@@ -236,162 +236,136 @@
 <a href=#160 id=160 data-nosnippet>160</a>    <span class="kw">pub fn </span>section_by_name(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Section&gt; {
 <a href=#161 id=161 data-nosnippet>161</a>        <span class="self">self</span>.sections.iter().find(|s| s.name == name)
 <a href=#162 id=162 data-nosnippet>162</a>    }
-<a href=#163 id=163 data-nosnippet>163</a>
-<a href=#164 id=164 data-nosnippet>164</a>    <span class="doccomment">/// The reintegration checkpoint for a full-fail at `sample`: the latest
-<a href=#165 id=165 data-nosnippet>165</a>    /// manifest re-entry section starting at or before it, falling back to
-<a href=#166 id=166 data-nosnippet>166</a>    /// the earliest re-entry section when the fail lands before any (the
-<a href=#167 id=167 data-nosnippet>167</a>    /// validator guarantees `re_entry_sections` is non-empty and resolvable).
-<a href=#168 id=168 data-nosnippet>168</a>    </span><span class="kw">pub fn </span>previous_re_entry(
-<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#170 id=170 data-nosnippet>170</a>        sample: i64,
-<a href=#171 id=171 data-nosnippet>171</a>        reintegration: <span class="kw-2">&amp;</span><span class="kw">crate</span>::manifest::Reintegration,
-<a href=#172 id=172 data-nosnippet>172</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Section&gt; {
-<a href=#173 id=173 data-nosnippet>173</a>        <span class="kw">let </span><span class="kw-2">mut </span>entries: Vec&lt;<span class="kw-2">&amp;</span>Section&gt; = reintegration
-<a href=#174 id=174 data-nosnippet>174</a>            .re_entry_sections
-<a href=#175 id=175 data-nosnippet>175</a>            .iter()
-<a href=#176 id=176 data-nosnippet>176</a>            .filter_map(|name| <span class="self">self</span>.section_by_name(name))
-<a href=#177 id=177 data-nosnippet>177</a>            .collect();
-<a href=#178 id=178 data-nosnippet>178</a>        entries.sort_by_key(|s| s.start_sample);
-<a href=#179 id=179 data-nosnippet>179</a>        entries
-<a href=#180 id=180 data-nosnippet>180</a>            .iter()
-<a href=#181 id=181 data-nosnippet>181</a>            .rev()
-<a href=#182 id=182 data-nosnippet>182</a>            .find(|s| s.start_sample &lt;= sample)
-<a href=#183 id=183 data-nosnippet>183</a>            .or(entries.first())
-<a href=#184 id=184 data-nosnippet>184</a>            .copied()
-<a href=#185 id=185 data-nosnippet>185</a>    }
-<a href=#186 id=186 data-nosnippet>186</a>}
-<a href=#187 id=187 data-nosnippet>187</a>
-<a href=#188 id=188 data-nosnippet>188</a><span class="attr">#[cfg(test)]
-<a href=#189 id=189 data-nosnippet>189</a></span><span class="kw">mod </span>tests {
-<a href=#190 id=190 data-nosnippet>190</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#191 id=191 data-nosnippet>191</a>    <span class="kw">use </span><span class="kw">crate</span>::manifest::TempoAnchor;
-<a href=#192 id=192 data-nosnippet>192</a>
-<a href=#193 id=193 data-nosnippet>193</a>    <span class="kw">fn </span>manifest() -&gt; SuiteManifest {
-<a href=#194 id=194 data-nosnippet>194</a>        <span class="comment">// Mirrors the tempo.rs test map: 120 BPM 4/4, then 90 BPM 3/4 at
-<a href=#195 id=195 data-nosnippet>195</a>        // sample 960_000 (= bar 10), with two sections.
-<a href=#196 id=196 data-nosnippet>196</a>        </span>SuiteManifest {
-<a href=#197 id=197 data-nosnippet>197</a>            schema_version: <span class="number">0</span>,
-<a href=#198 id=198 data-nosnippet>198</a>            id: <span class="string">"test"</span>.into(),
-<a href=#199 id=199 data-nosnippet>199</a>            title: <span class="string">"Test"</span>.into(),
-<a href=#200 id=200 data-nosnippet>200</a>            sample_rate: <span class="number">48_000</span>,
-<a href=#201 id=201 data-nosnippet>201</a>            tempo: <span class="macro">vec!</span>[
-<a href=#202 id=202 data-nosnippet>202</a>                TempoAnchor {
-<a href=#203 id=203 data-nosnippet>203</a>                    sample: <span class="number">0</span>,
-<a href=#204 id=204 data-nosnippet>204</a>                    bpm: <span class="number">120.0</span>,
-<a href=#205 id=205 data-nosnippet>205</a>                    beats_per_bar: <span class="number">4</span>,
-<a href=#206 id=206 data-nosnippet>206</a>                    beat_unit: <span class="number">4</span>,
-<a href=#207 id=207 data-nosnippet>207</a>                },
-<a href=#208 id=208 data-nosnippet>208</a>                TempoAnchor {
-<a href=#209 id=209 data-nosnippet>209</a>                    sample: <span class="number">960_000</span>,
-<a href=#210 id=210 data-nosnippet>210</a>                    bpm: <span class="number">90.0</span>,
-<a href=#211 id=211 data-nosnippet>211</a>                    beats_per_bar: <span class="number">3</span>,
-<a href=#212 id=212 data-nosnippet>212</a>                    beat_unit: <span class="number">4</span>,
-<a href=#213 id=213 data-nosnippet>213</a>                },
-<a href=#214 id=214 data-nosnippet>214</a>            ],
-<a href=#215 id=215 data-nosnippet>215</a>            sections: <span class="macro">vec!</span>[
-<a href=#216 id=216 data-nosnippet>216</a>                Section {
-<a href=#217 id=217 data-nosnippet>217</a>                    name: <span class="string">"one"</span>.into(),
-<a href=#218 id=218 data-nosnippet>218</a>                    start_sample: <span class="number">0</span>,
-<a href=#219 id=219 data-nosnippet>219</a>                    pulse_window_ms: <span class="number">120.0</span>,
-<a href=#220 id=220 data-nosnippet>220</a>                },
-<a href=#221 id=221 data-nosnippet>221</a>                Section {
-<a href=#222 id=222 data-nosnippet>222</a>                    name: <span class="string">"two"</span>.into(),
-<a href=#223 id=223 data-nosnippet>223</a>                    start_sample: <span class="number">960_000</span>,
-<a href=#224 id=224 data-nosnippet>224</a>                    pulse_window_ms: <span class="number">100.0</span>,
-<a href=#225 id=225 data-nosnippet>225</a>                },
-<a href=#226 id=226 data-nosnippet>226</a>            ],
-<a href=#227 id=227 data-nosnippet>227</a>            reintegration: <span class="kw">crate</span>::manifest::Reintegration {
-<a href=#228 id=228 data-nosnippet>228</a>                re_entry_sections: <span class="macro">vec!</span>[<span class="string">"one"</span>.into()],
-<a href=#229 id=229 data-nosnippet>229</a>                lead_bus: <span class="string">"home_theme"</span>.into(),
-<a href=#230 id=230 data-nosnippet>230</a>                reassembly_bars: <span class="number">2</span>,
-<a href=#231 id=231 data-nosnippet>231</a>            },
-<a href=#232 id=232 data-nosnippet>232</a>            buses: Default::default(),
-<a href=#233 id=233 data-nosnippet>233</a>            degraded_alternates: <span class="macro">vec!</span>[],
-<a href=#234 id=234 data-nosnippet>234</a>        }
-<a href=#235 id=235 data-nosnippet>235</a>    }
-<a href=#236 id=236 data-nosnippet>236</a>
-<a href=#237 id=237 data-nosnippet>237</a>    <span class="attr">#[test]
-<a href=#238 id=238 data-nosnippet>238</a>    </span><span class="kw">fn </span>position_readout_across_tempo_change() {
-<a href=#239 id=239 data-nosnippet>239</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
-<a href=#240 id=240 data-nosnippet>240</a>        <span class="kw">let </span>p = c.position_at_sample(<span class="number">960_000 </span>+ <span class="number">32_000</span>);
-<a href=#241 id=241 data-nosnippet>241</a>        <span class="macro">assert_eq!</span>(p.beat, <span class="number">41.0</span>);
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="macro">assert_eq!</span>(p.bar, <span class="number">10</span>);
-<a href=#243 id=243 data-nosnippet>243</a>        <span class="macro">assert!</span>((p.beat_in_bar - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-9</span>);
-<a href=#244 id=244 data-nosnippet>244</a>        <span class="macro">assert_eq!</span>(p.tick, <span class="number">0</span>);
-<a href=#245 id=245 data-nosnippet>245</a>        <span class="macro">assert!</span>((p.seconds - (<span class="number">960_000.0 </span>+ <span class="number">32_000.0</span>) / <span class="number">48_000.0</span>).abs() &lt; <span class="number">1e-12</span>);
-<a href=#246 id=246 data-nosnippet>246</a>    }
-<a href=#247 id=247 data-nosnippet>247</a>
-<a href=#248 id=248 data-nosnippet>248</a>    <span class="attr">#[test]
-<a href=#249 id=249 data-nosnippet>249</a>    </span><span class="kw">fn </span>latency_compensation_shifts_now() {
-<a href=#250 id=250 data-nosnippet>250</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">Some</span>(<span class="number">500.0</span>)); <span class="comment">// 24_000 samples
-<a href=#251 id=251 data-nosnippet>251</a>        </span><span class="macro">assert_eq!</span>(c.latency_samples(), <span class="number">24_000</span>);
-<a href=#252 id=252 data-nosnippet>252</a>        <span class="kw">let </span>p = c.now(<span class="number">24_000</span>);
-<a href=#253 id=253 data-nosnippet>253</a>        <span class="macro">assert_eq!</span>(p.sample, <span class="number">0</span>);
-<a href=#254 id=254 data-nosnippet>254</a>        <span class="comment">// Early in pre-roll the ear-position is negative.
-<a href=#255 id=255 data-nosnippet>255</a>        </span><span class="macro">assert!</span>(c.now(<span class="number">0</span>).sample &lt; <span class="number">0 </span>&amp;&amp; c.now(<span class="number">0</span>).beat &lt; <span class="number">0.0</span>);
-<a href=#256 id=256 data-nosnippet>256</a>    }
-<a href=#257 id=257 data-nosnippet>257</a>
-<a href=#258 id=258 data-nosnippet>258</a>    <span class="attr">#[test]
-<a href=#259 id=259 data-nosnippet>259</a>    </span><span class="kw">fn </span>next_grid_monotone_and_lands_on_grid() {
-<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
-<a href=#261 id=261 data-nosnippet>261</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="number">1</span>; <span class="comment">// just after the downbeat
-<a href=#262 id=262 data-nosnippet>262</a>        </span><span class="kw">for _ in </span><span class="number">0</span>..<span class="number">50 </span>{
-<a href=#263 id=263 data-nosnippet>263</a>            <span class="kw">let </span>n = c.next_grid_sample(s, Grid::Beat);
-<a href=#264 id=264 data-nosnippet>264</a>            <span class="macro">assert!</span>(n &gt; s, <span class="string">"grid must advance: {s} -&gt; {n}"</span>);
-<a href=#265 id=265 data-nosnippet>265</a>            <span class="kw">let </span>bib = c.position_at_sample(n).beat_in_bar;
-<a href=#266 id=266 data-nosnippet>266</a>            <span class="macro">assert!</span>((bib - bib.round()).abs() &lt; <span class="number">1e-6</span>, <span class="string">"off-beat landing: {bib}"</span>);
-<a href=#267 id=267 data-nosnippet>267</a>            s = n;
-<a href=#268 id=268 data-nosnippet>268</a>        }
-<a href=#269 id=269 data-nosnippet>269</a>        <span class="comment">// Beat grid crosses the tempo change cleanly.
-<a href=#270 id=270 data-nosnippet>270</a>        </span><span class="macro">assert!</span>(s &gt; <span class="number">960_000</span>);
-<a href=#271 id=271 data-nosnippet>271</a>        <span class="comment">// Bar grid: from mid-bar 9 the next bar is the anchor itself.
-<a href=#272 id=272 data-nosnippet>272</a>        </span><span class="kw">let </span>from = c.sample_at_bar(<span class="number">9</span>, <span class="number">2.0</span>);
-<a href=#273 id=273 data-nosnippet>273</a>        <span class="macro">assert_eq!</span>(c.next_grid_sample(from, Grid::Bar), <span class="number">960_000</span>);
-<a href=#274 id=274 data-nosnippet>274</a>    }
-<a href=#275 id=275 data-nosnippet>275</a>
-<a href=#276 id=276 data-nosnippet>276</a>    <span class="attr">#[test]
-<a href=#277 id=277 data-nosnippet>277</a>    </span><span class="kw">fn </span>next_grid_advances_on_fractional_beat_lengths() {
-<a href=#278 id=278 data-nosnippet>278</a>        <span class="comment">// 84 BPM at 48 kHz: 34285.714… samples per beat — the prototype
-<a href=#279 id=279 data-nosnippet>279</a>        // track's real tempo. Rounding can land the ideal grid point back on
-<a href=#280 id=280 data-nosnippet>280</a>        // `from` (a half-sample beats next_in_bar's 1e-9 beat epsilon),
-<a href=#281 id=281 data-nosnippet>281</a>        // which must never stall the strictly-after contract: haptics (ADR
-<a href=#282 id=282 data-nosnippet>282</a>        // 0026) steps this grid by feeding results back in, and a stall
-<a href=#283 id=283 data-nosnippet>283</a>        // there was an unbounded allocation before the re-probe fix.
-<a href=#284 id=284 data-nosnippet>284</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>m = manifest();
-<a href=#285 id=285 data-nosnippet>285</a>        m.tempo = <span class="macro">vec!</span>[TempoAnchor {
-<a href=#286 id=286 data-nosnippet>286</a>            sample: <span class="number">0</span>,
-<a href=#287 id=287 data-nosnippet>287</a>            bpm: <span class="number">84.0</span>,
-<a href=#288 id=288 data-nosnippet>288</a>            beats_per_bar: <span class="number">4</span>,
-<a href=#289 id=289 data-nosnippet>289</a>            beat_unit: <span class="number">4</span>,
-<a href=#290 id=290 data-nosnippet>290</a>        }];
-<a href=#291 id=291 data-nosnippet>291</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>m, <span class="prelude-val">None</span>);
-<a href=#292 id=292 data-nosnippet>292</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="number">0</span>;
-<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">2000 </span>{
-<a href=#294 id=294 data-nosnippet>294</a>            <span class="kw">let </span>n = c.next_grid_sample(s, Grid::Beat);
-<a href=#295 id=295 data-nosnippet>295</a>            <span class="macro">assert!</span>(n &gt; s, <span class="string">"fractional grid must still advance: {s} -&gt; {n}"</span>);
-<a href=#296 id=296 data-nosnippet>296</a>            <span class="macro">assert!</span>(
-<a href=#297 id=297 data-nosnippet>297</a>                n - s &lt;= <span class="number">34_287</span>,
-<a href=#298 id=298 data-nosnippet>298</a>                <span class="string">"advance must stay one beat, not skip: {s} -&gt; {n}"
-<a href=#299 id=299 data-nosnippet>299</a>            </span>);
-<a href=#300 id=300 data-nosnippet>300</a>            s = n;
-<a href=#301 id=301 data-nosnippet>301</a>        }
-<a href=#302 id=302 data-nosnippet>302</a>    }
-<a href=#303 id=303 data-nosnippet>303</a>
-<a href=#304 id=304 data-nosnippet>304</a>    <span class="attr">#[test]
-<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="kw">fn </span>eighth_grid_subdivides() {
-<a href=#306 id=306 data-nosnippet>306</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
-<a href=#307 id=307 data-nosnippet>307</a>        <span class="comment">// 120 BPM: an eighth is 12_000 samples.
-<a href=#308 id=308 data-nosnippet>308</a>        </span><span class="macro">assert_eq!</span>(c.next_grid_sample(<span class="number">0</span>, Grid::Beats(<span class="number">0.5</span>)), <span class="number">12_000</span>);
-<a href=#309 id=309 data-nosnippet>309</a>        <span class="macro">assert_eq!</span>(c.next_grid_sample(<span class="number">12_000</span>, Grid::Beats(<span class="number">0.5</span>)), <span class="number">24_000</span>);
-<a href=#310 id=310 data-nosnippet>310</a>    }
-<a href=#311 id=311 data-nosnippet>311</a>
-<a href=#312 id=312 data-nosnippet>312</a>    <span class="attr">#[test]
-<a href=#313 id=313 data-nosnippet>313</a>    </span><span class="kw">fn </span>sections_resolve_by_start() {
-<a href=#314 id=314 data-nosnippet>314</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
-<a href=#315 id=315 data-nosnippet>315</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">0</span>).unwrap().name, <span class="string">"one"</span>);
-<a href=#316 id=316 data-nosnippet>316</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">959_999</span>).unwrap().name, <span class="string">"one"</span>);
-<a href=#317 id=317 data-nosnippet>317</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">960_000</span>).unwrap().name, <span class="string">"two"</span>);
-<a href=#318 id=318 data-nosnippet>318</a>        <span class="macro">assert!</span>(c.section_at_sample(-<span class="number">1</span>).is_none()); <span class="comment">// pre-roll has no section
-<a href=#319 id=319 data-nosnippet>319</a>    </span>}
-<a href=#320 id=320 data-nosnippet>320</a>}
+<a href=#163 id=163 data-nosnippet>163</a>}
+<a href=#164 id=164 data-nosnippet>164</a>
+<a href=#165 id=165 data-nosnippet>165</a><span class="attr">#[cfg(test)]
+<a href=#166 id=166 data-nosnippet>166</a></span><span class="kw">mod </span>tests {
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">use </span><span class="kw">crate</span>::manifest::TempoAnchor;
+<a href=#169 id=169 data-nosnippet>169</a>
+<a href=#170 id=170 data-nosnippet>170</a>    <span class="kw">fn </span>manifest() -&gt; SuiteManifest {
+<a href=#171 id=171 data-nosnippet>171</a>        <span class="comment">// Mirrors the tempo.rs test map: 120 BPM 4/4, then 90 BPM 3/4 at
+<a href=#172 id=172 data-nosnippet>172</a>        // sample 960_000 (= bar 10), with two sections.
+<a href=#173 id=173 data-nosnippet>173</a>        </span>SuiteManifest {
+<a href=#174 id=174 data-nosnippet>174</a>            schema_version: <span class="number">0</span>,
+<a href=#175 id=175 data-nosnippet>175</a>            id: <span class="string">"test"</span>.into(),
+<a href=#176 id=176 data-nosnippet>176</a>            title: <span class="string">"Test"</span>.into(),
+<a href=#177 id=177 data-nosnippet>177</a>            sample_rate: <span class="number">48_000</span>,
+<a href=#178 id=178 data-nosnippet>178</a>            tempo: <span class="macro">vec!</span>[
+<a href=#179 id=179 data-nosnippet>179</a>                TempoAnchor {
+<a href=#180 id=180 data-nosnippet>180</a>                    sample: <span class="number">0</span>,
+<a href=#181 id=181 data-nosnippet>181</a>                    bpm: <span class="number">120.0</span>,
+<a href=#182 id=182 data-nosnippet>182</a>                    beats_per_bar: <span class="number">4</span>,
+<a href=#183 id=183 data-nosnippet>183</a>                    beat_unit: <span class="number">4</span>,
+<a href=#184 id=184 data-nosnippet>184</a>                },
+<a href=#185 id=185 data-nosnippet>185</a>                TempoAnchor {
+<a href=#186 id=186 data-nosnippet>186</a>                    sample: <span class="number">960_000</span>,
+<a href=#187 id=187 data-nosnippet>187</a>                    bpm: <span class="number">90.0</span>,
+<a href=#188 id=188 data-nosnippet>188</a>                    beats_per_bar: <span class="number">3</span>,
+<a href=#189 id=189 data-nosnippet>189</a>                    beat_unit: <span class="number">4</span>,
+<a href=#190 id=190 data-nosnippet>190</a>                },
+<a href=#191 id=191 data-nosnippet>191</a>            ],
+<a href=#192 id=192 data-nosnippet>192</a>            sections: <span class="macro">vec!</span>[
+<a href=#193 id=193 data-nosnippet>193</a>                Section {
+<a href=#194 id=194 data-nosnippet>194</a>                    name: <span class="string">"one"</span>.into(),
+<a href=#195 id=195 data-nosnippet>195</a>                    start_sample: <span class="number">0</span>,
+<a href=#196 id=196 data-nosnippet>196</a>                    pulse_window_ms: <span class="prelude-val">Some</span>(<span class="number">120.0</span>),
+<a href=#197 id=197 data-nosnippet>197</a>                },
+<a href=#198 id=198 data-nosnippet>198</a>                Section {
+<a href=#199 id=199 data-nosnippet>199</a>                    name: <span class="string">"two"</span>.into(),
+<a href=#200 id=200 data-nosnippet>200</a>                    start_sample: <span class="number">960_000</span>,
+<a href=#201 id=201 data-nosnippet>201</a>                    pulse_window_ms: <span class="prelude-val">Some</span>(<span class="number">100.0</span>),
+<a href=#202 id=202 data-nosnippet>202</a>                },
+<a href=#203 id=203 data-nosnippet>203</a>            ],
+<a href=#204 id=204 data-nosnippet>204</a>            tables: Default::default(),
+<a href=#205 id=205 data-nosnippet>205</a>            buses: Default::default(),
+<a href=#206 id=206 data-nosnippet>206</a>            bus_order: <span class="macro">vec!</span>[],
+<a href=#207 id=207 data-nosnippet>207</a>            degraded_alternates: <span class="macro">vec!</span>[],
+<a href=#208 id=208 data-nosnippet>208</a>        }
+<a href=#209 id=209 data-nosnippet>209</a>    }
+<a href=#210 id=210 data-nosnippet>210</a>
+<a href=#211 id=211 data-nosnippet>211</a>    <span class="attr">#[test]
+<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="kw">fn </span>position_readout_across_tempo_change() {
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">let </span>p = c.position_at_sample(<span class="number">960_000 </span>+ <span class="number">32_000</span>);
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="macro">assert_eq!</span>(p.beat, <span class="number">41.0</span>);
+<a href=#216 id=216 data-nosnippet>216</a>        <span class="macro">assert_eq!</span>(p.bar, <span class="number">10</span>);
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="macro">assert!</span>((p.beat_in_bar - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-9</span>);
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="macro">assert_eq!</span>(p.tick, <span class="number">0</span>);
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="macro">assert!</span>((p.seconds - (<span class="number">960_000.0 </span>+ <span class="number">32_000.0</span>) / <span class="number">48_000.0</span>).abs() &lt; <span class="number">1e-12</span>);
+<a href=#220 id=220 data-nosnippet>220</a>    }
+<a href=#221 id=221 data-nosnippet>221</a>
+<a href=#222 id=222 data-nosnippet>222</a>    <span class="attr">#[test]
+<a href=#223 id=223 data-nosnippet>223</a>    </span><span class="kw">fn </span>latency_compensation_shifts_now() {
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">Some</span>(<span class="number">500.0</span>)); <span class="comment">// 24_000 samples
+<a href=#225 id=225 data-nosnippet>225</a>        </span><span class="macro">assert_eq!</span>(c.latency_samples(), <span class="number">24_000</span>);
+<a href=#226 id=226 data-nosnippet>226</a>        <span class="kw">let </span>p = c.now(<span class="number">24_000</span>);
+<a href=#227 id=227 data-nosnippet>227</a>        <span class="macro">assert_eq!</span>(p.sample, <span class="number">0</span>);
+<a href=#228 id=228 data-nosnippet>228</a>        <span class="comment">// Early in pre-roll the ear-position is negative.
+<a href=#229 id=229 data-nosnippet>229</a>        </span><span class="macro">assert!</span>(c.now(<span class="number">0</span>).sample &lt; <span class="number">0 </span>&amp;&amp; c.now(<span class="number">0</span>).beat &lt; <span class="number">0.0</span>);
+<a href=#230 id=230 data-nosnippet>230</a>    }
+<a href=#231 id=231 data-nosnippet>231</a>
+<a href=#232 id=232 data-nosnippet>232</a>    <span class="attr">#[test]
+<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">fn </span>next_grid_monotone_and_lands_on_grid() {
+<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="number">1</span>; <span class="comment">// just after the downbeat
+<a href=#236 id=236 data-nosnippet>236</a>        </span><span class="kw">for _ in </span><span class="number">0</span>..<span class="number">50 </span>{
+<a href=#237 id=237 data-nosnippet>237</a>            <span class="kw">let </span>n = c.next_grid_sample(s, Grid::Beat);
+<a href=#238 id=238 data-nosnippet>238</a>            <span class="macro">assert!</span>(n &gt; s, <span class="string">"grid must advance: {s} -&gt; {n}"</span>);
+<a href=#239 id=239 data-nosnippet>239</a>            <span class="kw">let </span>bib = c.position_at_sample(n).beat_in_bar;
+<a href=#240 id=240 data-nosnippet>240</a>            <span class="macro">assert!</span>((bib - bib.round()).abs() &lt; <span class="number">1e-6</span>, <span class="string">"off-beat landing: {bib}"</span>);
+<a href=#241 id=241 data-nosnippet>241</a>            s = n;
+<a href=#242 id=242 data-nosnippet>242</a>        }
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="comment">// Beat grid crosses the tempo change cleanly.
+<a href=#244 id=244 data-nosnippet>244</a>        </span><span class="macro">assert!</span>(s &gt; <span class="number">960_000</span>);
+<a href=#245 id=245 data-nosnippet>245</a>        <span class="comment">// Bar grid: from mid-bar 9 the next bar is the anchor itself.
+<a href=#246 id=246 data-nosnippet>246</a>        </span><span class="kw">let </span>from = c.sample_at_bar(<span class="number">9</span>, <span class="number">2.0</span>);
+<a href=#247 id=247 data-nosnippet>247</a>        <span class="macro">assert_eq!</span>(c.next_grid_sample(from, Grid::Bar), <span class="number">960_000</span>);
+<a href=#248 id=248 data-nosnippet>248</a>    }
+<a href=#249 id=249 data-nosnippet>249</a>
+<a href=#250 id=250 data-nosnippet>250</a>    <span class="attr">#[test]
+<a href=#251 id=251 data-nosnippet>251</a>    </span><span class="kw">fn </span>next_grid_advances_on_fractional_beat_lengths() {
+<a href=#252 id=252 data-nosnippet>252</a>        <span class="comment">// 84 BPM at 48 kHz: 34285.714… samples per beat — the prototype
+<a href=#253 id=253 data-nosnippet>253</a>        // track's real tempo. Rounding can land the ideal grid point back on
+<a href=#254 id=254 data-nosnippet>254</a>        // `from` (a half-sample beats next_in_bar's 1e-9 beat epsilon),
+<a href=#255 id=255 data-nosnippet>255</a>        // which must never stall the strictly-after contract: haptics (ADR
+<a href=#256 id=256 data-nosnippet>256</a>        // 0026) steps this grid by feeding results back in, and a stall
+<a href=#257 id=257 data-nosnippet>257</a>        // there was an unbounded allocation before the re-probe fix.
+<a href=#258 id=258 data-nosnippet>258</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>m = manifest();
+<a href=#259 id=259 data-nosnippet>259</a>        m.tempo = <span class="macro">vec!</span>[TempoAnchor {
+<a href=#260 id=260 data-nosnippet>260</a>            sample: <span class="number">0</span>,
+<a href=#261 id=261 data-nosnippet>261</a>            bpm: <span class="number">84.0</span>,
+<a href=#262 id=262 data-nosnippet>262</a>            beats_per_bar: <span class="number">4</span>,
+<a href=#263 id=263 data-nosnippet>263</a>            beat_unit: <span class="number">4</span>,
+<a href=#264 id=264 data-nosnippet>264</a>        }];
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>m, <span class="prelude-val">None</span>);
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="number">0</span>;
+<a href=#267 id=267 data-nosnippet>267</a>        <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">2000 </span>{
+<a href=#268 id=268 data-nosnippet>268</a>            <span class="kw">let </span>n = c.next_grid_sample(s, Grid::Beat);
+<a href=#269 id=269 data-nosnippet>269</a>            <span class="macro">assert!</span>(n &gt; s, <span class="string">"fractional grid must still advance: {s} -&gt; {n}"</span>);
+<a href=#270 id=270 data-nosnippet>270</a>            <span class="macro">assert!</span>(
+<a href=#271 id=271 data-nosnippet>271</a>                n - s &lt;= <span class="number">34_287</span>,
+<a href=#272 id=272 data-nosnippet>272</a>                <span class="string">"advance must stay one beat, not skip: {s} -&gt; {n}"
+<a href=#273 id=273 data-nosnippet>273</a>            </span>);
+<a href=#274 id=274 data-nosnippet>274</a>            s = n;
+<a href=#275 id=275 data-nosnippet>275</a>        }
+<a href=#276 id=276 data-nosnippet>276</a>    }
+<a href=#277 id=277 data-nosnippet>277</a>
+<a href=#278 id=278 data-nosnippet>278</a>    <span class="attr">#[test]
+<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">fn </span>eighth_grid_subdivides() {
+<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
+<a href=#281 id=281 data-nosnippet>281</a>        <span class="comment">// 120 BPM: an eighth is 12_000 samples.
+<a href=#282 id=282 data-nosnippet>282</a>        </span><span class="macro">assert_eq!</span>(c.next_grid_sample(<span class="number">0</span>, Grid::Beats(<span class="number">0.5</span>)), <span class="number">12_000</span>);
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="macro">assert_eq!</span>(c.next_grid_sample(<span class="number">12_000</span>, Grid::Beats(<span class="number">0.5</span>)), <span class="number">24_000</span>);
+<a href=#284 id=284 data-nosnippet>284</a>    }
+<a href=#285 id=285 data-nosnippet>285</a>
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="attr">#[test]
+<a href=#287 id=287 data-nosnippet>287</a>    </span><span class="kw">fn </span>sections_resolve_by_start() {
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>c = Conductor::new(<span class="kw-2">&amp;</span>manifest(), <span class="prelude-val">None</span>);
+<a href=#289 id=289 data-nosnippet>289</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">0</span>).unwrap().name, <span class="string">"one"</span>);
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">959_999</span>).unwrap().name, <span class="string">"one"</span>);
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="macro">assert_eq!</span>(c.section_at_sample(<span class="number">960_000</span>).unwrap().name, <span class="string">"two"</span>);
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="macro">assert!</span>(c.section_at_sample(-<span class="number">1</span>).is_none()); <span class="comment">// pre-roll has no section
+<a href=#293 id=293 data-nosnippet>293</a>    </span>}
+<a href=#294 id=294 data-nosnippet>294</a>}
 </code></pre></div></section></main></body></html>

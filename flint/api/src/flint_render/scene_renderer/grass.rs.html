@@ -1,0 +1,987 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-render\src\scene_renderer\grass.rs`."><title>grass.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_render" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_render\scene_renderer/</div>grass.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Grass (ADR 0089, 0092), owned by [`GrassRenderer`] (ADR 0118, #736):
+<a href=#2 id=2 data-nosnippet>2</a>//! the compute pass that scatters each camera's blades into an instance
+<a href=#3 id=3 data-nosnippet>3</a>//! buffer and counts them into indirect draw arguments, the draw's own
+<a href=#4 id=4 data-nosnippet>4</a>//! uniforms, the ground it grows on (a terrain's splat map or a game's
+<a href=#5 id=5 data-nosnippet>5</a>//! ground and mask), and the count read back for stats a frame or so late.
+<a href=#6 id=6 data-nosnippet>6</a>//! The methods that build and drive it stay `SceneRenderer`'s (they read
+<a href=#7 id=7 data-nosnippet>7</a>//! its pipelines, layouts and shadow pass), here as an `impl` block with
+<a href=#8 id=8 data-nosnippet>8</a>//! their bodies as written. The host's clock is still `grass_time`, and
+<a href=#9 id=9 data-nosnippet>9</a>//! the woozy comb `grass_wooze`, until #739.
+<a href=#10 id=10 data-nosnippet>10</a>
+<a href=#11 id=11 data-nosnippet>11</a></span><span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::grass_pipeline::{
+<a href=#13 id=13 data-nosnippet>13</a>    check_grass_mask_patch, grass_cull_padding, grass_cull_planes, grass_dispatch_window,
+<a href=#14 id=14 data-nosnippet>14</a>    GrassComputeUniforms, GrassCountReadback, GrassDrawArgs, GrassRenderUniforms,
+<a href=#15 id=15 data-nosnippet>15</a>};
+<a href=#16 id=16 data-nosnippet>16</a>
+<a href=#17 id=17 data-nosnippet>17</a><span class="doccomment">/// What the grass draws from: every field the renderer had as `grass_*`.
+<a href=#18 id=18 data-nosnippet>18</a></span><span class="attr">#[derive(Default)]
+<a href=#19 id=19 data-nosnippet>19</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>GrassRenderer {
+<a href=#20 id=20 data-nosnippet>20</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) instance_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#21 id=21 data-nosnippet>21</a>    <span class="doccomment">/// Blades drawn, for stats: read back without waiting, so a frame or
+<a href=#22 id=22 data-nosnippet>22</a>    /// more behind (ADR 0092). The draws themselves read the GPU's count.
+<a href=#23 id=23 data-nosnippet>23</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) instance_count: u32,
+<a href=#24 id=24 data-nosnippet>24</a>    <span class="doccomment">/// The grass compute ran for this render_to, so the draws have arguments
+<a href=#25 id=25 data-nosnippet>25</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) drawing: bool,
+<a href=#26 id=26 data-nosnippet>26</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) max_instances: u32,
+<a href=#27 id=27 data-nosnippet>27</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) draw_args_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#28 id=28 data-nosnippet>28</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) count_readback: <span class="prelude-ty">Option</span>&lt;GrassCountReadback&gt;,
+<a href=#29 id=29 data-nosnippet>29</a>    <span class="doccomment">/// The frame being encoded dispatched the grass: read its count back
+<a href=#30 id=30 data-nosnippet>30</a>    /// once it is submitted (`frame_submitted`).
+<a href=#31 id=31 data-nosnippet>31</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) readback_due: bool,
+<a href=#32 id=32 data-nosnippet>32</a>    <span class="doccomment">/// The grass's view of each shadow cascade it casts into: a buffer and
+<a href=#33 id=33 data-nosnippet>33</a>    /// its bind group, kept across frames (#139).
+<a href=#34 id=34 data-nosnippet>34</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) shadow_binds: Vec&lt;(wgpu::Buffer, wgpu::BindGroup)&gt;,
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) compute_uniform_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#36 id=36 data-nosnippet>36</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) compute_uniform_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) compute_texture_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#38 id=38 data-nosnippet>38</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) compute_storage_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#39 id=39 data-nosnippet>39</a>    <span class="doccomment">/// Each placement workgroup's blade count, then its first slot, and how
+<a href=#40 id=40 data-nosnippet>40</a>    /// many workgroups it holds (#341). Grown by the dispatch that needs more.
+<a href=#41 id=41 data-nosnippet>41</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) group_slots: <span class="prelude-ty">Option</span>&lt;(wgpu::Buffer, u32)&gt;,
+<a href=#42 id=42 data-nosnippet>42</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) render_uniform_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) render_uniform_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#44 id=44 data-nosnippet>44</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) render_instance_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#45 id=45 data-nosnippet>45</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) entity_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#46 id=46 data-nosnippet>46</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) entity_count: u32,
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) config: <span class="prelude-ty">Option</span>&lt;flint_terrain::GrassConfig&gt;,
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) terrain_offset: [f32; <span class="number">3</span>],
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) terrain_width: f32,
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) terrain_depth: f32,
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) terrain_height_scale: f32,
+<a href=#52 id=52 data-nosnippet>52</a>    <span class="doccomment">/// Grass grows on a game's ground (ADR 0089), not a terrain's splat map.
+<a href=#53 id=53 data-nosnippet>53</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) on_ground: bool,
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="doccomment">/// A mask weight thins the field in proportion (ground only).
+<a href=#55 id=55 data-nosnippet>55</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) scale_by_density: bool,
+<a href=#56 id=56 data-nosnippet>56</a>    <span class="doccomment">/// The ground's mask and its size in texels, kept so part of it can be
+<a href=#57 id=57 data-nosnippet>57</a>    /// repainted in place (ADR 0093). `None` for a terrain's grass.
+<a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) mask: <span class="prelude-ty">Option</span>&lt;(wgpu::Texture, u32, u32)&gt;,
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// The config grew past the instance buffer; reallocate before the next dispatch.
+<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) needs_realloc: bool,
+<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// The grass draw's own view uniforms, so it needs no terrain to borrow them from.
+<a href=#62 id=62 data-nosnippet>62</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) transform_buffer: <span class="prelude-ty">Option</span>&lt;wgpu::Buffer&gt;,
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) transform_bind_group: <span class="prelude-ty">Option</span>&lt;wgpu::BindGroup&gt;,
+<a href=#64 id=64 data-nosnippet>64</a>}
+<a href=#65 id=65 data-nosnippet>65</a>
+<a href=#66 id=66 data-nosnippet>66</a><span class="kw">impl </span>SceneRenderer {
+<a href=#67 id=67 data-nosnippet>67</a>    <span class="doccomment">/// Initialize grass GPU resources for the loaded terrain.
+<a href=#68 id=68 data-nosnippet>68</a>    /// Call after load_terrain() when grass is enabled.
+<a href=#69 id=69 data-nosnippet>69</a>    </span><span class="attr">#[allow(clippy::too_many_arguments)]
+<a href=#70 id=70 data-nosnippet>70</a>    </span><span class="kw">pub fn </span>load_grass(
+<a href=#71 id=71 data-nosnippet>71</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#72 id=72 data-nosnippet>72</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#73 id=73 data-nosnippet>73</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#74 id=74 data-nosnippet>74</a>        config: <span class="kw-2">&amp;</span>flint_terrain::GrassConfig,
+<a href=#75 id=75 data-nosnippet>75</a>        heightmap_data: <span class="kw-2">&amp;</span>[f32],
+<a href=#76 id=76 data-nosnippet>76</a>        heightmap_width: u32,
+<a href=#77 id=77 data-nosnippet>77</a>        heightmap_depth: u32,
+<a href=#78 id=78 data-nosnippet>78</a>        splat_data: <span class="kw-2">&amp;</span>[u8],
+<a href=#79 id=79 data-nosnippet>79</a>        splat_width: u32,
+<a href=#80 id=80 data-nosnippet>80</a>        splat_height: u32,
+<a href=#81 id=81 data-nosnippet>81</a>        terrain_offset: [f32; <span class="number">3</span>],
+<a href=#82 id=82 data-nosnippet>82</a>        terrain_width: f32,
+<a href=#83 id=83 data-nosnippet>83</a>        terrain_depth: f32,
+<a href=#84 id=84 data-nosnippet>84</a>        height_scale: f32,
+<a href=#85 id=85 data-nosnippet>85</a>    ) {
+<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">if </span><span class="self">self</span>.pipelines.grass.is_none() {
+<a href=#87 id=87 data-nosnippet>87</a>            <span class="kw">return</span>;
+<a href=#88 id=88 data-nosnippet>88</a>        }
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="kw">let </span>(<span class="kw">_</span>, hm_view) = upload_grass_texture(
+<a href=#90 id=90 data-nosnippet>90</a>            device,
+<a href=#91 id=91 data-nosnippet>91</a>            queue,
+<a href=#92 id=92 data-nosnippet>92</a>            <span class="string">"Grass Heightmap Texture"</span>,
+<a href=#93 id=93 data-nosnippet>93</a>            wgpu::TextureFormat::R32Float,
+<a href=#94 id=94 data-nosnippet>94</a>            bytemuck::cast_slice(heightmap_data),
+<a href=#95 id=95 data-nosnippet>95</a>            <span class="number">4</span>,
+<a href=#96 id=96 data-nosnippet>96</a>            heightmap_width,
+<a href=#97 id=97 data-nosnippet>97</a>            heightmap_depth,
+<a href=#98 id=98 data-nosnippet>98</a>        );
+<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">let </span>(<span class="kw">_</span>, splat_view) = upload_grass_texture(
+<a href=#100 id=100 data-nosnippet>100</a>            device,
+<a href=#101 id=101 data-nosnippet>101</a>            queue,
+<a href=#102 id=102 data-nosnippet>102</a>            <span class="string">"Grass Splat Texture"</span>,
+<a href=#103 id=103 data-nosnippet>103</a>            wgpu::TextureFormat::Rgba8Unorm,
+<a href=#104 id=104 data-nosnippet>104</a>            splat_data,
+<a href=#105 id=105 data-nosnippet>105</a>            <span class="number">4</span>,
+<a href=#106 id=106 data-nosnippet>106</a>            splat_width,
+<a href=#107 id=107 data-nosnippet>107</a>            splat_height,
+<a href=#108 id=108 data-nosnippet>108</a>        );
+<a href=#109 id=109 data-nosnippet>109</a>        <span class="self">self</span>.install_grass(
+<a href=#110 id=110 data-nosnippet>110</a>            device,
+<a href=#111 id=111 data-nosnippet>111</a>            config,
+<a href=#112 id=112 data-nosnippet>112</a>            <span class="kw-2">&amp;</span>hm_view,
+<a href=#113 id=113 data-nosnippet>113</a>            <span class="kw-2">&amp;</span>splat_view,
+<a href=#114 id=114 data-nosnippet>114</a>            terrain_offset,
+<a href=#115 id=115 data-nosnippet>115</a>            terrain_width,
+<a href=#116 id=116 data-nosnippet>116</a>            terrain_depth,
+<a href=#117 id=117 data-nosnippet>117</a>            height_scale,
+<a href=#118 id=118 data-nosnippet>118</a>            <span class="prelude-val">None</span>,
+<a href=#119 id=119 data-nosnippet>119</a>        );
+<a href=#120 id=120 data-nosnippet>120</a>    }
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// Grow grass on a game's own ground instead of a Flint terrain
+<a href=#123 id=123 data-nosnippet>123</a>    /// (ADR 0089): a density mask and a height over a world rectangle.
+<a href=#124 id=124 data-nosnippet>124</a>    ///
+<a href=#125 id=125 data-nosnippet>125</a>    /// Replaces whatever grass is loaded, a terrain's included, and can be
+<a href=#126 id=126 data-nosnippet>126</a>    /// called again whenever the ground changes. `config` is used as for a
+<a href=#127 id=127 data-nosnippet>127</a>    /// terrain, except that `density_layer` and `density_source` don't
+<a href=#128 id=128 data-nosnippet>128</a>    /// apply: the mask is the density. Does nothing, and returns `Ok`, when
+<a href=#129 id=129 data-nosnippet>129</a>    /// the device has no compute grass (see `has_grass_pipeline`).
+<a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">pub fn </span>set_grass_ground(
+<a href=#131 id=131 data-nosnippet>131</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#132 id=132 data-nosnippet>132</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#133 id=133 data-nosnippet>133</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#134 id=134 data-nosnippet>134</a>        config: <span class="kw-2">&amp;</span>flint_terrain::GrassConfig,
+<a href=#135 id=135 data-nosnippet>135</a>        ground: <span class="kw-2">&amp;</span>GrassGround,
+<a href=#136 id=136 data-nosnippet>136</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#137 id=137 data-nosnippet>137</a>        ground.validate()<span class="question-mark">?</span>;
+<a href=#138 id=138 data-nosnippet>138</a>        <span class="kw">if </span><span class="self">self</span>.pipelines.grass.is_none() {
+<a href=#139 id=139 data-nosnippet>139</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#140 id=140 data-nosnippet>140</a>        }
+<a href=#141 id=141 data-nosnippet>141</a>        <span class="kw">let </span>flat;
+<a href=#142 id=142 data-nosnippet>142</a>        <span class="kw">let </span>(heights, hm_w, hm_d) = <span class="kw">match </span>ground.height {
+<a href=#143 id=143 data-nosnippet>143</a>            GrassHeight::Flat(y) =&gt; {
+<a href=#144 id=144 data-nosnippet>144</a>                flat = [y];
+<a href=#145 id=145 data-nosnippet>145</a>                (<span class="kw-2">&amp;</span>flat[..], <span class="number">1</span>, <span class="number">1</span>)
+<a href=#146 id=146 data-nosnippet>146</a>            }
+<a href=#147 id=147 data-nosnippet>147</a>            GrassHeight::Map {
+<a href=#148 id=148 data-nosnippet>148</a>                heights,
+<a href=#149 id=149 data-nosnippet>149</a>                width,
+<a href=#150 id=150 data-nosnippet>150</a>                depth,
+<a href=#151 id=151 data-nosnippet>151</a>            } =&gt; (heights, width, depth),
+<a href=#152 id=152 data-nosnippet>152</a>        };
+<a href=#153 id=153 data-nosnippet>153</a>        <span class="kw">let </span>(<span class="kw">_</span>, hm_view) = upload_grass_texture(
+<a href=#154 id=154 data-nosnippet>154</a>            device,
+<a href=#155 id=155 data-nosnippet>155</a>            queue,
+<a href=#156 id=156 data-nosnippet>156</a>            <span class="string">"Grass Ground Height Texture"</span>,
+<a href=#157 id=157 data-nosnippet>157</a>            wgpu::TextureFormat::R32Float,
+<a href=#158 id=158 data-nosnippet>158</a>            bytemuck::cast_slice(heights),
+<a href=#159 id=159 data-nosnippet>159</a>            <span class="number">4</span>,
+<a href=#160 id=160 data-nosnippet>160</a>            hm_w,
+<a href=#161 id=161 data-nosnippet>161</a>            hm_d,
+<a href=#162 id=162 data-nosnippet>162</a>        );
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">let </span>(mask, mask_view) = upload_grass_texture(
+<a href=#164 id=164 data-nosnippet>164</a>            device,
+<a href=#165 id=165 data-nosnippet>165</a>            queue,
+<a href=#166 id=166 data-nosnippet>166</a>            <span class="string">"Grass Ground Mask Texture"</span>,
+<a href=#167 id=167 data-nosnippet>167</a>            wgpu::TextureFormat::R8Unorm,
+<a href=#168 id=168 data-nosnippet>168</a>            ground.mask,
+<a href=#169 id=169 data-nosnippet>169</a>            <span class="number">1</span>,
+<a href=#170 id=170 data-nosnippet>170</a>            ground.mask_width,
+<a href=#171 id=171 data-nosnippet>171</a>            ground.mask_height,
+<a href=#172 id=172 data-nosnippet>172</a>        );
+<a href=#173 id=173 data-nosnippet>173</a>        <span class="comment">// The heights are world y: offset 0, scale 1.
+<a href=#174 id=174 data-nosnippet>174</a>        </span><span class="self">self</span>.install_grass(
+<a href=#175 id=175 data-nosnippet>175</a>            device,
+<a href=#176 id=176 data-nosnippet>176</a>            config,
+<a href=#177 id=177 data-nosnippet>177</a>            <span class="kw-2">&amp;</span>hm_view,
+<a href=#178 id=178 data-nosnippet>178</a>            <span class="kw-2">&amp;</span>mask_view,
+<a href=#179 id=179 data-nosnippet>179</a>            [ground.origin[<span class="number">0</span>], <span class="number">0.0</span>, ground.origin[<span class="number">1</span>]],
+<a href=#180 id=180 data-nosnippet>180</a>            ground.size[<span class="number">0</span>],
+<a href=#181 id=181 data-nosnippet>181</a>            ground.size[<span class="number">1</span>],
+<a href=#182 id=182 data-nosnippet>182</a>            <span class="number">1.0</span>,
+<a href=#183 id=183 data-nosnippet>183</a>            <span class="prelude-val">Some</span>(ground.scale_by_mask),
+<a href=#184 id=184 data-nosnippet>184</a>        );
+<a href=#185 id=185 data-nosnippet>185</a>        <span class="self">self</span>.grass.mask = <span class="prelude-val">Some</span>((mask, ground.mask_width, ground.mask_height));
+<a href=#186 id=186 data-nosnippet>186</a>        <span class="prelude-val">Ok</span>(())
+<a href=#187 id=187 data-nosnippet>187</a>    }
+<a href=#188 id=188 data-nosnippet>188</a>
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="doccomment">/// Repaint part of the grass ground's mask in place (ADR 0093): the
+<a href=#190 id=190 data-nosnippet>190</a>    /// `width × height` texels at (`x`, `y`), from `bytes` (one a texel,
+<a href=#191 id=191 data-nosnippet>191</a>    /// row by row toward +Z). The buffers and bind groups stay as they
+<a href=#192 id=192 data-nosnippet>192</a>    /// are, so a small clearing costs a small upload, not a reinstall.
+<a href=#193 id=193 data-nosnippet>193</a>    ///
+<a href=#194 id=194 data-nosnippet>194</a>    /// Errs when no ground was set with `set_grass_ground` (a terrain's
+<a href=#195 id=195 data-nosnippet>195</a>    /// grass has no mask to repaint), or when the rectangle runs off the
+<a href=#196 id=196 data-nosnippet>196</a>    /// mask or `bytes` is the wrong length. On a device with no compute
+<a href=#197 id=197 data-nosnippet>197</a>    /// grass it does nothing, as `set_grass_ground` does.
+<a href=#198 id=198 data-nosnippet>198</a>    </span><span class="kw">pub fn </span>update_grass_mask(
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#200 id=200 data-nosnippet>200</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#201 id=201 data-nosnippet>201</a>        x: u32,
+<a href=#202 id=202 data-nosnippet>202</a>        y: u32,
+<a href=#203 id=203 data-nosnippet>203</a>        width: u32,
+<a href=#204 id=204 data-nosnippet>204</a>        height: u32,
+<a href=#205 id=205 data-nosnippet>205</a>        bytes: <span class="kw-2">&amp;</span>[u8],
+<a href=#206 id=206 data-nosnippet>206</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#207 id=207 data-nosnippet>207</a>        <span class="kw">if </span><span class="self">self</span>.pipelines.grass.is_none() {
+<a href=#208 id=208 data-nosnippet>208</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#209 id=209 data-nosnippet>209</a>        }
+<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span><span class="prelude-val">Some</span>((mask, mask_width, mask_height)) = <span class="kw-2">&amp;</span><span class="self">self</span>.grass.mask <span class="kw">else </span>{
+<a href=#211 id=211 data-nosnippet>211</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="string">"no grass ground to repaint: set one with set_grass_ground"</span>.into());
+<a href=#212 id=212 data-nosnippet>212</a>        };
+<a href=#213 id=213 data-nosnippet>213</a>        check_grass_mask_patch(<span class="kw-2">*</span>mask_width, <span class="kw-2">*</span>mask_height, x, y, width, height, bytes.len())<span class="question-mark">?</span>;
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">if </span>width == <span class="number">0 </span>|| height == <span class="number">0 </span>{
+<a href=#215 id=215 data-nosnippet>215</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#216 id=216 data-nosnippet>216</a>        }
+<a href=#217 id=217 data-nosnippet>217</a>        queue.write_texture_counted(
+<a href=#218 id=218 data-nosnippet>218</a>            wgpu::TexelCopyTextureInfo {
+<a href=#219 id=219 data-nosnippet>219</a>                texture: mask,
+<a href=#220 id=220 data-nosnippet>220</a>                mip_level: <span class="number">0</span>,
+<a href=#221 id=221 data-nosnippet>221</a>                origin: wgpu::Origin3d { x, y, z: <span class="number">0 </span>},
+<a href=#222 id=222 data-nosnippet>222</a>                aspect: wgpu::TextureAspect::All,
+<a href=#223 id=223 data-nosnippet>223</a>            },
+<a href=#224 id=224 data-nosnippet>224</a>            bytes,
+<a href=#225 id=225 data-nosnippet>225</a>            wgpu::TexelCopyBufferLayout {
+<a href=#226 id=226 data-nosnippet>226</a>                offset: <span class="number">0</span>,
+<a href=#227 id=227 data-nosnippet>227</a>                bytes_per_row: <span class="prelude-val">Some</span>(width),
+<a href=#228 id=228 data-nosnippet>228</a>                rows_per_image: <span class="prelude-val">Some</span>(height),
+<a href=#229 id=229 data-nosnippet>229</a>            },
+<a href=#230 id=230 data-nosnippet>230</a>            wgpu::Extent3d {
+<a href=#231 id=231 data-nosnippet>231</a>                width,
+<a href=#232 id=232 data-nosnippet>232</a>                height,
+<a href=#233 id=233 data-nosnippet>233</a>                depth_or_array_layers: <span class="number">1</span>,
+<a href=#234 id=234 data-nosnippet>234</a>            },
+<a href=#235 id=235 data-nosnippet>235</a>        );
+<a href=#236 id=236 data-nosnippet>236</a>        <span class="prelude-val">Ok</span>(())
+<a href=#237 id=237 data-nosnippet>237</a>    }
+<a href=#238 id=238 data-nosnippet>238</a>
+<a href=#239 id=239 data-nosnippet>239</a>    <span class="doccomment">/// Whether this device runs the compute grass at all.
+<a href=#240 id=240 data-nosnippet>240</a>    </span><span class="kw">pub fn </span>has_grass_pipeline(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#241 id=241 data-nosnippet>241</a>        <span class="self">self</span>.pipelines.grass.is_some()
+<a href=#242 id=242 data-nosnippet>242</a>    }
+<a href=#243 id=243 data-nosnippet>243</a>
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="doccomment">/// Build the grass buffers and bind groups over ground textures already
+<a href=#245 id=245 data-nosnippet>245</a>    /// uploaded. `ground` is `None` for a terrain (its splat layer is the
+<a href=#246 id=246 data-nosnippet>246</a>    /// density), or `Some(scale_by_mask)` for a game's R8 mask.
+<a href=#247 id=247 data-nosnippet>247</a>    </span><span class="attr">#[allow(clippy::too_many_arguments)]
+<a href=#248 id=248 data-nosnippet>248</a>    </span><span class="kw">fn </span>install_grass(
+<a href=#249 id=249 data-nosnippet>249</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#250 id=250 data-nosnippet>250</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#251 id=251 data-nosnippet>251</a>        config: <span class="kw-2">&amp;</span>flint_terrain::GrassConfig,
+<a href=#252 id=252 data-nosnippet>252</a>        hm_view: <span class="kw-2">&amp;</span>wgpu::TextureView,
+<a href=#253 id=253 data-nosnippet>253</a>        splat_view: <span class="kw-2">&amp;</span>wgpu::TextureView,
+<a href=#254 id=254 data-nosnippet>254</a>        terrain_offset: [f32; <span class="number">3</span>],
+<a href=#255 id=255 data-nosnippet>255</a>        terrain_width: f32,
+<a href=#256 id=256 data-nosnippet>256</a>        terrain_depth: f32,
+<a href=#257 id=257 data-nosnippet>257</a>        height_scale: f32,
+<a href=#258 id=258 data-nosnippet>258</a>        ground: <span class="prelude-ty">Option</span>&lt;bool&gt;,
+<a href=#259 id=259 data-nosnippet>259</a>    ) {
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">let </span>grass_pipeline = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.pipelines.grass {
+<a href=#261 id=261 data-nosnippet>261</a>            <span class="prelude-val">Some</span>(p) =&gt; p,
+<a href=#262 id=262 data-nosnippet>262</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#263 id=263 data-nosnippet>263</a>        };
+<a href=#264 id=264 data-nosnippet>264</a>
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">let </span>max_instances = config.instance_capacity(terrain_width, terrain_depth);
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">let </span>instance_buffer_size =
+<a href=#267 id=267 data-nosnippet>267</a>            (max_instances <span class="kw">as </span>u64) * std::mem::size_of::&lt;GrassInstanceGpu&gt;() <span class="kw">as </span>u64;
+<a href=#268 id=268 data-nosnippet>268</a>
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="comment">// Instance storage buffer (compute writes, render reads)
+<a href=#270 id=270 data-nosnippet>270</a>        </span><span class="kw">let </span>instance_buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#271 id=271 data-nosnippet>271</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Instance Buffer"</span>),
+<a href=#272 id=272 data-nosnippet>272</a>            size: instance_buffer_size,
+<a href=#273 id=273 data-nosnippet>273</a>            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+<a href=#274 id=274 data-nosnippet>274</a>            mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#275 id=275 data-nosnippet>275</a>        });
+<a href=#276 id=276 data-nosnippet>276</a>
+<a href=#277 id=277 data-nosnippet>277</a>        <span class="comment">// Indirect draw arguments; the compute pass counts blades into them (ADR 0092)
+<a href=#278 id=278 data-nosnippet>278</a>        </span><span class="kw">let </span>counter_buffer = create_grass_draw_args_buffer(device);
+<a href=#279 id=279 data-nosnippet>279</a>
+<a href=#280 id=280 data-nosnippet>280</a>        <span class="comment">// Compute uniform buffer
+<a href=#281 id=281 data-nosnippet>281</a>        </span><span class="kw">let </span>compute_uniform_buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#282 id=282 data-nosnippet>282</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Compute Uniform Buffer"</span>),
+<a href=#283 id=283 data-nosnippet>283</a>            size: std::mem::size_of::&lt;GrassComputeUniforms&gt;() <span class="kw">as </span>u64,
+<a href=#284 id=284 data-nosnippet>284</a>            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+<a href=#285 id=285 data-nosnippet>285</a>            mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#286 id=286 data-nosnippet>286</a>        });
+<a href=#287 id=287 data-nosnippet>287</a>
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>compute_uniform_bind_group =
+<a href=#289 id=289 data-nosnippet>289</a>            device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#290 id=290 data-nosnippet>290</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.compute_uniform_layout,
+<a href=#291 id=291 data-nosnippet>291</a>                entries: <span class="kw-2">&amp;</span>[wgpu::BindGroupEntry {
+<a href=#292 id=292 data-nosnippet>292</a>                    binding: <span class="number">0</span>,
+<a href=#293 id=293 data-nosnippet>293</a>                    resource: compute_uniform_buffer.as_entire_binding(),
+<a href=#294 id=294 data-nosnippet>294</a>                }],
+<a href=#295 id=295 data-nosnippet>295</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Compute Uniform Bind Group"</span>),
+<a href=#296 id=296 data-nosnippet>296</a>            });
+<a href=#297 id=297 data-nosnippet>297</a>
+<a href=#298 id=298 data-nosnippet>298</a>        <span class="comment">// Heightmap uses nearest (non-filtering) sampler since R32Float is not filterable
+<a href=#299 id=299 data-nosnippet>299</a>        </span><span class="kw">let </span>nearest_sampler = device.create_sampler(<span class="kw-2">&amp;</span>wgpu::SamplerDescriptor {
+<a href=#300 id=300 data-nosnippet>300</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Nearest Sampler"</span>),
+<a href=#301 id=301 data-nosnippet>301</a>            mag_filter: wgpu::FilterMode::Nearest,
+<a href=#302 id=302 data-nosnippet>302</a>            min_filter: wgpu::FilterMode::Nearest,
+<a href=#303 id=303 data-nosnippet>303</a>            ..Default::default()
+<a href=#304 id=304 data-nosnippet>304</a>        });
+<a href=#305 id=305 data-nosnippet>305</a>
+<a href=#306 id=306 data-nosnippet>306</a>        <span class="kw">let </span>linear_sampler = device.create_sampler(<span class="kw-2">&amp;</span>wgpu::SamplerDescriptor {
+<a href=#307 id=307 data-nosnippet>307</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Linear Sampler"</span>),
+<a href=#308 id=308 data-nosnippet>308</a>            mag_filter: wgpu::FilterMode::Linear,
+<a href=#309 id=309 data-nosnippet>309</a>            min_filter: wgpu::FilterMode::Linear,
+<a href=#310 id=310 data-nosnippet>310</a>            ..Default::default()
+<a href=#311 id=311 data-nosnippet>311</a>        });
+<a href=#312 id=312 data-nosnippet>312</a>
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="kw">let </span>compute_texture_bind_group =
+<a href=#314 id=314 data-nosnippet>314</a>            device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#315 id=315 data-nosnippet>315</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.compute_texture_layout,
+<a href=#316 id=316 data-nosnippet>316</a>                entries: <span class="kw-2">&amp;</span>[
+<a href=#317 id=317 data-nosnippet>317</a>                    wgpu::BindGroupEntry {
+<a href=#318 id=318 data-nosnippet>318</a>                        binding: <span class="number">0</span>,
+<a href=#319 id=319 data-nosnippet>319</a>                        resource: wgpu::BindingResource::TextureView(hm_view),
+<a href=#320 id=320 data-nosnippet>320</a>                    },
+<a href=#321 id=321 data-nosnippet>321</a>                    wgpu::BindGroupEntry {
+<a href=#322 id=322 data-nosnippet>322</a>                        binding: <span class="number">1</span>,
+<a href=#323 id=323 data-nosnippet>323</a>                        resource: wgpu::BindingResource::Sampler(<span class="kw-2">&amp;</span>nearest_sampler),
+<a href=#324 id=324 data-nosnippet>324</a>                    },
+<a href=#325 id=325 data-nosnippet>325</a>                    wgpu::BindGroupEntry {
+<a href=#326 id=326 data-nosnippet>326</a>                        binding: <span class="number">2</span>,
+<a href=#327 id=327 data-nosnippet>327</a>                        resource: wgpu::BindingResource::TextureView(splat_view),
+<a href=#328 id=328 data-nosnippet>328</a>                    },
+<a href=#329 id=329 data-nosnippet>329</a>                    wgpu::BindGroupEntry {
+<a href=#330 id=330 data-nosnippet>330</a>                        binding: <span class="number">3</span>,
+<a href=#331 id=331 data-nosnippet>331</a>                        resource: wgpu::BindingResource::Sampler(<span class="kw-2">&amp;</span>linear_sampler),
+<a href=#332 id=332 data-nosnippet>332</a>                    },
+<a href=#333 id=333 data-nosnippet>333</a>                ],
+<a href=#334 id=334 data-nosnippet>334</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Compute Texture Bind Group"</span>),
+<a href=#335 id=335 data-nosnippet>335</a>            });
+<a href=#336 id=336 data-nosnippet>336</a>
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="comment">// Render uniform buffer
+<a href=#338 id=338 data-nosnippet>338</a>        </span><span class="kw">let </span>render_uniform_buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#339 id=339 data-nosnippet>339</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Render Uniform Buffer"</span>),
+<a href=#340 id=340 data-nosnippet>340</a>            size: std::mem::size_of::&lt;GrassRenderUniforms&gt;() <span class="kw">as </span>u64,
+<a href=#341 id=341 data-nosnippet>341</a>            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+<a href=#342 id=342 data-nosnippet>342</a>            mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#343 id=343 data-nosnippet>343</a>        });
+<a href=#344 id=344 data-nosnippet>344</a>
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">let </span>render_uniform_bind_group =
+<a href=#346 id=346 data-nosnippet>346</a>            device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#347 id=347 data-nosnippet>347</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.render_grass_layout,
+<a href=#348 id=348 data-nosnippet>348</a>                entries: <span class="kw-2">&amp;</span>[wgpu::BindGroupEntry {
+<a href=#349 id=349 data-nosnippet>349</a>                    binding: <span class="number">0</span>,
+<a href=#350 id=350 data-nosnippet>350</a>                    resource: render_uniform_buffer.as_entire_binding(),
+<a href=#351 id=351 data-nosnippet>351</a>                }],
+<a href=#352 id=352 data-nosnippet>352</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Render Uniform Bind Group"</span>),
+<a href=#353 id=353 data-nosnippet>353</a>            });
+<a href=#354 id=354 data-nosnippet>354</a>
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="comment">// Entity positions buffer
+<a href=#356 id=356 data-nosnippet>356</a>        </span><span class="kw">let </span>entity_buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#357 id=357 data-nosnippet>357</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Entity Buffer"</span>),
+<a href=#358 id=358 data-nosnippet>358</a>            size: (MAX_GRASS_ENTITIES * std::mem::size_of::&lt;GrassEntityPosition&gt;()) <span class="kw">as </span>u64,
+<a href=#359 id=359 data-nosnippet>359</a>            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+<a href=#360 id=360 data-nosnippet>360</a>            mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#361 id=361 data-nosnippet>361</a>        });
+<a href=#362 id=362 data-nosnippet>362</a>
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">let </span>render_instance_bind_group =
+<a href=#364 id=364 data-nosnippet>364</a>            device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#365 id=365 data-nosnippet>365</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.render_instance_layout,
+<a href=#366 id=366 data-nosnippet>366</a>                entries: <span class="kw-2">&amp;</span>[
+<a href=#367 id=367 data-nosnippet>367</a>                    wgpu::BindGroupEntry {
+<a href=#368 id=368 data-nosnippet>368</a>                        binding: <span class="number">0</span>,
+<a href=#369 id=369 data-nosnippet>369</a>                        resource: instance_buffer.as_entire_binding(),
+<a href=#370 id=370 data-nosnippet>370</a>                    },
+<a href=#371 id=371 data-nosnippet>371</a>                    wgpu::BindGroupEntry {
+<a href=#372 id=372 data-nosnippet>372</a>                        binding: <span class="number">1</span>,
+<a href=#373 id=373 data-nosnippet>373</a>                        resource: entity_buffer.as_entire_binding(),
+<a href=#374 id=374 data-nosnippet>374</a>                    },
+<a href=#375 id=375 data-nosnippet>375</a>                ],
+<a href=#376 id=376 data-nosnippet>376</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Render Instance Bind Group"</span>),
+<a href=#377 id=377 data-nosnippet>377</a>            });
+<a href=#378 id=378 data-nosnippet>378</a>
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="comment">// Store everything
+<a href=#380 id=380 data-nosnippet>380</a>        </span><span class="self">self</span>.grass.instance_buffer = <span class="prelude-val">Some</span>(instance_buffer);
+<a href=#381 id=381 data-nosnippet>381</a>        <span class="self">self</span>.grass.instance_count = <span class="number">0</span>;
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="self">self</span>.grass.max_instances = max_instances;
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="self">self</span>.grass.draw_args_buffer = <span class="prelude-val">Some</span>(counter_buffer);
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="self">self</span>.grass.count_readback = <span class="prelude-val">Some</span>(GrassCountReadback::new(device));
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="self">self</span>.grass.compute_uniform_buffer = <span class="prelude-val">Some</span>(compute_uniform_buffer);
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="self">self</span>.grass.compute_uniform_bind_group = <span class="prelude-val">Some</span>(compute_uniform_bind_group);
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="self">self</span>.grass.compute_texture_bind_group = <span class="prelude-val">Some</span>(compute_texture_bind_group);
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="comment">// Made by the first dispatch, which knows how many workgroups it runs
+<a href=#389 id=389 data-nosnippet>389</a>        </span><span class="self">self</span>.grass.compute_storage_bind_group = <span class="prelude-val">None</span>;
+<a href=#390 id=390 data-nosnippet>390</a>        <span class="self">self</span>.grass.group_slots = <span class="prelude-val">None</span>;
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="self">self</span>.grass.render_uniform_buffer = <span class="prelude-val">Some</span>(render_uniform_buffer);
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="self">self</span>.grass.render_uniform_bind_group = <span class="prelude-val">Some</span>(render_uniform_bind_group);
+<a href=#393 id=393 data-nosnippet>393</a>        <span class="self">self</span>.grass.render_instance_bind_group = <span class="prelude-val">Some</span>(render_instance_bind_group);
+<a href=#394 id=394 data-nosnippet>394</a>        <span class="self">self</span>.grass.entity_buffer = <span class="prelude-val">Some</span>(entity_buffer);
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="self">self</span>.grass.config = <span class="prelude-val">Some</span>(config.clone());
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="self">self</span>.grass.terrain_offset = terrain_offset;
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="self">self</span>.grass.terrain_width = terrain_width;
+<a href=#398 id=398 data-nosnippet>398</a>        <span class="self">self</span>.grass.terrain_depth = terrain_depth;
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="self">self</span>.grass.terrain_height_scale = height_scale;
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="self">self</span>.grass.on_ground = ground.is_some();
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="self">self</span>.grass.scale_by_density = ground.unwrap_or(<span class="bool-val">false</span>);
+<a href=#402 id=402 data-nosnippet>402</a>        <span class="self">self</span>.grass.mask = <span class="prelude-val">None</span>;
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="self">self</span>.grass.needs_realloc = <span class="bool-val">false</span>;
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">if </span><span class="self">self</span>.grass.transform_bind_group.is_none() {
+<a href=#405 id=405 data-nosnippet>405</a>            <span class="kw">let </span>buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#406 id=406 data-nosnippet>406</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Transform Buffer"</span>),
+<a href=#407 id=407 data-nosnippet>407</a>                size: std::mem::size_of::&lt;TransformUniforms&gt;() <span class="kw">as </span>u64,
+<a href=#408 id=408 data-nosnippet>408</a>                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+<a href=#409 id=409 data-nosnippet>409</a>                mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#410 id=410 data-nosnippet>410</a>            });
+<a href=#411 id=411 data-nosnippet>411</a>            <span class="kw">let </span>bind_group = device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#412 id=412 data-nosnippet>412</a>                layout: <span class="kw-2">&amp;</span><span class="self">self</span>.layouts.transform_bind_group_layout,
+<a href=#413 id=413 data-nosnippet>413</a>                entries: <span class="kw-2">&amp;</span>[wgpu::BindGroupEntry {
+<a href=#414 id=414 data-nosnippet>414</a>                    binding: <span class="number">0</span>,
+<a href=#415 id=415 data-nosnippet>415</a>                    resource: buffer.as_entire_binding(),
+<a href=#416 id=416 data-nosnippet>416</a>                }],
+<a href=#417 id=417 data-nosnippet>417</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Transform Bind Group"</span>),
+<a href=#418 id=418 data-nosnippet>418</a>            });
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="self">self</span>.grass.transform_buffer = <span class="prelude-val">Some</span>(buffer);
+<a href=#420 id=420 data-nosnippet>420</a>            <span class="self">self</span>.grass.transform_bind_group = <span class="prelude-val">Some</span>(bind_group);
+<a href=#421 id=421 data-nosnippet>421</a>        }
+<a href=#422 id=422 data-nosnippet>422</a>
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="macro">tracing::info!</span>(
+<a href=#424 id=424 data-nosnippet>424</a>            <span class="string">"Grass loaded: max {} instances, {:.1}MB buffer"</span>,
+<a href=#425 id=425 data-nosnippet>425</a>            max_instances,
+<a href=#426 id=426 data-nosnippet>426</a>            instance_buffer_size <span class="kw">as </span>f64 / (<span class="number">1024.0 </span>* <span class="number">1024.0</span>)
+<a href=#427 id=427 data-nosnippet>427</a>        );
+<a href=#428 id=428 data-nosnippet>428</a>    }
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// Clear all grass GPU resources.
+<a href=#431 id=431 data-nosnippet>431</a>    </span><span class="kw">pub fn </span>unload_grass(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#432 id=432 data-nosnippet>432</a>        <span class="self">self</span>.grass.instance_buffer = <span class="prelude-val">None</span>;
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="self">self</span>.grass.instance_count = <span class="number">0</span>;
+<a href=#434 id=434 data-nosnippet>434</a>        <span class="self">self</span>.grass.max_instances = <span class="number">0</span>;
+<a href=#435 id=435 data-nosnippet>435</a>        <span class="self">self</span>.grass.draw_args_buffer = <span class="prelude-val">None</span>;
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="self">self</span>.grass.count_readback = <span class="prelude-val">None</span>;
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="self">self</span>.grass.compute_uniform_buffer = <span class="prelude-val">None</span>;
+<a href=#438 id=438 data-nosnippet>438</a>        <span class="self">self</span>.grass.compute_uniform_bind_group = <span class="prelude-val">None</span>;
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="self">self</span>.grass.compute_texture_bind_group = <span class="prelude-val">None</span>;
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="self">self</span>.grass.compute_storage_bind_group = <span class="prelude-val">None</span>;
+<a href=#441 id=441 data-nosnippet>441</a>        <span class="self">self</span>.grass.group_slots = <span class="prelude-val">None</span>;
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="self">self</span>.grass.render_uniform_buffer = <span class="prelude-val">None</span>;
+<a href=#443 id=443 data-nosnippet>443</a>        <span class="self">self</span>.grass.render_uniform_bind_group = <span class="prelude-val">None</span>;
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="self">self</span>.grass.render_instance_bind_group = <span class="prelude-val">None</span>;
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="self">self</span>.grass.entity_buffer = <span class="prelude-val">None</span>;
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="self">self</span>.grass.entity_count = <span class="number">0</span>;
+<a href=#447 id=447 data-nosnippet>447</a>        <span class="self">self</span>.grass.config = <span class="prelude-val">None</span>;
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="self">self</span>.grass.on_ground = <span class="bool-val">false</span>;
+<a href=#449 id=449 data-nosnippet>449</a>        <span class="self">self</span>.grass.scale_by_density = <span class="bool-val">false</span>;
+<a href=#450 id=450 data-nosnippet>450</a>        <span class="self">self</span>.grass.mask = <span class="prelude-val">None</span>;
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="self">self</span>.grass.needs_realloc = <span class="bool-val">false</span>;
+<a href=#452 id=452 data-nosnippet>452</a>    }
+<a href=#453 id=453 data-nosnippet>453</a>
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// The blades the grass's last compute pass kept, read back from the
+<a href=#455 id=455 data-nosnippet>455</a>    /// GPU (ADR 0098). It waits for the GPU, so it's for tests and tools,
+<a href=#456 id=456 data-nosnippet>456</a>    /// never for a frame. Empty with no grass loaded.
+<a href=#457 id=457 data-nosnippet>457</a>    </span><span class="kw">pub fn </span>read_grass_blades(
+<a href=#458 id=458 data-nosnippet>458</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#459 id=459 data-nosnippet>459</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#460 id=460 data-nosnippet>460</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#461 id=461 data-nosnippet>461</a>    ) -&gt; Vec&lt;GrassInstanceGpu&gt; {
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(instances), <span class="prelude-val">Some</span>(args)) =
+<a href=#463 id=463 data-nosnippet>463</a>            (<span class="kw-2">&amp;</span><span class="self">self</span>.grass.instance_buffer, <span class="kw-2">&amp;</span><span class="self">self</span>.grass.draw_args_buffer)
+<a href=#464 id=464 data-nosnippet>464</a>        <span class="kw">else </span>{
+<a href=#465 id=465 data-nosnippet>465</a>            <span class="kw">return </span>Vec::new();
+<a href=#466 id=466 data-nosnippet>466</a>        };
+<a href=#467 id=467 data-nosnippet>467</a>        <span class="kw">let </span>read = |buffer: <span class="kw-2">&amp;</span>wgpu::Buffer, offset: u64, size: u64| -&gt; Vec&lt;u8&gt; {
+<a href=#468 id=468 data-nosnippet>468</a>            <span class="kw">let </span>staging = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#469 id=469 data-nosnippet>469</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Blade Read-back"</span>),
+<a href=#470 id=470 data-nosnippet>470</a>                size,
+<a href=#471 id=471 data-nosnippet>471</a>                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+<a href=#472 id=472 data-nosnippet>472</a>                mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#473 id=473 data-nosnippet>473</a>            });
+<a href=#474 id=474 data-nosnippet>474</a>            <span class="kw">let </span><span class="kw-2">mut </span>encoder = device.create_command_encoder(<span class="kw-2">&amp;</span>wgpu::CommandEncoderDescriptor {
+<a href=#475 id=475 data-nosnippet>475</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Blade Read-back"</span>),
+<a href=#476 id=476 data-nosnippet>476</a>            });
+<a href=#477 id=477 data-nosnippet>477</a>            encoder.copy_buffer_to_buffer(buffer, offset, <span class="kw-2">&amp;</span>staging, <span class="number">0</span>, size);
+<a href=#478 id=478 data-nosnippet>478</a>            queue.submit([encoder.finish()]);
+<a href=#479 id=479 data-nosnippet>479</a>            staging.slice(..).map_async(wgpu::MapMode::Read, |<span class="kw">_</span>| {});
+<a href=#480 id=480 data-nosnippet>480</a>            <span class="kw">let _ </span>= <span class="kw">crate</span>::wait_for_gpu(device);
+<a href=#481 id=481 data-nosnippet>481</a>            <span class="kw">let </span>bytes = staging
+<a href=#482 id=482 data-nosnippet>482</a>                .slice(..)
+<a href=#483 id=483 data-nosnippet>483</a>                .get_mapped_range()
+<a href=#484 id=484 data-nosnippet>484</a>                .expect(<span class="string">"mapped buffer range"</span>)
+<a href=#485 id=485 data-nosnippet>485</a>                .to_vec();
+<a href=#486 id=486 data-nosnippet>486</a>            staging.unmap();
+<a href=#487 id=487 data-nosnippet>487</a>            bytes
+<a href=#488 id=488 data-nosnippet>488</a>        };
+<a href=#489 id=489 data-nosnippet>489</a>        <span class="kw">let </span>count = read(args, GrassDrawArgs::INSTANCE_COUNT_OFFSET, <span class="number">4</span>);
+<a href=#490 id=490 data-nosnippet>490</a>        <span class="kw">let </span>count = u32::from_le_bytes([count[<span class="number">0</span>], count[<span class="number">1</span>], count[<span class="number">2</span>], count[<span class="number">3</span>]])
+<a href=#491 id=491 data-nosnippet>491</a>            .min(<span class="self">self</span>.grass.max_instances);
+<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">if </span>count == <span class="number">0 </span>{
+<a href=#493 id=493 data-nosnippet>493</a>            <span class="kw">return </span>Vec::new();
+<a href=#494 id=494 data-nosnippet>494</a>        }
+<a href=#495 id=495 data-nosnippet>495</a>        <span class="kw">let </span>stride = std::mem::size_of::&lt;GrassInstanceGpu&gt;();
+<a href=#496 id=496 data-nosnippet>496</a>        read(instances, <span class="number">0</span>, count <span class="kw">as </span>u64 * stride <span class="kw">as </span>u64)
+<a href=#497 id=497 data-nosnippet>497</a>            .chunks_exact(stride)
+<a href=#498 id=498 data-nosnippet>498</a>            .map(bytemuck::pod_read_unaligned)
+<a href=#499 id=499 data-nosnippet>499</a>            .collect()
+<a href=#500 id=500 data-nosnippet>500</a>    }
+<a href=#501 id=501 data-nosnippet>501</a>
+<a href=#502 id=502 data-nosnippet>502</a>    <span class="doccomment">/// Update grass config without buffer reallocation.
+<a href=#503 id=503 data-nosnippet>503</a>    /// Compute and render passes read `grass_config` fresh each frame to build
+<a href=#504 id=504 data-nosnippet>504</a>    /// uniforms, so changes take effect on the next `render()` call.
+<a href=#505 id=505 data-nosnippet>505</a>    /// If the new config needs more instances than the buffer holds (a
+<a href=#506 id=506 data-nosnippet>506</a>    /// higher density or a longer `max_distance`), the buffer is
+<a href=#507 id=507 data-nosnippet>507</a>    /// reallocated before the next dispatch.
+<a href=#508 id=508 data-nosnippet>508</a>    </span><span class="kw">pub fn </span>set_grass_config(<span class="kw-2">&amp;mut </span><span class="self">self</span>, config: flint_terrain::GrassConfig) {
+<a href=#509 id=509 data-nosnippet>509</a>        <span class="kw">let </span>capacity = config.instance_capacity(<span class="self">self</span>.grass.terrain_width, <span class="self">self</span>.grass.terrain_depth);
+<a href=#510 id=510 data-nosnippet>510</a>        <span class="kw">if </span><span class="self">self</span>.grass.instance_buffer.is_some() &amp;&amp; capacity &gt; <span class="self">self</span>.grass.max_instances {
+<a href=#511 id=511 data-nosnippet>511</a>            <span class="self">self</span>.grass.needs_realloc = <span class="bool-val">true</span>;
+<a href=#512 id=512 data-nosnippet>512</a>        }
+<a href=#513 id=513 data-nosnippet>513</a>        <span class="self">self</span>.grass.config = <span class="prelude-val">Some</span>(config);
+<a href=#514 id=514 data-nosnippet>514</a>    }
+<a href=#515 id=515 data-nosnippet>515</a>
+<a href=#516 id=516 data-nosnippet>516</a>    <span class="doccomment">/// Reallocate the grass instance buffer for a new density value,
+<a href=#517 id=517 data-nosnippet>517</a>    /// reusing existing heightmap/splat GPU textures.
+<a href=#518 id=518 data-nosnippet>518</a>    /// Call this when `GrassConfig.density` changes (affects buffer capacity).
+<a href=#519 id=519 data-nosnippet>519</a>    </span><span class="kw">pub fn </span>reload_grass_config(
+<a href=#520 id=520 data-nosnippet>520</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#521 id=521 data-nosnippet>521</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#522 id=522 data-nosnippet>522</a>        config: flint_terrain::GrassConfig,
+<a href=#523 id=523 data-nosnippet>523</a>    ) {
+<a href=#524 id=524 data-nosnippet>524</a>        <span class="kw">let </span>grass_pipeline = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.pipelines.grass {
+<a href=#525 id=525 data-nosnippet>525</a>            <span class="prelude-val">Some</span>(p) =&gt; p,
+<a href=#526 id=526 data-nosnippet>526</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#527 id=527 data-nosnippet>527</a>        };
+<a href=#528 id=528 data-nosnippet>528</a>
+<a href=#529 id=529 data-nosnippet>529</a>        <span class="kw">let </span>max_instances =
+<a href=#530 id=530 data-nosnippet>530</a>            config.instance_capacity(<span class="self">self</span>.grass.terrain_width, <span class="self">self</span>.grass.terrain_depth);
+<a href=#531 id=531 data-nosnippet>531</a>        <span class="kw">let </span>instance_buffer_size =
+<a href=#532 id=532 data-nosnippet>532</a>            (max_instances <span class="kw">as </span>u64) * std::mem::size_of::&lt;GrassInstanceGpu&gt;() <span class="kw">as </span>u64;
+<a href=#533 id=533 data-nosnippet>533</a>
+<a href=#534 id=534 data-nosnippet>534</a>        <span class="comment">// Reallocate instance buffer
+<a href=#535 id=535 data-nosnippet>535</a>        </span><span class="kw">let </span>instance_buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#536 id=536 data-nosnippet>536</a>            label: <span class="prelude-val">Some</span>(<span class="string">"Grass Instance Buffer"</span>),
+<a href=#537 id=537 data-nosnippet>537</a>            size: instance_buffer_size,
+<a href=#538 id=538 data-nosnippet>538</a>            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+<a href=#539 id=539 data-nosnippet>539</a>            mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#540 id=540 data-nosnippet>540</a>        });
+<a href=#541 id=541 data-nosnippet>541</a>
+<a href=#542 id=542 data-nosnippet>542</a>        <span class="comment">// Indirect draw arguments; the compute pass counts blades into them (ADR 0092)
+<a href=#543 id=543 data-nosnippet>543</a>        </span><span class="kw">let </span>counter_buffer = create_grass_draw_args_buffer(device);
+<a href=#544 id=544 data-nosnippet>544</a>
+<a href=#545 id=545 data-nosnippet>545</a>        <span class="comment">// Recreate render instance bind group (binds instance buffer at binding 0)
+<a href=#546 id=546 data-nosnippet>546</a>        </span><span class="kw">let </span>entity_buffer = <span class="self">self
+<a href=#547 id=547 data-nosnippet>547</a>            </span>.grass
+<a href=#548 id=548 data-nosnippet>548</a>            .entity_buffer
+<a href=#549 id=549 data-nosnippet>549</a>            .as_ref()
+<a href=#550 id=550 data-nosnippet>550</a>            .expect(<span class="string">"grass entity buffer"</span>);
+<a href=#551 id=551 data-nosnippet>551</a>        <span class="kw">let </span>render_instance_bind_group =
+<a href=#552 id=552 data-nosnippet>552</a>            device.create_bind_group_counted(<span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#553 id=553 data-nosnippet>553</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.render_instance_layout,
+<a href=#554 id=554 data-nosnippet>554</a>                entries: <span class="kw-2">&amp;</span>[
+<a href=#555 id=555 data-nosnippet>555</a>                    wgpu::BindGroupEntry {
+<a href=#556 id=556 data-nosnippet>556</a>                        binding: <span class="number">0</span>,
+<a href=#557 id=557 data-nosnippet>557</a>                        resource: instance_buffer.as_entire_binding(),
+<a href=#558 id=558 data-nosnippet>558</a>                    },
+<a href=#559 id=559 data-nosnippet>559</a>                    wgpu::BindGroupEntry {
+<a href=#560 id=560 data-nosnippet>560</a>                        binding: <span class="number">1</span>,
+<a href=#561 id=561 data-nosnippet>561</a>                        resource: entity_buffer.as_entire_binding(),
+<a href=#562 id=562 data-nosnippet>562</a>                    },
+<a href=#563 id=563 data-nosnippet>563</a>                ],
+<a href=#564 id=564 data-nosnippet>564</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Render Instance Bind Group"</span>),
+<a href=#565 id=565 data-nosnippet>565</a>            });
+<a href=#566 id=566 data-nosnippet>566</a>
+<a href=#567 id=567 data-nosnippet>567</a>        <span class="comment">// Update stored state
+<a href=#568 id=568 data-nosnippet>568</a>        // Note: grass_compute_texture_bind_group, compute_uniform_bind_group,
+<a href=#569 id=569 data-nosnippet>569</a>        // render_uniform_bind_group, and entity_buffer are intentionally NOT
+<a href=#570 id=570 data-nosnippet>570</a>        // recreated — they don't reference the instance buffer.
+<a href=#571 id=571 data-nosnippet>571</a>        </span><span class="self">self</span>.grass.instance_buffer = <span class="prelude-val">Some</span>(instance_buffer);
+<a href=#572 id=572 data-nosnippet>572</a>        <span class="self">self</span>.grass.instance_count = <span class="number">0</span>;
+<a href=#573 id=573 data-nosnippet>573</a>        <span class="self">self</span>.grass.max_instances = max_instances;
+<a href=#574 id=574 data-nosnippet>574</a>        <span class="self">self</span>.grass.draw_args_buffer = <span class="prelude-val">Some</span>(counter_buffer);
+<a href=#575 id=575 data-nosnippet>575</a>        <span class="self">self</span>.grass.count_readback = <span class="prelude-val">Some</span>(GrassCountReadback::new(device));
+<a href=#576 id=576 data-nosnippet>576</a>        <span class="comment">// The next dispatch binds the new buffers
+<a href=#577 id=577 data-nosnippet>577</a>        </span><span class="self">self</span>.grass.compute_storage_bind_group = <span class="prelude-val">None</span>;
+<a href=#578 id=578 data-nosnippet>578</a>        <span class="self">self</span>.grass.render_instance_bind_group = <span class="prelude-val">Some</span>(render_instance_bind_group);
+<a href=#579 id=579 data-nosnippet>579</a>        <span class="self">self</span>.grass.config = <span class="prelude-val">Some</span>(config);
+<a href=#580 id=580 data-nosnippet>580</a>        <span class="self">self</span>.grass.needs_realloc = <span class="bool-val">false</span>;
+<a href=#581 id=581 data-nosnippet>581</a>
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="macro">tracing::info!</span>(
+<a href=#583 id=583 data-nosnippet>583</a>            <span class="string">"Grass reloaded: max {} instances, {:.1}MB buffer"</span>,
+<a href=#584 id=584 data-nosnippet>584</a>            max_instances,
+<a href=#585 id=585 data-nosnippet>585</a>            instance_buffer_size <span class="kw">as </span>f64 / (<span class="number">1024.0 </span>* <span class="number">1024.0</span>)
+<a href=#586 id=586 data-nosnippet>586</a>        );
+<a href=#587 id=587 data-nosnippet>587</a>    }
+<a href=#588 id=588 data-nosnippet>588</a>
+<a href=#589 id=589 data-nosnippet>589</a>    <span class="doccomment">/// Make sure the grass compute's storage bind group exists and its
+<a href=#590 id=590 data-nosnippet>590</a>    /// per-workgroup slots hold `groups` workgroups (#341). The slots grow
+<a href=#591 id=591 data-nosnippet>591</a>    /// to the next power of two, so a window that changes size as the
+<a href=#592 id=592 data-nosnippet>592</a>    /// camera nears the ground's edge rebuilds them a few times at most.
+<a href=#593 id=593 data-nosnippet>593</a>    </span><span class="kw">fn </span>ensure_grass_group_slots(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, groups: u32) {
+<a href=#594 id=594 data-nosnippet>594</a>        <span class="kw">let </span>groups = groups.max(<span class="number">1</span>);
+<a href=#595 id=595 data-nosnippet>595</a>        <span class="kw">let </span>fits = <span class="self">self
+<a href=#596 id=596 data-nosnippet>596</a>            </span>.grass
+<a href=#597 id=597 data-nosnippet>597</a>            .group_slots
+<a href=#598 id=598 data-nosnippet>598</a>            .as_ref()
+<a href=#599 id=599 data-nosnippet>599</a>            .is_some_and(|(<span class="kw">_</span>, capacity)| <span class="kw-2">*</span>capacity &gt;= groups);
+<a href=#600 id=600 data-nosnippet>600</a>        <span class="kw">if </span>fits &amp;&amp; <span class="self">self</span>.grass.compute_storage_bind_group.is_some() {
+<a href=#601 id=601 data-nosnippet>601</a>            <span class="kw">return</span>;
+<a href=#602 id=602 data-nosnippet>602</a>        }
+<a href=#603 id=603 data-nosnippet>603</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(grass_pipeline), <span class="prelude-val">Some</span>(instances), <span class="prelude-val">Some</span>(draw_args)) = (
+<a href=#604 id=604 data-nosnippet>604</a>            <span class="kw-2">&amp;</span><span class="self">self</span>.pipelines.grass,
+<a href=#605 id=605 data-nosnippet>605</a>            <span class="kw-2">&amp;</span><span class="self">self</span>.grass.instance_buffer,
+<a href=#606 id=606 data-nosnippet>606</a>            <span class="kw-2">&amp;</span><span class="self">self</span>.grass.draw_args_buffer,
+<a href=#607 id=607 data-nosnippet>607</a>        ) <span class="kw">else </span>{
+<a href=#608 id=608 data-nosnippet>608</a>            <span class="kw">return</span>;
+<a href=#609 id=609 data-nosnippet>609</a>        };
+<a href=#610 id=610 data-nosnippet>610</a>        <span class="kw">if </span>!fits {
+<a href=#611 id=611 data-nosnippet>611</a>            <span class="kw">let </span>capacity = groups.next_power_of_two();
+<a href=#612 id=612 data-nosnippet>612</a>            <span class="kw">let </span>buffer = device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
+<a href=#613 id=613 data-nosnippet>613</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Group Slots"</span>),
+<a href=#614 id=614 data-nosnippet>614</a>                size: capacity <span class="kw">as </span>u64 * <span class="number">4</span>,
+<a href=#615 id=615 data-nosnippet>615</a>                usage: wgpu::BufferUsages::STORAGE,
+<a href=#616 id=616 data-nosnippet>616</a>                mapped_at_creation: <span class="bool-val">false</span>,
+<a href=#617 id=617 data-nosnippet>617</a>            });
+<a href=#618 id=618 data-nosnippet>618</a>            <span class="self">self</span>.grass.group_slots = <span class="prelude-val">Some</span>((buffer, capacity));
+<a href=#619 id=619 data-nosnippet>619</a>        }
+<a href=#620 id=620 data-nosnippet>620</a>        <span class="kw">let </span>(slots, <span class="kw">_</span>) = <span class="self">self</span>.grass.group_slots.as_ref().expect(<span class="string">"grass group slots"</span>);
+<a href=#621 id=621 data-nosnippet>621</a>        <span class="self">self</span>.grass.compute_storage_bind_group = <span class="prelude-val">Some</span>(device.create_bind_group_counted(
+<a href=#622 id=622 data-nosnippet>622</a>            <span class="kw-2">&amp;</span>wgpu::BindGroupDescriptor {
+<a href=#623 id=623 data-nosnippet>623</a>                layout: <span class="kw-2">&amp;</span>grass_pipeline.compute_storage_layout,
+<a href=#624 id=624 data-nosnippet>624</a>                entries: <span class="kw-2">&amp;</span>[
+<a href=#625 id=625 data-nosnippet>625</a>                    wgpu::BindGroupEntry {
+<a href=#626 id=626 data-nosnippet>626</a>                        binding: <span class="number">0</span>,
+<a href=#627 id=627 data-nosnippet>627</a>                        resource: instances.as_entire_binding(),
+<a href=#628 id=628 data-nosnippet>628</a>                    },
+<a href=#629 id=629 data-nosnippet>629</a>                    wgpu::BindGroupEntry {
+<a href=#630 id=630 data-nosnippet>630</a>                        binding: <span class="number">1</span>,
+<a href=#631 id=631 data-nosnippet>631</a>                        resource: draw_args.as_entire_binding(),
+<a href=#632 id=632 data-nosnippet>632</a>                    },
+<a href=#633 id=633 data-nosnippet>633</a>                    wgpu::BindGroupEntry {
+<a href=#634 id=634 data-nosnippet>634</a>                        binding: <span class="number">2</span>,
+<a href=#635 id=635 data-nosnippet>635</a>                        resource: slots.as_entire_binding(),
+<a href=#636 id=636 data-nosnippet>636</a>                    },
+<a href=#637 id=637 data-nosnippet>637</a>                ],
+<a href=#638 id=638 data-nosnippet>638</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Compute Storage Bind Group"</span>),
+<a href=#639 id=639 data-nosnippet>639</a>            },
+<a href=#640 id=640 data-nosnippet>640</a>        ));
+<a href=#641 id=641 data-nosnippet>641</a>    }
+<a href=#642 id=642 data-nosnippet>642</a>
+<a href=#643 id=643 data-nosnippet>643</a>    <span class="doccomment">/// Read-only access to the current grass config (if loaded).
+<a href=#644 id=644 data-nosnippet>644</a>    </span><span class="kw">pub fn </span>grass_config(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>flint_terrain::GrassConfig&gt; {
+<a href=#645 id=645 data-nosnippet>645</a>        <span class="self">self</span>.grass.config.as_ref()
+<a href=#646 id=646 data-nosnippet>646</a>    }
+<a href=#647 id=647 data-nosnippet>647</a>
+<a href=#648 id=648 data-nosnippet>648</a>    <span class="doccomment">/// Update entity positions for grass bend-on-contact.
+<a href=#649 id=649 data-nosnippet>649</a>    /// Also updates entity_count in the render uniform buffer.
+<a href=#650 id=650 data-nosnippet>650</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>update_grass_entities(
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#652 id=652 data-nosnippet>652</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#653 id=653 data-nosnippet>653</a>        positions: <span class="kw-2">&amp;</span>[GrassEntityPosition],
+<a href=#654 id=654 data-nosnippet>654</a>    ) {
+<a href=#655 id=655 data-nosnippet>655</a>        <span class="kw">let </span>count = positions.len().min(MAX_GRASS_ENTITIES);
+<a href=#656 id=656 data-nosnippet>656</a>        <span class="self">self</span>.grass.entity_count = count <span class="kw">as </span>u32;
+<a href=#657 id=657 data-nosnippet>657</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(buf) = <span class="kw-2">&amp;</span><span class="self">self</span>.grass.entity_buffer {
+<a href=#658 id=658 data-nosnippet>658</a>            <span class="kw">if </span>count &gt; <span class="number">0 </span>{
+<a href=#659 id=659 data-nosnippet>659</a>                queue.write_buffer_counted(buf, <span class="number">0</span>, bytemuck::cast_slice(<span class="kw-2">&amp;</span>positions[..count]));
+<a href=#660 id=660 data-nosnippet>660</a>            }
+<a href=#661 id=661 data-nosnippet>661</a>        }
+<a href=#662 id=662 data-nosnippet>662</a>        <span class="comment">// Note: entity_count is written to the render uniform buffer in dispatch_grass_compute,
+<a href=#663 id=663 data-nosnippet>663</a>        // which uses self.grass.entity_count to preserve the value set here.
+<a href=#664 id=664 data-nosnippet>664</a>    </span>}
+<a href=#665 id=665 data-nosnippet>665</a>
+<a href=#666 id=666 data-nosnippet>666</a>    <span class="doccomment">/// Dispatch the grass compute shader to scatter this camera's blades,
+<a href=#667 id=667 data-nosnippet>667</a>    /// culled to its view, and count them into the indirect draw arguments
+<a href=#668 id=668 data-nosnippet>668</a>    /// (ADR 0092). Call before the shadow and main passes, and call
+<a href=#669 id=669 data-nosnippet>669</a>    /// [`GrassCountReadback::start_map`] after submitting `encoder`.
+<a href=#670 id=670 data-nosnippet>670</a>    ///
+<a href=#671 id=671 data-nosnippet>671</a>    /// [`GrassCountReadback::start_map`]: crate::grass_pipeline::GrassCountReadback::start_map
+<a href=#672 id=672 data-nosnippet>672</a>    </span><span class="kw">pub fn </span>dispatch_grass_compute(
+<a href=#673 id=673 data-nosnippet>673</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#674 id=674 data-nosnippet>674</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#675 id=675 data-nosnippet>675</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#676 id=676 data-nosnippet>676</a>        encoder: <span class="kw-2">&amp;mut </span>wgpu::CommandEncoder,
+<a href=#677 id=677 data-nosnippet>677</a>        camera: <span class="kw-2">&amp;</span>Camera,
+<a href=#678 id=678 data-nosnippet>678</a>        time: f32,
+<a href=#679 id=679 data-nosnippet>679</a>    ) {
+<a href=#680 id=680 data-nosnippet>680</a>        <span class="macro">flint_core::scope!</span>(<span class="string">"grass_compute"</span>);
+<a href=#681 id=681 data-nosnippet>681</a>        <span class="kw">let </span>config = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.grass.config {
+<a href=#682 id=682 data-nosnippet>682</a>            <span class="prelude-val">Some</span>(c) <span class="kw">if </span>c.enabled =&gt; c.clone(),
+<a href=#683 id=683 data-nosnippet>683</a>            <span class="kw">_ </span>=&gt; <span class="kw">return</span>,
+<a href=#684 id=684 data-nosnippet>684</a>        };
+<a href=#685 id=685 data-nosnippet>685</a>
+<a href=#686 id=686 data-nosnippet>686</a>        <span class="comment">// The last count that has come back, for stats
+<a href=#687 id=687 data-nosnippet>687</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(count) = <span class="self">self
+<a href=#688 id=688 data-nosnippet>688</a>            </span>.grass
+<a href=#689 id=689 data-nosnippet>689</a>            .count_readback
+<a href=#690 id=690 data-nosnippet>690</a>            .as_mut()
+<a href=#691 id=691 data-nosnippet>691</a>            .and_then(|readback| readback.poll(device))
+<a href=#692 id=692 data-nosnippet>692</a>        {
+<a href=#693 id=693 data-nosnippet>693</a>            <span class="self">self</span>.grass.instance_count = count.min(<span class="self">self</span>.grass.max_instances);
+<a href=#694 id=694 data-nosnippet>694</a>        }
+<a href=#695 id=695 data-nosnippet>695</a>
+<a href=#696 id=696 data-nosnippet>696</a>        <span class="comment">// Only the cells within reach of the camera are dispatched (ADR 0089)
+<a href=#697 id=697 data-nosnippet>697</a>        </span><span class="kw">let </span>spacing = <span class="number">1.0 </span>/ config.density.sqrt();
+<a href=#698 id=698 data-nosnippet>698</a>        <span class="kw">let </span>window = grass_dispatch_window(
+<a href=#699 id=699 data-nosnippet>699</a>            [<span class="self">self</span>.grass.terrain_offset[<span class="number">0</span>], <span class="self">self</span>.grass.terrain_offset[<span class="number">2</span>]],
+<a href=#700 id=700 data-nosnippet>700</a>            [<span class="self">self</span>.grass.terrain_width, <span class="self">self</span>.grass.terrain_depth],
+<a href=#701 id=701 data-nosnippet>701</a>            spacing,
+<a href=#702 id=702 data-nosnippet>702</a>            [camera.position.x, camera.position.z],
+<a href=#703 id=703 data-nosnippet>703</a>            config.max_distance,
+<a href=#704 id=704 data-nosnippet>704</a>        );
+<a href=#705 id=705 data-nosnippet>705</a>        <span class="kw">let </span>([start_x, start_z], [count_x, count_z]) = window.unwrap_or(([<span class="number">0</span>, <span class="number">0</span>], [<span class="number">0</span>, <span class="number">0</span>]));
+<a href=#706 id=706 data-nosnippet>706</a>        <span class="kw">let </span>workgroups_x = count_x.div_ceil(<span class="number">8</span>);
+<a href=#707 id=707 data-nosnippet>707</a>        <span class="kw">let </span>workgroups_z = count_z.div_ceil(<span class="number">8</span>);
+<a href=#708 id=708 data-nosnippet>708</a>        <span class="kw">let </span>group_count = workgroups_x * workgroups_z;
+<a href=#709 id=709 data-nosnippet>709</a>        <span class="self">self</span>.ensure_grass_group_slots(device, group_count);
+<a href=#710 id=710 data-nosnippet>710</a>
+<a href=#711 id=711 data-nosnippet>711</a>        <span class="kw">let </span>grass_pipeline = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.pipelines.grass {
+<a href=#712 id=712 data-nosnippet>712</a>            <span class="prelude-val">Some</span>(p) =&gt; p,
+<a href=#713 id=713 data-nosnippet>713</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#714 id=714 data-nosnippet>714</a>        };
+<a href=#715 id=715 data-nosnippet>715</a>
+<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>compute_uniform_bg = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.grass.compute_uniform_bind_group {
+<a href=#717 id=717 data-nosnippet>717</a>            <span class="prelude-val">Some</span>(bg) =&gt; bg,
+<a href=#718 id=718 data-nosnippet>718</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#719 id=719 data-nosnippet>719</a>        };
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="kw">let </span>compute_texture_bg = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.grass.compute_texture_bind_group {
+<a href=#721 id=721 data-nosnippet>721</a>            <span class="prelude-val">Some</span>(bg) =&gt; bg,
+<a href=#722 id=722 data-nosnippet>722</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#723 id=723 data-nosnippet>723</a>        };
+<a href=#724 id=724 data-nosnippet>724</a>        <span class="kw">let </span>compute_storage_bg = <span class="kw">match </span><span class="kw-2">&amp;</span><span class="self">self</span>.grass.compute_storage_bind_group {
+<a href=#725 id=725 data-nosnippet>725</a>            <span class="prelude-val">Some</span>(bg) =&gt; bg,
+<a href=#726 id=726 data-nosnippet>726</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">return</span>,
+<a href=#727 id=727 data-nosnippet>727</a>        };
+<a href=#728 id=728 data-nosnippet>728</a>
+<a href=#729 id=729 data-nosnippet>729</a>        <span class="comment">// Reset the draw arguments to no blades; the scan pass counts them in
+<a href=#730 id=730 data-nosnippet>730</a>        </span><span class="kw">let </span><span class="prelude-val">Some</span>(draw_args) = <span class="kw-2">&amp;</span><span class="self">self</span>.grass.draw_args_buffer <span class="kw">else </span>{
+<a href=#731 id=731 data-nosnippet>731</a>            <span class="kw">return</span>;
+<a href=#732 id=732 data-nosnippet>732</a>        };
+<a href=#733 id=733 data-nosnippet>733</a>        queue.write_buffer_counted(draw_args, <span class="number">0</span>, bytemuck::bytes_of(<span class="kw-2">&amp;</span>GrassDrawArgs::RESET));
+<a href=#734 id=734 data-nosnippet>734</a>
+<a href=#735 id=735 data-nosnippet>735</a>        <span class="comment">// Only the blades in view are drawn. The planes are pushed out by the
+<a href=#736 id=736 data-nosnippet>736</a>        // tallest blade, and with shadows on by how far its shadow reaches,
+<a href=#737 id=737 data-nosnippet>737</a>        // so nothing that leans or casts into the view is lost at its edges.
+<a href=#738 id=738 data-nosnippet>738</a>        </span><span class="kw">let </span>sun = <span class="self">self
+<a href=#739 id=739 data-nosnippet>739</a>            </span>.shadows_drawn()
+<a href=#740 id=740 data-nosnippet>740</a>            .then(|| <span class="self">self</span>.lights.uniforms.directional_lights[<span class="number">0</span>].direction);
+<a href=#741 id=741 data-nosnippet>741</a>        <span class="kw">let </span>tallest = config.blade_height * (<span class="number">1.0 </span>+ config.height_variation.max(<span class="number">0.0</span>));
+<a href=#742 id=742 data-nosnippet>742</a>        <span class="kw">let </span>frustum_planes = grass_cull_planes(
+<a href=#743 id=743 data-nosnippet>743</a>            <span class="kw-2">&amp;</span>camera.view_projection_matrix(),
+<a href=#744 id=744 data-nosnippet>744</a>            grass_cull_padding(tallest, sun),
+<a href=#745 id=745 data-nosnippet>745</a>        );
+<a href=#746 id=746 data-nosnippet>746</a>
+<a href=#747 id=747 data-nosnippet>747</a>        <span class="comment">// Update compute uniforms
+<a href=#748 id=748 data-nosnippet>748</a>        </span><span class="kw">let </span>uniforms = GrassComputeUniforms {
+<a href=#749 id=749 data-nosnippet>749</a>            camera_pos: [camera.position.x, camera.position.y, camera.position.z],
+<a href=#750 id=750 data-nosnippet>750</a>            time,
+<a href=#751 id=751 data-nosnippet>751</a>            terrain_offset: <span class="self">self</span>.grass.terrain_offset,
+<a href=#752 id=752 data-nosnippet>752</a>            density: config.density,
+<a href=#753 id=753 data-nosnippet>753</a>            terrain_width: <span class="self">self</span>.grass.terrain_width,
+<a href=#754 id=754 data-nosnippet>754</a>            terrain_depth: <span class="self">self</span>.grass.terrain_depth,
+<a href=#755 id=755 data-nosnippet>755</a>            height_scale: <span class="self">self</span>.grass.terrain_height_scale,
+<a href=#756 id=756 data-nosnippet>756</a>            max_distance: config.max_distance,
+<a href=#757 id=757 data-nosnippet>757</a>            fade_start: config.fade_start,
+<a href=#758 id=758 data-nosnippet>758</a>            density_threshold: config.density_threshold,
+<a href=#759 id=759 data-nosnippet>759</a>            <span class="comment">// A ground's mask is a single channel
+<a href=#760 id=760 data-nosnippet>760</a>            </span>density_layer: <span class="kw">if </span><span class="self">self</span>.grass.on_ground {
+<a href=#761 id=761 data-nosnippet>761</a>                <span class="number">0
+<a href=#762 id=762 data-nosnippet>762</a>            </span>} <span class="kw">else </span>{
+<a href=#763 id=763 data-nosnippet>763</a>                config.density_layer
+<a href=#764 id=764 data-nosnippet>764</a>            },
+<a href=#765 id=765 data-nosnippet>765</a>            blade_height: config.blade_height,
+<a href=#766 id=766 data-nosnippet>766</a>            height_variation: config.height_variation,
+<a href=#767 id=767 data-nosnippet>767</a>            scale_by_density: <span class="self">self</span>.grass.scale_by_density <span class="kw">as </span>u32,
+<a href=#768 id=768 data-nosnippet>768</a>            grid_start_x: start_x,
+<a href=#769 id=769 data-nosnippet>769</a>            grid_start_z: start_z,
+<a href=#770 id=770 data-nosnippet>770</a>            <span class="comment">// A terrain's samples sit on its mesh's vertices; a game's
+<a href=#771 id=771 data-nosnippet>771</a>            // ground map's in its cells (ADR 0098)
+<a href=#772 id=772 data-nosnippet>772</a>            </span>height_at_corners: !<span class="self">self</span>.grass.on_ground <span class="kw">as </span>u32,
+<a href=#773 id=773 data-nosnippet>773</a>            group_count,
+<a href=#774 id=774 data-nosnippet>774</a>            _pad1: <span class="number">0</span>,
+<a href=#775 id=775 data-nosnippet>775</a>            _pad2: <span class="number">0</span>,
+<a href=#776 id=776 data-nosnippet>776</a>            frustum_planes,
+<a href=#777 id=777 data-nosnippet>777</a>        };
+<a href=#778 id=778 data-nosnippet>778</a>
+<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(buf) = <span class="kw-2">&amp;</span><span class="self">self</span>.grass.compute_uniform_buffer {
+<a href=#780 id=780 data-nosnippet>780</a>            queue.write_buffer_counted(buf, <span class="number">0</span>, bytemuck::cast_slice(<span class="kw-2">&amp;</span>[uniforms]));
+<a href=#781 id=781 data-nosnippet>781</a>        }
+<a href=#782 id=782 data-nosnippet>782</a>
+<a href=#783 id=783 data-nosnippet>783</a>        <span class="comment">// Update render uniforms (wind, colors, etc.)
+<a href=#784 id=784 data-nosnippet>784</a>        </span><span class="kw">let </span>wind_dir = {
+<a href=#785 id=785 data-nosnippet>785</a>            <span class="kw">let </span>d = config.wind_direction;
+<a href=#786 id=786 data-nosnippet>786</a>            <span class="kw">let </span>len = (d[<span class="number">0</span>] * d[<span class="number">0</span>] + d[<span class="number">2</span>] * d[<span class="number">2</span>]).sqrt().max(<span class="number">0.001</span>);
+<a href=#787 id=787 data-nosnippet>787</a>            [d[<span class="number">0</span>] / len, d[<span class="number">1</span>], d[<span class="number">2</span>] / len]
+<a href=#788 id=788 data-nosnippet>788</a>        };
+<a href=#789 id=789 data-nosnippet>789</a>
+<a href=#790 id=790 data-nosnippet>790</a>        <span class="comment">// A comb with no swing is none at all, and the shader skips it.
+<a href=#791 id=791 data-nosnippet>791</a>        </span><span class="kw">let </span>wooze = <span class="self">self
+<a href=#792 id=792 data-nosnippet>792</a>            </span>.grass_wooze
+<a href=#793 id=793 data-nosnippet>793</a>            .filter(|draw| draw.amplitude &gt; <span class="number">0.0</span>)
+<a href=#794 id=794 data-nosnippet>794</a>            .map(|draw| draw.uniforms())
+<a href=#795 id=795 data-nosnippet>795</a>            .unwrap_or_else(bytemuck::Zeroable::zeroed);
+<a href=#796 id=796 data-nosnippet>796</a>        <span class="kw">let </span>render_uniforms = GrassRenderUniforms {
+<a href=#797 id=797 data-nosnippet>797</a>            wind_direction: wind_dir,
+<a href=#798 id=798 data-nosnippet>798</a>            wind_speed: config.wind_speed,
+<a href=#799 id=799 data-nosnippet>799</a>            wind_strength: config.wind_strength,
+<a href=#800 id=800 data-nosnippet>800</a>            time,
+<a href=#801 id=801 data-nosnippet>801</a>            bend_radius: config.bend_radius,
+<a href=#802 id=802 data-nosnippet>802</a>            bend_strength: config.bend_strength,
+<a href=#803 id=803 data-nosnippet>803</a>            color_base: config.color_base,
+<a href=#804 id=804 data-nosnippet>804</a>            blade_width: config.blade_width,
+<a href=#805 id=805 data-nosnippet>805</a>            color_tip: config.color_tip,
+<a href=#806 id=806 data-nosnippet>806</a>            blade_height: config.blade_height,
+<a href=#807 id=807 data-nosnippet>807</a>            color_dry: config.color_dry,
+<a href=#808 id=808 data-nosnippet>808</a>            dry_amount: config.dry_amount,
+<a href=#809 id=809 data-nosnippet>809</a>            entity_count: <span class="self">self</span>.grass.entity_count,
+<a href=#810 id=810 data-nosnippet>810</a>            _pad0: <span class="number">0.0</span>,
+<a href=#811 id=811 data-nosnippet>811</a>            _pad1: <span class="number">0.0</span>,
+<a href=#812 id=812 data-nosnippet>812</a>            _pad2: <span class="number">0.0</span>,
+<a href=#813 id=813 data-nosnippet>813</a>            wooze_leaving: wooze.leaving,
+<a href=#814 id=814 data-nosnippet>814</a>            wooze_arriving: wooze.arriving,
+<a href=#815 id=815 data-nosnippet>815</a>            wooze_params: wooze.params,
+<a href=#816 id=816 data-nosnippet>816</a>        };
+<a href=#817 id=817 data-nosnippet>817</a>
+<a href=#818 id=818 data-nosnippet>818</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(buf) = <span class="kw-2">&amp;</span><span class="self">self</span>.grass.render_uniform_buffer {
+<a href=#819 id=819 data-nosnippet>819</a>            queue.write_buffer_counted(buf, <span class="number">0</span>, bytemuck::cast_slice(<span class="kw-2">&amp;</span>[render_uniforms]));
+<a href=#820 id=820 data-nosnippet>820</a>        }
+<a href=#821 id=821 data-nosnippet>821</a>
+<a href=#822 id=822 data-nosnippet>822</a>        <span class="comment">// Compute dispatch over the window (none when the camera is out of reach;
+<a href=#823 id=823 data-nosnippet>823</a>        // the counter, reset above, then reads zero). Three passes put the
+<a href=#824 id=824 data-nosnippet>824</a>        // blades in grid order, the same every run (#341): an atomic append
+<a href=#825 id=825 data-nosnippet>825</a>        // ordered them by which GPU thread got there first, and the blade
+<a href=#826 id=826 data-nosnippet>826</a>        // drawn first wins a depth tie, so captures moved by a level.
+<a href=#827 id=827 data-nosnippet>827</a>        </span><span class="kw">if </span>group_count &gt; <span class="number">0 </span>{
+<a href=#828 id=828 data-nosnippet>828</a>            <span class="kw">let </span><span class="kw-2">mut </span>pass = encoder.begin_compute_pass(<span class="kw-2">&amp;</span>wgpu::ComputePassDescriptor {
+<a href=#829 id=829 data-nosnippet>829</a>                label: <span class="prelude-val">Some</span>(<span class="string">"Grass Compute Pass"</span>),
+<a href=#830 id=830 data-nosnippet>830</a>                timestamp_writes: <span class="prelude-val">None</span>,
+<a href=#831 id=831 data-nosnippet>831</a>            });
+<a href=#832 id=832 data-nosnippet>832</a>            pass.set_bind_group(<span class="number">0</span>, compute_uniform_bg, <span class="kw-2">&amp;</span>[]);
+<a href=#833 id=833 data-nosnippet>833</a>            pass.set_bind_group(<span class="number">1</span>, compute_texture_bg, <span class="kw-2">&amp;</span>[]);
+<a href=#834 id=834 data-nosnippet>834</a>            pass.set_bind_group(<span class="number">2</span>, compute_storage_bg, <span class="kw-2">&amp;</span>[]);
+<a href=#835 id=835 data-nosnippet>835</a>            pass.set_pipeline(<span class="kw-2">&amp;</span>grass_pipeline.count_pipeline);
+<a href=#836 id=836 data-nosnippet>836</a>            pass.dispatch_workgroups(workgroups_x, workgroups_z, <span class="number">1</span>);
+<a href=#837 id=837 data-nosnippet>837</a>            pass.set_pipeline(<span class="kw-2">&amp;</span>grass_pipeline.scan_pipeline);
+<a href=#838 id=838 data-nosnippet>838</a>            pass.dispatch_workgroups(<span class="number">1</span>, <span class="number">1</span>, <span class="number">1</span>);
+<a href=#839 id=839 data-nosnippet>839</a>            pass.set_pipeline(<span class="kw-2">&amp;</span>grass_pipeline.emit_pipeline);
+<a href=#840 id=840 data-nosnippet>840</a>            pass.dispatch_workgroups(workgroups_x, workgroups_z, <span class="number">1</span>);
+<a href=#841 id=841 data-nosnippet>841</a>        }
+<a href=#842 id=842 data-nosnippet>842</a>
+<a href=#843 id=843 data-nosnippet>843</a>        <span class="comment">// Copy the count out for stats, unless the last copy is still coming back
+<a href=#844 id=844 data-nosnippet>844</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(readback) = <span class="kw-2">&amp;mut </span><span class="self">self</span>.grass.count_readback {
+<a href=#845 id=845 data-nosnippet>845</a>            readback.record_copy(encoder, draw_args);
+<a href=#846 id=846 data-nosnippet>846</a>        }
+<a href=#847 id=847 data-nosnippet>847</a>        <span class="self">self</span>.grass.drawing = <span class="bool-val">true</span>;
+<a href=#848 id=848 data-nosnippet>848</a>    }
+<a href=#849 id=849 data-nosnippet>849</a>}
+<a href=#850 id=850 data-nosnippet>850</a>
+<a href=#851 id=851 data-nosnippet>851</a><span class="doccomment">/// The grass draw's indirect arguments (ADR 0092): the compute pass writes
+<a href=#852 id=852 data-nosnippet>852</a>/// the instance count, and the draws read the buffer as `INDIRECT`.
+<a href=#853 id=853 data-nosnippet>853</a></span><span class="kw">fn </span>create_grass_draw_args_buffer(device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; wgpu::Buffer {
+<a href=#854 id=854 data-nosnippet>854</a>    device.create_buffer_init_counted(<span class="kw-2">&amp;</span>wgpu::util::BufferInitDescriptor {
+<a href=#855 id=855 data-nosnippet>855</a>        label: <span class="prelude-val">Some</span>(<span class="string">"Grass Draw Args"</span>),
+<a href=#856 id=856 data-nosnippet>856</a>        contents: bytemuck::bytes_of(<span class="kw-2">&amp;</span>GrassDrawArgs::RESET),
+<a href=#857 id=857 data-nosnippet>857</a>        usage: wgpu::BufferUsages::STORAGE
+<a href=#858 id=858 data-nosnippet>858</a>            | wgpu::BufferUsages::INDIRECT
+<a href=#859 id=859 data-nosnippet>859</a>            | wgpu::BufferUsages::COPY_SRC
+<a href=#860 id=860 data-nosnippet>860</a>            | wgpu::BufferUsages::COPY_DST,
+<a href=#861 id=861 data-nosnippet>861</a>    })
+<a href=#862 id=862 data-nosnippet>862</a>}
+<a href=#863 id=863 data-nosnippet>863</a>
+<a href=#864 id=864 data-nosnippet>864</a><span class="doccomment">/// Upload one grass ground texture (heightmap, splat map or mask) and
+<a href=#865 id=865 data-nosnippet>865</a>/// return it with its view. `bytes_per_texel` is 4 for R32Float and
+<a href=#866 id=866 data-nosnippet>866</a>/// Rgba8Unorm, 1 for R8Unorm.
+<a href=#867 id=867 data-nosnippet>867</a></span><span class="attr">#[allow(clippy::too_many_arguments)]
+<a href=#868 id=868 data-nosnippet>868</a></span><span class="kw">fn </span>upload_grass_texture(
+<a href=#869 id=869 data-nosnippet>869</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#870 id=870 data-nosnippet>870</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#871 id=871 data-nosnippet>871</a>    label: <span class="kw-2">&amp;</span>str,
+<a href=#872 id=872 data-nosnippet>872</a>    format: wgpu::TextureFormat,
+<a href=#873 id=873 data-nosnippet>873</a>    data: <span class="kw-2">&amp;</span>[u8],
+<a href=#874 id=874 data-nosnippet>874</a>    bytes_per_texel: u32,
+<a href=#875 id=875 data-nosnippet>875</a>    width: u32,
+<a href=#876 id=876 data-nosnippet>876</a>    height: u32,
+<a href=#877 id=877 data-nosnippet>877</a>) -&gt; (wgpu::Texture, wgpu::TextureView) {
+<a href=#878 id=878 data-nosnippet>878</a>    <span class="kw">let </span>size = wgpu::Extent3d {
+<a href=#879 id=879 data-nosnippet>879</a>        width,
+<a href=#880 id=880 data-nosnippet>880</a>        height,
+<a href=#881 id=881 data-nosnippet>881</a>        depth_or_array_layers: <span class="number">1</span>,
+<a href=#882 id=882 data-nosnippet>882</a>    };
+<a href=#883 id=883 data-nosnippet>883</a>    <span class="kw">let </span>texture = device.create_texture_counted(<span class="kw-2">&amp;</span>wgpu::TextureDescriptor {
+<a href=#884 id=884 data-nosnippet>884</a>        label: <span class="prelude-val">Some</span>(label),
+<a href=#885 id=885 data-nosnippet>885</a>        size,
+<a href=#886 id=886 data-nosnippet>886</a>        mip_level_count: <span class="number">1</span>,
+<a href=#887 id=887 data-nosnippet>887</a>        sample_count: <span class="number">1</span>,
+<a href=#888 id=888 data-nosnippet>888</a>        dimension: wgpu::TextureDimension::D2,
+<a href=#889 id=889 data-nosnippet>889</a>        format,
+<a href=#890 id=890 data-nosnippet>890</a>        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+<a href=#891 id=891 data-nosnippet>891</a>        view_formats: <span class="kw-2">&amp;</span>[],
+<a href=#892 id=892 data-nosnippet>892</a>    });
+<a href=#893 id=893 data-nosnippet>893</a>    queue.write_texture_counted(
+<a href=#894 id=894 data-nosnippet>894</a>        wgpu::TexelCopyTextureInfo {
+<a href=#895 id=895 data-nosnippet>895</a>            texture: <span class="kw-2">&amp;</span>texture,
+<a href=#896 id=896 data-nosnippet>896</a>            mip_level: <span class="number">0</span>,
+<a href=#897 id=897 data-nosnippet>897</a>            origin: wgpu::Origin3d::ZERO,
+<a href=#898 id=898 data-nosnippet>898</a>            aspect: wgpu::TextureAspect::All,
+<a href=#899 id=899 data-nosnippet>899</a>        },
+<a href=#900 id=900 data-nosnippet>900</a>        data,
+<a href=#901 id=901 data-nosnippet>901</a>        wgpu::TexelCopyBufferLayout {
+<a href=#902 id=902 data-nosnippet>902</a>            offset: <span class="number">0</span>,
+<a href=#903 id=903 data-nosnippet>903</a>            bytes_per_row: <span class="prelude-val">Some</span>(width * bytes_per_texel),
+<a href=#904 id=904 data-nosnippet>904</a>            rows_per_image: <span class="prelude-val">Some</span>(height),
+<a href=#905 id=905 data-nosnippet>905</a>        },
+<a href=#906 id=906 data-nosnippet>906</a>        size,
+<a href=#907 id=907 data-nosnippet>907</a>    );
+<a href=#908 id=908 data-nosnippet>908</a>    <span class="kw">let </span>view = texture.create_view(<span class="kw-2">&amp;</span>Default::default());
+<a href=#909 id=909 data-nosnippet>909</a>    (texture, view)
+<a href=#910 id=910 data-nosnippet>910</a>}
+</code></pre></div></section></main></body></html>

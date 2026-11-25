@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,11 +179,14 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="animation"><a class="header" href="#animation">Animation</a></h1>
+<blockquote>
+<p><strong>Package:</strong> <code>engine</code>: every game has it. Its animation is grouped in the engine’s manifest as the package it becomes in a later phase, with no switch yet (<a href="packages.html">Packages</a>).</p>
+</blockquote>
 <p>Flint’s animation system provides two tiers of animation through the <code>flint-animation</code> crate: <strong>property tweens</strong> for simple transform animations defined in TOML, and <strong>skeletal animation</strong> for character rigs imported from glTF files with GPU vertex skinning.</p>
 <h2 id="tier-1-property-animation"><a class="header" href="#tier-1-property-animation">Tier 1: Property Animation</a></h2>
 <p>Property animations are the simplest form — animate any transform property (position, rotation, scale) or custom float field over time using keyframes. No 3D modeling tool required; clips are defined entirely in TOML.</p>
 <h3 id="animation-clips"><a class="header" href="#animation-clips">Animation Clips</a></h3>
-<p>Clips are <code>.anim.toml</code> files stored in the <code>demo/animations/</code> directory:</p>
+<p>Clips are <code>.anim.toml</code> files in an <code>animations/</code> directory the scene can see (<a href="assets.html#where-the-engine-looks-for-a-file">where the engine looks</a>); the demos’ are in <a href="https://github.com/chrischaps/flint-examples/tree/main/animations"><code>flint-examples/animations/</code></a>:</p>
 <pre><code class="language-toml"># animations/door_swing.anim.toml
 name = "door_swing"
 duration = 0.8
@@ -279,6 +282,7 @@ speed = 1.0
 <li><strong>Render</strong> — bone matrices are uploaded to a per-entity GPU storage buffer. The skinned vertex shader transforms each vertex by its weighted bone influences. Because each entity owns its buffer, two entities instancing the same skinned asset animate independently: a crowd of the same model no longer shows whichever skeleton uploaded last.</li>
 </ol>
 <p>The importer handles all three glTF interpolation modes. <code>CUBICSPLINE</code> samplers store three outputs per timestamp (<code>in_tangent</code>, <code>value</code>, <code>out_tangent</code>) and are consumed as triples; a sampler with fewer than <code>3 x timestamps</code> outputs warns and degrades to <code>LINEAR</code>. Rotation tracks are also made hemisphere-continuous at clip load: Blender exports adjacent keys as <code>q</code> then <code>-q</code> on large joint rotations, and the Hermite curve between them would collapse through zero and snap the joint. Such keys (value and both tangents) are negated so the curve stays on one side of the sphere.</p>
+<p>A clip starts at its first key. glTF keys need not begin at 0: Blender writes frame N at N / fps, so an action on frames 1 to 250 (every Mixamo clip that went through Blender) has its first key at 1/30 s. Played from 0, the sampler clamped to that first key, so the first frame of a capture held still while physics moved, and every loop paused for a frame on its seam. At load every track of a clip moves back by the clip’s earliest key, as Blender’s “slide to zero” export would write it, and <code>duration</code> runs from the first key to the last. The tracks keep their places relative to each other, and the joint and node halves of one glTF animation move together. A clip that deliberately waits before its first key loses the wait: key a still pose at 0 to keep one.</p>
 <h3 id="skinned-vertices"><a class="header" href="#skinned-vertices">Skinned Vertices</a></h3>
 <p>Skeletal meshes use a separate <code>SkinnedVertex</code> type with 6 attributes (vs. 4 for static geometry), avoiding 32 bytes of wasted bone data on every static vertex in the scene:</p>
 <div class="table-wrapper">
@@ -304,8 +308,19 @@ playing = true
 loop = true
 blend_target = "walk"      # Crossfade into this clip
 blend_duration = 0.3       # Over 0.3 seconds
+blend_easing = "ease_in_out"  # How the weight moves (omit = linear)
 </code></pre>
 <p>Blending uses slerp for rotation quaternions and lerp for translation/scale, producing smooth pose interpolation.</p>
+<p>The crossfade’s weight climbs from the old clip to the new one as
+<code>blend_easing</code> says: <code>"linear"</code> (the default, and what an animator that
+doesn’t write it gets), <code>"smooth"</code>, <code>"ease_in"</code>, <code>"ease_out"</code> or
+<code>"ease_in_out"</code>, the engine’s one set of easings (#734, #1248). Only the
+weight is eased; the new clip’s own time runs at its speed from the start of
+the fade, and the fade lands at <code>blend_duration</code> whatever the easing.
+<code>blend_easing</code> is read when a crossfade starts and stays written, so it is a
+dial: <code>blend_to(entity, clip, seconds, easing)</code> and a sequence’s <code>blend</code> step
+with an <code>easing</code> write it, and later crossfades that name none ease the same
+way.</p>
 <p><strong>The engine clears <code>blend_target</code> when the crossfade completes.</strong> It is a
 request, not a state — once the fade lands, the field is retired and the clip
 you faded into becomes the plain <code>clip</code>. Scripts must not treat a non-empty
@@ -381,10 +396,17 @@ be rendered headlessly:</p>
 <pre><code class="language-bash">flint edit models/starthing.gltf --render out.png --clip WalkCycle --layer StarCower:1.0:head
 # --layer clip[:weight[:mask[:mode]]], repeatable, in order
 </code></pre>
+<p>The panel’s <strong>Pose a bone</strong> picks a joint and turns it with X, Y and Z sliders, in the joint’s own frame and on top of whatever the clips say. It needs no clip, so it’s the way to try a skeleton that has none, such as a <a href="procgen.html#living-props">living tree</a>. The same from the command line, headless if you add <code>--render</code>:</p>
+<pre><code class="language-bash">flint edit models/oak.glb --pose-bone seg_0001:0,0,55 --show-skeleton
+# --pose-bone joint:x,y,z in degrees, repeatable
+</code></pre>
+<p>A posed joint and everything past it draw orange in the skeleton overlay.</p>
 <h4 id="layer-fades"><a class="header" href="#layer-fades">Layer fades</a></h4>
 <p>A layer’s <code>weight</code> is a live dial, so a script that sets it pops the pose. To
 ramp instead, set <code>fade_target</code> and <code>fade_duration</code> on the layer table (or call
-<code>fade_anim_layer(entity, index, weight, seconds)</code>). The engine owns the weight
+<code>fade_anim_layer(entity, index, weight, seconds)</code>). A ramp is linear unless the
+layer’s <code>fade_easing</code> says otherwise (<code>fade_anim_layer(entity, index, weight,  seconds, easing)</code>: <code>"linear"</code>, <code>"smooth"</code>, <code>"ease_in"</code>, <code>"ease_out"</code> or
+<code>"ease_in_out"</code>, the engine’s one set of easings, #734). The engine owns the weight
 while the ramp runs: it writes the ramped value back to <code>layers[i].weight</code>
 every frame and zeroes <code>fade_duration</code> when it arrives, so the next
 <code>sync_from_world</code> doesn’t re-arm it — the same contract as <code>blend_target</code>. Any
@@ -419,6 +441,7 @@ mode = "additive"
 mask = "head"
 weight = 1.0
 fade = 0.3                # ramp the weight over 0.3 s (omit = instant)
+easing = "ease_in_out"    # how the ramp moves (omit = linear)
 
 [[events]]
 time = 4.0
@@ -437,7 +460,12 @@ time = 6.0
 kind = "cue"              # named marker for scripts
 name = "done"
 </code></pre>
-<p>Event kinds: <code>blend { clip, duration }</code>, <code>layer { index, clip?, weight?, fade,  mode?, mask? }</code>, <code>speed { value }</code>, <code>cue { name }</code>. Events are sorted by time
+<p>Event kinds: <code>blend { clip, duration, easing? }</code>, <code>layer { index, clip?,  weight?, fade, easing?, mode?, mask? }</code>, <code>speed { value }</code>, <code>cue { name }</code>.
+A <code>layer</code> step’s <code>easing</code> is the layer’s <code>fade_easing</code> (linear when omitted);
+a <code>blend</code> step’s is the animator’s <code>blend_easing</code> (when omitted the crossfade
+eases as that already says). Either is one of <code>linear</code>, <code>smooth</code>, <code>ease_in</code>,
+<code>ease_out</code>, <code>ease_in_out</code>, and a name that is none of them is a load error
+naming the file and the step: <code>animations/wave.sequence.toml: event 3 (the  layer step at 2.5 s): no easing </code>wobbly<code>; one of linear, smooth, ease_in,  ease_out, ease_in_out</code>. Events are sorted by time
 (stable, so same-time events keep authored order) and each fires exactly once
 when the playhead reaches its time. Sequences run before the
 skeletal tier each frame, so their writes land the same frame.</p>
@@ -465,8 +493,11 @@ animator to its pre-sequence state, so the pose at any time is deterministic —
 rendering the same <code>--anim-time</code> twice yields identical pixels. Cues fired
 during playback print <code>[sequence] cue '&lt;name&gt;' at &lt;t&gt;s</code>.</p>
 <h4 id="sequences-at-runtime"><a class="header" href="#sequences-at-runtime">Sequences at runtime</a></h4>
-<p>The player loads every <code>*.sequence.toml</code> from the scene’s <code>animations/</code>
-directory (or <code>../animations/</code>) and registers it by <code>name</code>. Scripts start one
+<p>The player loads every <code>*.sequence.toml</code> from each <code>animations/</code> the scene
+can see (<a href="assets.html#where-the-engine-looks-for-a-file">beside the scene, beside each directory above it up to the project
+root, then the engine’s</a>) and registers it by <code>name</code>; a nearer file hides
+a farther one of the same file name. A <code>sequence</code> no loaded file gives is
+warned about with the folders that were read. Scripts start one
 with <code>play_sequence(entity, name)</code> and stop it with <code>stop_sequence(entity)</code>;
 both just write <code>animator.sequence</code>, so a scene can also autoplay one:</p>
 <pre><code class="language-toml">[entities.hero.animator]
@@ -488,6 +519,17 @@ entity’s script:</p>
 This matters for sparse clips: a clip that keys only an arm would otherwise
 collapse every un-keyed limb onto its parent, and your character would fold up
 the moment it played.</p>
+<h3 id="nodes-above-the-skeleton"><a class="header" href="#nodes-above-the-skeleton">Nodes Above the Skeleton</a></h3>
+<p>A joint’s pose includes every glTF node above it, joints or not, as the glTF
+spec says. A Mixamo export keeps its root joint under an <code>Armature</code> node that
+holds the centimetre-to-metre scale and the Z-up turn, so an animated character
+stands at the size and on the axis its mesh was modelled at: a metre-scale
+model takes <code>scale = 1</code> and no <code>rotation = [90, ...]</code>, in the player and in
+<code>flint render</code> alike. Before #294 those nodes were skipped while a clip played,
+and scenes made up for it with <code>rotation = [90, yaw, 0]</code> and a scale of about
+<code>0.01</code>; such a scene now draws its character a hundred times too small and
+lying down. Take the <code>90</code> out and multiply the scale by 100 to keep the size it
+had in the player.</p>
 <h3 id="skeleton-schema"><a class="header" href="#skeleton-schema">Skeleton Schema</a></h3>
 <p>The <code>skeleton</code> component references a glTF skin:</p>
 <pre><code class="language-toml">[entities.character.skeleton]
@@ -495,7 +537,7 @@ skin = "Armature"           # Name of the glTF skin
 </code></pre>
 <p>Entities with both <code>animator</code> and <code>skeleton</code> components use the skeletal animation path. Entities with only <code>animator</code> use property tweens.</p>
 <h2 id="two-bone-ik"><a class="header" href="#two-bone-ik">Two-Bone IK</a></h2>
-<p><code>ik_two_bone</code> (ADR 0070) pins the end of a two-segment transform chain to a
+<p><code>ik_two_bone</code> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0070-two-bone-ik-on-transform-chains.md">ADR 0070</a>) pins the end of a two-segment transform chain to a
 target entity every frame, after scripts, physics and clip playback have posed
 the world. It works on <em>entities</em>, not skeleton joints, so it suits models whose
 articulation is a glTF node hierarchy expanded by an <code>animator</code> (a driver’s
@@ -521,21 +563,26 @@ leaves the pose unchanged for that frame. The solve restarts from each bone’s
 rest rotation, captured the first time the pass sees it, so twist does not
 drift. <code>flint render</code> runs the pass once before its frame.</p>
 <h2 id="animator-schema"><a class="header" href="#animator-schema">Animator Schema</a></h2>
-<p>The <code>animator</code> component controls playback for both tiers:</p>
+<p>The <code>animator</code> component controls playback for every kind of clip, and each
+kind follows it by the same rules: a property clip, a node clip and a skinned
+clip all cut to a new <code>clip</code>, pause and resume on <code>playing</code>, replay a finished
+one-shot and keep an <code>autoplay</code> going. (<code>blend_target</code> and <code>layers</code> are
+composed only on skinned models.)</p>
 <div class="table-wrapper">
 <table>
 <thead>
 <tr><th>Field</th><th>Type</th><th>Default</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>clip</code></td><td>string</td><td>“”</td><td>Current animation clip name</td></tr>
-<tr><td><code>playing</code></td><td>bool</td><td>false</td><td>Whether the animation is playing</td></tr>
+<tr><td><code>clip</code></td><td>string</td><td>“”</td><td>Current animation clip name. Writing a new one cuts to it from its start; the engine writes the clip a crossfade lands on</td></tr>
+<tr><td><code>playing</code></td><td>bool</td><td>false</td><td>Whether the clip is playing: <code>false</code> holds the current frame, <code>true</code> resumes (and replays a finished one-shot). The engine sets it <code>false</code> when a one-shot ends, and <code>true</code> when <code>autoplay</code> starts a clip</td></tr>
 <tr><td><code>autoplay</code></td><td>bool</td><td>false</td><td>Start playing on scene load</td></tr>
 <tr><td><code>loop</code></td><td>bool</td><td>true</td><td>Loop when the clip ends</td></tr>
 <tr><td><code>speed</code></td><td>f32</td><td>1.0</td><td>Playback speed (-10.0 to 10.0)</td></tr>
 <tr><td><code>blend_target</code></td><td>string</td><td>“”</td><td>Clip to crossfade into (cleared by the engine when the fade completes)</td></tr>
 <tr><td><code>blend_duration</code></td><td>f32</td><td>0.3</td><td>Crossfade duration in seconds</td></tr>
-<tr><td><code>layers</code></td><td>array of tables</td><td>[]</td><td>Animation layers <code>{ clip, weight, mode, mask, speed, fade_target, fade_duration }</code>, composed in order</td></tr>
+<tr><td><code>blend_easing</code></td><td>enum</td><td>(linear)</td><td>How a crossfade’s weight moves: <code>linear</code>, <code>smooth</code>, <code>ease_in</code>, <code>ease_out</code> or <code>ease_in_out</code>; read when a crossfade starts</td></tr>
+<tr><td><code>layers</code></td><td>array of tables</td><td>[]</td><td>Animation layers <code>{ clip, weight, mode, mask, speed, fade_target, fade_duration, fade_easing }</code>, composed in order</td></tr>
 <tr><td><code>sequence</code></td><td>string</td><td>“”</td><td>Name of a <code>*.sequence.toml</code> from the scene’s <code>animations/</code> directory driving this animator. Set by <code>play_sequence()</code>, cleared by the engine when a non-looping sequence finishes</td></tr>
 <tr><td><code>layer_clip</code></td><td>string</td><td>“”</td><td>Legacy alias for <code>layers[0]</code> (additive, unmasked)</td></tr>
 <tr><td><code>layer_weight</code></td><td>f32</td><td>1.0</td><td>Legacy alias for <code>layers[0].weight</code></td></tr>
@@ -549,7 +596,7 @@ drift. <code>flint render</code> runs the pass once before its frame.</p>
 <li><strong>SkeletalSync</strong> — bridges ECS to skeletal animation, manages per-entity skeleton state and bone matrix computation</li>
 <li><strong>AnimationSystem</strong> — top-level <code>RuntimeSystem</code> implementation that ticks both tiers</li>
 </ul>
-<p>Animation runs in <code>update()</code> (variable-rate), not <code>fixed_update()</code>, because smooth interpolation benefits from matching the rendering frame rate rather than the physics tick rate.</p>
+<p>Animation runs in <code>update()</code> (variable-rate), not at the fixed physics rate, because smooth interpolation benefits from matching the rendering frame rate rather than the physics tick rate.</p>
 <h2 id="scripting-integration"><a class="header" href="#scripting-integration">Scripting Integration</a></h2>
 <p>Animations can be controlled from <a href="scripting.html">Rhai scripts</a> by writing directly to the <code>animator</code> component. The <code>AnimationSync</code> system picks up changes on the next frame:</p>
 <div class="table-wrapper">
@@ -558,14 +605,16 @@ drift. <code>flint render</code> runs the pass once before its frame.</p>
 <tr><th>Function</th><th>Description</th></tr>
 </thead>
 <tbody>
-<tr><td><code>play_clip(entity_id, clip_name)</code></td><td>Start playing a named animation clip</td></tr>
-<tr><td><code>stop_clip(entity_id)</code></td><td>Stop the current animation</td></tr>
-<tr><td><code>blend_to(entity_id, clip, duration)</code></td><td>Crossfade to another clip over the given duration</td></tr>
+<tr><td><code>play_clip(entity_id, clip_name)</code></td><td>Play a named clip: a new clip cuts to its start (cancelling a crossfade), a stopped one resumes, a finished one-shot replays</td></tr>
+<tr><td><code>stop_clip(entity_id)</code></td><td>Pause the clip on its current frame (layers keep their own clocks)</td></tr>
+<tr><td><code>blend_to(entity_id, clip, duration)</code></td><td>Crossfade to another clip over the given duration, eased as <code>blend_easing</code> says</td></tr>
+<tr><td><code>blend_to(entity_id, clip, duration, easing)</code></td><td>The same, eased: <code>linear</code>, <code>smooth</code>, <code>ease_in</code>, <code>ease_out</code> or <code>ease_in_out</code> (written as <code>blend_easing</code>, so later crossfades keep it)</td></tr>
 <tr><td><code>set_anim_speed(entity_id, speed)</code></td><td>Set animation playback speed</td></tr>
 <tr><td><code>set_anim_layer(entity_id, index, clip, weight)</code></td><td>Play <code>clip</code> on a layer (additive, unmasked)</td></tr>
-<tr><td><code>set_anim_layer_ex(entity_id, index, clip, weight, mode, mask)</code></td><td>Same with <code>"additive"</code>/<code>"override"</code> and a root-joint mask</td></tr>
+<tr><td><code>set_anim_layer(entity_id, index, clip, weight, #{mode, mask})</code></td><td>Same with a <code>mode</code> (<code>"additive"</code>/<code>"override"</code>) and a root-joint <code>mask</code></td></tr>
 <tr><td><code>set_anim_layer_weight(entity_id, index, weight)</code></td><td>Set a layer’s weight instantly (cancels a fade)</td></tr>
 <tr><td><code>fade_anim_layer(entity_id, index, weight, seconds)</code></td><td>Ramp a layer’s weight over <code>seconds</code></td></tr>
+<tr><td><code>fade_anim_layer(entity_id, index, weight, seconds, easing)</code></td><td>The same, eased: <code>linear</code>, <code>smooth</code>, <code>ease_in</code>, <code>ease_out</code> or <code>ease_in_out</code></td></tr>
 <tr><td><code>clear_anim_layer(entity_id, index)</code></td><td>Leave an inactive slot</td></tr>
 <tr><td><code>play_sequence(entity_id, name)</code> / <code>stop_sequence(entity_id)</code></td><td>Drive the animator from a <code>*.sequence.toml</code></td></tr>
 <tr><td><code>on_sequence_cue(sequence, cue)</code></td><td>Callback: a sequence passed a <code>cue</code> event</td></tr>

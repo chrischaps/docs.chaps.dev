@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["LayerMode"],"struct":["AnimLayer","ClipPlaybackState"]};
+window.SIDEBAR_ITEMS = {"enum":["Advanced","LayerMode"],"fn":["has_finished","start_time"],"struct":["AnimLayer","ClipPlaybackState"]};

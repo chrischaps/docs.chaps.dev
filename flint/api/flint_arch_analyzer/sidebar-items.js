@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["analyze","find_workspace_root","main"],"mod":["cargo_parser","metrics","model","source_parser"]};
+window.SIDEBAR_ITEMS = {"constant":["USAGE"],"fn":["analyze","find_workspace_root","main"],"mod":["book","cargo_parser","metrics","model","source_parser"]};

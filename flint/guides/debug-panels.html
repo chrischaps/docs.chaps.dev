@@ -28,7 +28,7 @@
         <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
 
         <!-- Custom theme stylesheets -->
-        <link rel="stylesheet" href="../theme/css/custom-8d5049aa.css">
+        <link rel="stylesheet" href="../theme/css/custom-a9d3dcc9.css">
 
 
         <!-- Provide site root and default themes to javascript -->
@@ -36,10 +36,10 @@
             const path_to_root = "../";
             const default_light_theme = "coal";
             const default_dark_theme = "coal";
-            window.path_to_searchindex_js = "../searchindex-2aaf7d12.js";
+            window.path_to_searchindex_js = "../searchindex-ce11e05f.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-82612fbe.js"></script>
+        <script src="../toc-c49b487b.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -182,24 +182,40 @@
 <p>Flint’s runtime tuning surface is a set of egui <strong>debug panels</strong> that live in the <code>flint-debug-ui</code> crate and are hosted by the player and, for one of them, by the scene viewer. They exist so that a tuning session ends as a diff to the scene file rather than as notes: every panel edits live values, and most can write those values back into the scene TOML.</p>
 <p>Panels are dev surface. They compile only when the player’s <code>debug-hud</code> cargo feature is on (it is on by default), and a feature-off build carries zero panel code and must still compile.</p>
 <h2 id="keys"><a class="header" href="#keys">Keys</a></h2>
+<p>The debug keys are a table (#717): each belongs to an owner (the player, or a scene subsystem), has an action name an input config’s <a href="../concepts/physics-and-runtime.html#debug-keys"><code>[debug_keys]</code></a> can move, unbind or turn off, and acts only where its owner is. <strong>F1</strong> shows the table over the running game; <code>flint play &lt;scene&gt; --list-keys [--json]</code> prints it.</p>
+<p><img src="../images/debug-keys-f1.png" alt="The F1 card in the Living Props bench, with an input config that moves stats to F10, unbinds the freeze and binds backquote to the game’s console"></p>
 <div class="table-wrapper">
 <table>
 <thead>
-<tr><th>Key</th><th>What it toggles</th><th>Host</th></tr>
+<tr><th>Key</th><th>Action</th><th>What it does</th><th>Owner, and where it acts</th></tr>
 </thead>
 <tbody>
-<tr><td><code>F3</code></td><td>Every scene-component panel the current scene created (ocean, day/time, weather, grass, camera, reality, visitor, dead calm, particles, styles), and every panel a game added</td><td>player</td></tr>
-<tr><td><code>F4</code></td><td>The <strong>Rendering &amp; Effects</strong> panel, on its own so it never flips out of phase with F3</td><td>player and scene viewer</td></tr>
-<tr><td><code>`</code> (backquote)</td><td><strong>Music Guide</strong>, only while a <a href="../concepts/music-sessions.html">music session</a> runs</td><td>player</td></tr>
-<tr><td><code>\</code> (backslash)</td><td><strong>Manifest Map</strong> timeline strip, same condition</td><td>player</td></tr>
-<tr><td><code>Escape</code></td><td>Releases the mouse so panels can be clicked; clicking the world recaptures it</td><td>player</td></tr>
+<tr><td><code>F1</code></td><td><code>keys</code></td><td>This table, over the game</td><td>player, always</td></tr>
+<tr><td><code>F2</code></td><td><code>stats</code></td><td>The <strong>stats overlay</strong>: the <a href="profiling.html#the-frame-time-graph">frame-time graph</a> and its hitch counters over the rendering stats; a second press shows the graph alone in a corner, a third closes it</td><td>player, always (and the scene viewer: its F2 has the graph and hitch counters above its rendering stats, with bars split into <code>update</code>, <code>render</code>, <code>egui</code> and <code>elsewhere</code>; no compact form)</td></tr>
+<tr><td><code>Shift+F2</code></td><td><code>capture_frame</code></td><td>Capture the next frame for the frame debugger: a <code>.flintframe</code> folder in <code>captures/</code> (<a href="profiling.html#capturing-from-the-running-player">Capturing from the running player</a>); the note at the top names it</td><td>player, always (desktop)</td></tr>
+<tr><td><code>Shift+F3</code></td><td><code>save_trace</code></td><td>Save the last seconds of the engine’s scopes as a trace in <code>traces/</code> (<a href="profiling.html#recording-a-trace">Recording a trace</a>); the first press starts the recorder when no flag did</td><td>player, always, in a build with the recorder (desktop)</td></tr>
+<tr><td><code>F3</code></td><td><code>panels</code></td><td>Every scene-component panel the current scene created (ocean, grass, camera, particles, styles, Living Props), a <a href="#a-panel-from-a-schema">panel for each component whose schema asks for one</a>, and every panel a game added</td><td>player, always</td></tr>
+<tr><td><code>F4</code></td><td><code>render_panel</code></td><td>The <strong>Rendering &amp; Effects</strong> panel, on its own so it never flips out of phase with F3</td><td>player, always (and the scene viewer)</td></tr>
+<tr><td><code>F11</code></td><td><code>fullscreen</code></td><td>Fullscreen, or back to the window</td><td>player, always</td></tr>
+<tr><td><code>F5</code></td><td><code>living_freeze</code></td><td>Freeze or unfreeze a scene’s <a href="#living-props-f3">living props</a>, as the panel’s <strong>Freeze</strong></td><td>living, in a scene with living props or wooze</td></tr>
+<tr><td><code>F6</code></td><td><code>living_flip</code></td><td>Living Props <a href="#comparing-two-presets-ab">A/B</a>: show the other preset, starting a comparison if none is running</td><td>living, same</td></tr>
+<tr><td><code>F7</code></td><td><code>living_split</code></td><td>Living Props A/B: split the view, A left and B right, or put it back</td><td>living, same</td></tr>
+<tr><td><code>F8</code></td><td><code>living_pick</code></td><td>Living Props: <a href="#picking-a-tree-in-the-world">pick the tree</a> at the view centre, as a click would with the cursor free</td><td>living, same</td></tr>
+<tr><td><code>Shift+F8</code></td><td><code>living_pick_next</code></td><td>Pick the next tree by name, for a click that missed</td><td>living, same</td></tr>
+<tr><td><code>`</code> (backquote)</td><td><code>music_guide</code></td><td><strong>Music Guide</strong></td><td>music, while a <a href="../concepts/music-sessions.html">music session</a> with a chart plays</td></tr>
+<tr><td><code>\</code> (backslash)</td><td><code>manifest_map</code></td><td><strong>Manifest Map</strong> timeline strip</td><td>music, same</td></tr>
+<tr><td><code>F9</code></td><td><code>music_force_fail</code></td><td>Force the full rewind, seam and reassembly</td><td>music, same</td></tr>
 </tbody>
 </table>
 </div>
-<p>Opening any panel releases the cursor; closing the last one recaptures it if the scene has a player entity. When a key has nothing to toggle (no panels in the scene, no music session, no renderer) the player logs a note instead of failing.</p>
-<p>The old per-effect function keys (F1 debug-mode cycle, F4 shadows, F5 to F10 per-effect toggles, F12 kuwahara) are gone. Everything they flipped now lives in the Rendering &amp; Effects panel, along with the non-binary parameters those keys could never expose (ADR 0053, consolidated render debug menu).</p>
+<p><code>Escape</code> is not in the table: it lets go of a picked tree first, otherwise releases the mouse so panels can be clicked (clicking the world recaptures it), and is the game’s when it binds it (<a href="../concepts/physics-and-runtime.html#escape">Escape</a>).</p>
+<p>Where its owner isn’t, a key is the game’s like any other: in a scene with no living props, F5 reaches the game. So does any debug key the game’s input config binds, and a press the table does take never reaches the game. Opening any panel releases the cursor; closing the last one recaptures it if the scene has a player entity. When a key has nothing to toggle (no panels in the scene, no renderer, a music session that has ended) the player says so instead: a short note at the top of the window for about two seconds, and the same line in the console (<code>[debug] F3: no debug panels in this scene</code>).</p>
+<p>The old per-effect function keys (F1 debug-mode cycle, F4 shadows, F5 to F10 per-effect toggles, F12 kuwahara) are gone. Everything they flipped now lives in the Rendering &amp; Effects panel, along with the non-binary parameters those keys could never expose (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0053-one-rendering-and-effects-menu-on-f4.md">ADR 0053</a>, consolidated render debug menu). F5 to F7 came back for Living Props, and F1 for the table of keys.</p>
+<p>The editors <code>flint edit</code> opens have the same F1 (#1170): the card lists the
+host’s F1 and the editor’s own keys (<a href="../cli-reference/overview.html#one-host-the-same-flags">the <code>edit</code> command</a>).</p>
+<p>A scene subsystem declares its keys in its file (<code>DEBUG_KEYS</code> in <code>crates/flint-player/src/player_app/subsystems/</code>) and acts on them in <code>Subsystem::on_debug_key</code>; the table and F1 pick it up with no other edit.</p>
 <h2 id="layout"><a class="header" href="#layout">Layout</a></h2>
-<p>Side panels are fold-open headers distributed across up to three columns. Column assignment is a greedy lightest-bin pass over a per-panel weight so the tall panels do not all land in one column: Rendering &amp; Effects weighs 60, Ocean Debug 46, Styles 24, Grass Debug 22, Reality 20, Weather 15, Particles 14, Day / Time 10, and anything else, including every game-supplied panel, 6. The assignment is deterministic and never produces an empty column.</p>
+<p>Side panels are fold-open headers distributed across up to three columns. Column assignment is a greedy lightest-bin pass over each panel’s <code>weight()</code>, about how many rows tall it is, so the tall panels do not all land in one column: Rendering &amp; Effects weighs 60, Ocean Debug 46, Living Props 40, Styles 24, Grass Debug 22, Particles 14, a schema’s panel one for each row it draws, and anything else, including every panel a game’s extension adds, 6. The assignment is deterministic and never produces an empty column.</p>
 <p>A panel can instead ask for the <code>Bottom</code> layout, a full-width strip. The Manifest Map uses it; timeline-shaped panels should.</p>
 <p>Columns open 300 points wide. Drag a column’s left edge to resize it, between 280 points and half the window. The F2 stats overlay sits just left of the columns. It shows the GPU’s time per phase too, where the device can time (<a href="profiling.html">Profiling</a>).</p>
 <p>The panels are the top layer of the player’s egui pass. Back to front, it draws script UI (<code>on_draw_ui</code>), then a game’s own egui (<code>PlayerExtension::ui</code>), then the debug panels. The panels float on egui’s Foreground order instead of being egui <code>SidePanel</code>s. A <code>SidePanel</code> always paints on the background layer, under any egui window a game opens, so the panels would end up hidden behind the game’s UI.</p>
@@ -212,22 +228,68 @@
 </thead>
 <tbody>
 <tr><td>Ocean Debug</td><td><code>ocean</code></td><td>Wave spectrum, colours, foam, contact foam, cel band edges, clarity and turbidity, grid, CPU/GPU parity probe</td></tr>
-<tr><td>Day / Time</td><td><code>time_of_day</code></td><td>Clock readout, 0 to 24 h scrub, preset hours, natural-advance toggle, day counter, day length, sun path tilt</td></tr>
-<tr><td>Weather</td><td><code>weather</code></td><td>Weather state, with one-shot triggers</td></tr>
 <tr><td>Camera</td><td><code>camera_tuning</code></td><td>Vertical FOV (the same component is applied even without the panel)</td></tr>
-<tr><td>Grass Debug</td><td><code>terrain</code> with <code>grass.enabled</code></td><td>Every field of the <a href="../concepts/terrain.html#grass">grass</a> block</td></tr>
-<tr><td>Reality</td><td><code>reality</code></td><td>Read-only status of a script-scheduled “reality tear” (active render mode, mix, time to next) plus trigger and end-now buttons</td></tr>
-<tr><td>Visitor</td><td><code>raft_visitor</code></td><td>Visitor state</td></tr>
-<tr><td>Dead Calm</td><td><code>dead_calm</code></td><td>Dead-calm state</td></tr>
+<tr><td>Grass Debug</td><td><code>terrain</code> with <code>grass.enabled</code>, or a <code>grass_ground</code></td><td>Every field of the <a href="../concepts/terrain.html#grass">grass</a> block, the <a href="../concepts/procgen.html#woozy-grass">woozy grass</a> clock and comb included</td></tr>
+<tr><td>(its schema’s title)</td><td>any component one of whose fields says <code>panel = ...</code> in its schema</td><td>Its status line, trigger buttons and tune fields. <a href="#a-panel-from-a-schema">Below</a></td></tr>
 <tr><td>Rendering &amp; Effects</td><td>always, when a renderer exists</td><td>See below</td></tr>
 <tr><td>Particles</td><td><code>particle_emitter</code> or <code>particle_effect</code></td><td>Alive counts per effect instance, play / stop / burst, the global particle budget, and a draw toggle that keeps simulating while hiding the result</td></tr>
 <tr><td>Styles</td><td>a <code>[post_process.styles]</code> table, or a <code>style_mask</code> entity</td><td>The <a href="../concepts/stylize-passes.html">style editor</a> F4 has, plus the scene’s styled entities, each with its style and that style’s mask-view hue</td></tr>
+<tr><td>Living Props</td><td><code>living_prop</code></td><td>Every knob of a grove live, the warped clock as a curve, freeze and single-step, a pose overlay, picking a tree in the world to tune its species, and presets saved as TOML. <a href="#living-props-f3">Below</a></td></tr>
 <tr><td>Music Guide</td><td>active music session</td><td>Upcoming input windows and per-channel targets</td></tr>
 <tr><td>Manifest Map</td><td>active music session</td><td>Suite structure, playhead, this run’s history</td></tr>
+<tr><td>Expression</td><td>an expression feed (<code>--expression-timeline</code>, <code>--expression-listen</code>)</td><td>Nothing to tune: what scripts hear. The latest <code>expression()</code> state as a table, its source and how long ago it arrived (game time), the last 12 states newest first with what changed in each, the timeline’s playhead and next event, and the socket’s connections and dropped lines. <a href="../concepts/scripting.html#expression-api">Scripting</a></td></tr>
 </tbody>
 </table>
 </div>
-<p><code>time_of_day</code>, <code>weather</code>, <code>reality</code>, <code>raft_visitor</code> and <code>dead_calm</code> are game-side component conventions; the engine ships the panel, the game ships the schema.</p>
+<p>Before #744 the engine also shipped five panels for one game’s components (Float’s day/time, weather, reality tears, visitor and dead calm). They are schema lines in that game now, and any game’s controller gets the same with no Rust.</p>
+<h2 id="a-panel-from-a-schema"><a class="header" href="#a-panel-from-a-schema">A Panel From a Schema</a></h2>
+<p>A script-driven controller usually wants the same three things on a debug panel: a status line saying what it is doing, a button or two to make it do something now, and a few dials. Say so beside its fields, in the component’s schema, and every entity carrying the component gets an F3 panel:</p>
+<pre><code class="language-toml">[component.harbour_lantern.panel]
+title = "Lantern"                          # optional; the default is "Harbour lantern"
+
+[component.harbour_lantern.fields]
+phase = { type = "f32", default = 0.0, panel = { role = "status", labels = ["Dark", "Kindling", "Lit", "Guttering"] } }
+night = { type = "f32", default = 0.0, panel = { role = "status", format = "night {:.0}" } }
+trigger_light = { type = "f32", default = -1.0, panel = { role = "trigger", label = "Light now" } }
+burn_duration_s = { type = "f32", default = 150.0, min = 1.0, panel = "tune" }
+</code></pre>
+<p>A field’s <code>panel</code> is a role, or a table with a <code>role</code> and the keys below. The panel’s rows are in the order the fields are written.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Role</th><th>On the panel</th></tr>
+</thead>
+<tbody>
+<tr><td><code>status</code></td><td>Read only: a part of the one status line at the top, the parts joined by <code>·</code></td></tr>
+<tr><td><code>trigger</code></td><td>A button that writes <code>press</code> into the component once, for the script to act on and clear: <code>true</code> for a <code>bool</code> field, <code>1</code> for a number. With <code>labels</code>, a button per name, each writing its index</td></tr>
+<tr><td><code>tune</code></td><td>An editor: a checkbox for a <code>bool</code>, a choice for an <code>enum</code> or for a number with <code>labels</code>, a text box for a string, a drag value (or a slider) for a number. A tune field with a <code>format</code> is on the status line too</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Key</th><th>For</th><th>Means</th></tr>
+</thead>
+<tbody>
+<tr><td><code>label</code></td><td>any</td><td>What the row is called (default: the field’s name, so <code>burn_duration_s</code> reads “Burn duration s”). The field’s <code>description</code> shows on hover</td></tr>
+<tr><td><code>labels</code></td><td>a number</td><td>Names for its values 0, 1, 2…: what the status line says, the choices a tune row offers, a trigger’s buttons. An empty name is no button</td></tr>
+<tr><td><code>format</code></td><td>status</td><td>How the value reads: <code>{}</code> is the value (its label’s name if it has labels), <code>{:.N}</code> the number to N places, <code>{:clock}</code> hours as <code>HH:MM</code></td></tr>
+<tr><td><code>scale</code></td><td>status</td><td>The status line shows the value times this (<code>100</code> for a percentage)</td></tr>
+<tr><td><code>unset</code></td><td>a number</td><td>The value that means “not set” (<code>-1</code>: the script decides). The status line leaves it out; a tune row is a checkbox that writes it when cleared</td></tr>
+<tr><td><code>from</code></td><td>tune with <code>unset</code></td><td>The field whose live value the row starts from when checked (the weather’s state, for a forced state)</td></tr>
+<tr><td><code>min</code>, <code>max</code></td><td>tune</td><td>The editor’s range, when it isn’t the field’s own <code>min</code> and <code>max</code>. A field with an <code>unset</code> outside its range keeps the range here, so validation doesn’t refuse the <code>-1</code></td></tr>
+<tr><td><code>step</code></td><td>tune</td><td>A drag value’s speed</td></tr>
+<tr><td><code>slider</code></td><td>tune</td><td>A slider instead of a drag value; needs both ends</td></tr>
+<tr><td><code>presets</code></td><td>tune</td><td>Buttons under the editor that jump to a value: <code>[["Dawn", 6.0], ["Noon", 12.5]]</code></td></tr>
+<tr><td><code>commit</code></td><td>tune</td><td><code>false</code> keeps a field the script owns (a day counter) out of Commit to File and Reset</td></tr>
+<tr><td><code>press</code></td><td>trigger</td><td>What the button writes, when not <code>true</code> or <code>1</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>[component.&lt;name&gt;.panel]</code> holds only <code>title</code>, and is optional: a component is on a panel as soon as one field says so. A mistake (a role that is none, a key a field’s panel doesn’t hold, a <code>format</code> with no placeholder) is a <code>bad-panel</code> warning from <code>flint validate</code> and <code>flint check</code> naming the file and the field; that row is left off, and the rest of the schema loads as it did. An engine from before #744 ignores a field’s <code>panel</code> key, so a game can write its panel lines before it updates its engine (the <code>[component.&lt;name&gt;.panel]</code> table it would refuse).</p>
+<p><code>flint schema &lt;component&gt;</code> shows what the panel holds without opening F3: a <code>Panel "&lt;title&gt;":</code> line under the header naming each role’s fields, and <code>--format json</code> the whole of it as <code>panel</code> (<a href="../concepts/schemas.html#schemas-as-data">Schemas as data</a>).</p>
+<p>The panel is a live view of the component. Each frame it writes what you changed and reads the component back, so a field the script moves (the time of day while it advances) is what the slider shows, and a trigger is one write that the script clears. Reset puts back the tune fields the scene loaded with, and Commit to File writes them into the scene file. When several entities carry the component, each gets a panel, titled with its name.</p>
 <h3 id="rendering--effects-f4"><a class="header" href="#rendering--effects-f4">Rendering &amp; Effects (F4)</a></h3>
 <p>One consolidated home for every render and post-effect control. Its groups, top to bottom:</p>
 <ul>
@@ -237,8 +299,9 @@
 <li><strong>Fog</strong>: enabled, colour, density, start, end, height fog on/off, height falloff, height origin.</li>
 <li><strong>Bloom</strong>: enabled, intensity, threshold, soft threshold.</li>
 <li><strong>Grade / Grain / FXAA</strong>: lift, gamma, gain, a “Neutral grade” reset, film grain, FXAA.</li>
-<li><strong>Kuwahara</strong>: enabled, radius, sharpness, hardness, anisotropy.</li>
-<li><strong>Styles</strong>: a section per registered style (ASCII, invert, mask view, and any added later), drawn from its declaration, with Defaults, Authored and Copy TOML buttons. See <a href="../concepts/stylize-passes.html">Stylize Passes</a>.</li>
+<li><strong>Styles</strong>: a section per registered style (Kuwahara, watercolor, ASCII, pencil, invert, mask view, and any added later), drawn from its declaration, with Defaults, Authored, Copy TOML and Commit to scene buttons. See <a href="../concepts/stylize-passes.html">Stylize Passes</a>.</li>
+<li><strong>Contour</strong>: enabled, width, threshold, strength, luma, ink colour, fade, boil.</li>
+<li><strong>Shading boil</strong>: Kuwahara’s paint boil, hold each drawing on ones, twos or threes, and what the scene’s wooze field says now. See <a href="../concepts/post-processing.html#shading-boil">Shading boil</a>.</li>
 <li><strong>Render mode</strong>: mode combo (none, matrix, blood, drunk, tron, underwater), mix, the four mode params.</li>
 <li><strong>Dither / Volumetric</strong>: dither on/off and intensity, volumetric on/off, samples, density, decay.</li>
 <li><strong>Shadows</strong>: enabled, resolution combo (512, 1024, 2048, 4096). Changing resolution rebuilds the shadow pass.</li>
@@ -248,17 +311,106 @@
 </ul>
 <p>Every field maps onto a <code>[post_process]</code>, <code>[environment]</code> or <code>[camera]</code> key documented in <a href="../concepts/post-processing.html">Post-Processing</a> and <a href="../formats/overview.html">File Formats</a>, or onto a <code>flint render</code> flag, so a value found in the panel can be authored.</p>
 <p>In the scene viewer the same panel gains two extras: a switch between the scene’s authored <code>[post_process]</code> block and the viewer’s own defaults, and <strong>DoF follow</strong>, which keeps the focus plane on the last selected entity.</p>
+<h3 id="living-props-f3"><a class="header" href="#living-props-f3">Living Props (F3)</a></h3>
+<p>Finding the sweet spot between boil and morph means turning knobs while watching. This panel has them all, on a running grove, and keeps a good setting as a file.</p>
+<p><img src="../images/living-panel.png" alt="The panel beside a frozen grove, with the pose overlay on: each prop’s lineage and the two poses it’s between, over its crown"></p>
+<p>At the top is the warped clock, drawn as what it is: one step’s worth of hold, then the ease to the next pose, with the prop riding it as a dot and each branch level a little ahead under <code>per_level</code> stagger. It follows one prop: the tree you <a href="#picking-a-tree-in-the-world">picked</a>, or one picked in <strong>Props</strong>, which lists all of them with their lineage seed, pose and ring.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Section</th><th>Knobs</th></tr>
+</thead>
+<tbody>
+<tr><td>Clock</td><td><code>step</code>, <code>glide</code>, <code>drift</code> (the field’s <code>amplitude</code>), <code>jitter</code>, <code>jitter rate</code> (how fast the boil ticks, times each spec’s <code>jitter.step</code>; <a href="../concepts/procgen.html#leaf-jitter">Leaf jitter</a>), <code>row rate</code> (how fast a form’s words drift along their lines, times each spec’s <code>row_pace</code>; <a href="../concepts/procgen.html#drifting-rows">Drifting rows</a>), <code>stagger</code></td></tr>
+<tr><td>Shading boil</td><td>On or off, <code>paint</code>, <code>ink</code>, and on ones, twos or threes. Paint needs Kuwahara on and ink needs contour on, both in F4, and the panel says so</td></tr>
+<tr><td>Echoes</td><td><code>count</code>, <code>spread</code> and <code>alpha</code>, with <code>count = 0</code> in reach to compare the grove without them</td></tr>
+<tr><td>Variance</td><td><code>amount</code>, <code>steady</code> and <code>keep size</code>. <strong>Unheld</strong> sets 1, 0 and off: each pose exactly as it grew</td></tr>
+<tr><td>Silhouette</td><td><code>softness</code>: the body’s outline feathers at rest, 0 a hard edge; the cards keep theirs (<a href="../concepts/procgen.html#softness">Softness</a>)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Hover a knob for a line on what it does; a <code>mixed</code> one says why it’s mixed instead.</p>
+<p><strong>What a knob does right away.</strong> Nothing here pops except stagger, which can’t change without moving a part to its new place on the clock.</p>
+<ul>
+<li><code>step</code> bends the clock from where it stands. <code>glide</code> and <code>drift</code> reach each part on its next beat, as they do when a script moves them.</li>
+<li><code>alpha</code> applies on the next frame.</li>
+<li><code>count</code> and <code>spread</code> can need poses a ring hasn’t got: a wider spread wants steps it has already left behind. The ring grows first, and the props keep their old echoes until the new ones have every pose they’d read, which the status line shows as <code>waiting on poses</code>. No frame goes without one.</li>
+<li><code>amount</code>, <code>steady</code> and <code>keep size</code> re-hold what the rings have, from each pose as it grew, so nothing regrows and cached poses change too. The poses in use go first across the whole grove, so a change is on screen long before the last ring is done. With <code>keep size</code> off that’s a frame. With it on a re-hold costs about what growing a pose does, so the budget sets the pace: the grove of 40 oaks takes about 0.9 s at 60 fps and 4 ms a frame. At a lower frame rate there’s less budget a second and the same poses to make, so it can take as long as the rings do to turn over, about 4 s at a 0.5 s step.</li>
+</ul>
+<p><strong>In a grove of several species.</strong> Each species’ spec sets its own echoes, stagger and variance, so props can disagree on those knobs. Woozy Grove’s four species do on all of them. Where they disagree, the knob reads <code>mixed</code> (the slider sits at the first prop’s value, the checkbox shows a dash) until you move it.</p>
+<ul>
+<li>Moving a knob sets that one knob on every prop and nothing else. Moving echo <code>count</code> gives every prop that count and leaves <code>spread</code>, <code>alpha</code>, stagger and variance as each species had them. Moving <code>glide</code> doesn’t touch any of them.</li>
+<li>At <strong>Global</strong> the knobs are the global layer. A species with its own value for a knob, from <a href="../concepts/procgen.html#species-values"><code>[living.species.&lt;spec&gt;]</code></a>, a script or the panel at that species, keeps it whatever the panel does. The knob leaves that species out of what it shows, so it doesn’t read <code>mixed</code> on its account, and says <code>1 own</code> (or <code>2 own</code>, and so on) beside it; hover to see which.</li>
+<li>A <code>mixed</code> knob counts as moved as soon as you touch it, even if you pick the number it was showing: every prop then has that value, and the knob stops reading <code>mixed</code>.</li>
+<li>Variance is held per lineage, so <code>amount</code> changes every lineage’s amount and each keeps its own <code>steady</code> and <code>keep size</code>.</li>
+<li><strong>As loaded</strong> gives back each species’ own values, prop by prop and lineage by lineage, and every <code>[living.species]</code> value as the scene set it. One a script set or cleared since goes back too.</li>
+<li><strong>Save</strong> writes only the knobs every prop agrees on and names the ones it left out, so loading the file leaves each species its own of the rest. A preset file or a script that sets a knob still sets it on every prop.</li>
+<li>The clock’s four knobs come from the scene’s <code>[wooze]</code> field, which is one for the whole grove. A scene with no <code>[wooze]</code> table runs each species on its spec’s clock, and the panel shows those as <code>mixed</code> too. Turning any of them gives the scene a field starting from the first prop’s clock, which evens out <code>step</code> and <code>glide</code> across the grove, and the panel says so under the clock. <strong>As loaded</strong> takes the field away again and gives each species its spec’s clock back.</li>
+</ul>
+<p><img src="../images/living-panel-species.png" alt="The panel at grove_thorn: the thorns’ echo count is their own, marked species with a clear beside it, the clock knobs read global and three zones, the boil and shadows are greyed out, and the pose overlay labels only thorns"></p>
+<p><strong>Tuning one species.</strong> Under the clock, <strong>Tuning</strong> picks whose values the knobs turn: <strong>Global</strong>, or one species, each with its count of trees (<code>grove_thorn 11</code>). A dot after a name means that species has values of its own. With a species picked:</p>
+<ul>
+<li>The knobs show what its trees run on, and moving one makes it the species’ own, the same as <code>[living.species.&lt;spec&gt;]</code> would: it beats the grove’s value, the field and its zones, and the other species hold. In Woozy Grove, moving echo <code>count</code> at <code>grove_thorn</code> changes the 11 thorns and nothing else.</li>
+<li>Each knob says where its value comes from, with the label <code>flint render --report json</code> gives the layer: <code>spec</code>, <code>entity</code>, <code>global</code>, <code>zone:&lt;name&gt;</code> or <code>species</code>. A species whose trees stand in different places can read more than one, such as <code>global · zone:hush</code>, or <code>global · 3 zones</code> once there are several zones, and the knob then reads <code>mixed</code> at the first tree’s value. Hover a mark for what each layer is.</li>
+<li>A <code>species</code> mark has a <strong>×</strong> beside it, which clears that value so its trees take the layers below again. <strong>Clear all</strong> clears every one. Nothing pops when a value clears, apart from stagger, for the same reasons as above: a clock knob reaches each part on its next beat, and the beat count itself carries on.</li>
+<li>The shading boil and the shadows are greyed out under <strong>Whole scene only</strong>, with the reason: the boil is one screen pass over the whole frame, and shadows are the scene’s <code>[living] shadows</code>, one choice for every living prop.</li>
+<li>The pose overlay labels only that species’ trees, so you can see which ones you’re changing, and the clock readout follows one of them.</li>
+</ul>
+<p><strong>Props</strong> groups the trees by species, each group folded under its name and count, and a filter narrows them to a name or a species and opens what it finds. A group’s <strong>tune</strong> picks that species above, and a tree’s name picks that tree, as a click on it in the world would. <strong>As loaded</strong> puts every species’ own values back as the scene set them, panel edits included.</p>
+<p><strong>Freeze</strong> stops the clock everything woozy runs on, and nothing else: the game goes on, so you can walk around a held pose. Knobs still work, and echoes and variance show at once. <strong>Step</strong> then moves every prop on by exactly one beat, however long a beat is where it stands, which you can read off the clock: <code>beat 4.753</code> becomes <code>beat 5.753</code>.</p>
+<p><strong>Pose overlay</strong> labels each prop in the world with its lineage and the two poses it’s between (<code>L8  4&gt;5</code>), after a dial whose needle goes round once a beat. A label that would land on a nearer one stays quiet.</p>
+<p><strong>Presets</strong> saves every knob the props agree on as <code>wooze/&lt;name&gt;.wooze.toml</code>, beside the scene or at its game’s root, with a <code>[living.species.&lt;spec&gt;]</code> table for each species that has values of its own, and says what to write in a scene to load it, and which of the scene’s own values would still win over it. <strong>Load</strong> takes one of those or a <a href="../concepts/procgen.html#the-wooze-field">built-in</a>, which holds the clock’s knobs only. Each species a file names gets exactly that table’s values: what it had that the table doesn’t say goes back to the layers below. <strong>As loaded</strong> puts everything back as the scene set it, the grove’s values and every species’.</p>
+<p><strong>Commit to File</strong> writes the look into the scene itself: each species’ values to its <code>[living.species.&lt;spec&gt;]</code>, and the grove’s to <code>[wooze]</code>, <code>[living]</code> and the boil’s three keys in <code>[post_process]</code>. It writes only what the file doesn’t already say, one line a value, and leaves every other line, comment and the order of the file as they were, so a commit reads as a short <code>git diff</code>. A cleared species value is taken out, and a species table left empty goes. A level with values the file doesn’t have wears a <code>*</code> on the <strong>Tuning</strong> row (<code>Global *</code>, <code>grove_thorn 11 *</code>), the line beside the button counts them, and hovering the button lists each one. Two cases are said rather than written: a scene with no <code>[post_process]</code> keeps its boil unwritten, since making one would turn passes on, and a value taken out of the scene that a preset the scene names still sets is named, to take out there too. On the web a commit is an error, as saving a preset is. Scripts commit with <code>commit_living()</code>. The file’s format is in <a href="../concepts/procgen.html#saved-presets">Saved presets</a>. Scripts can do all of this too: <a href="../concepts/scripting.html#living-props-api">Living Props API</a>.</p>
+<p>The status line says how the rings are taking it, and turns red if a frame has ever gone short of a pose. A step far below a frame’s worth of poses can outrun any budget, and that’s what it would show. The same counts close a run: <code>--exit-after</code> prints <code>frames missing a pose in use</code> and <code>kept their last bones</code>.</p>
+<h4 id="picking-a-tree-in-the-world"><a class="header" href="#picking-a-tree-in-the-world">Picking a tree in the world</a></h4>
+<p>When one tree looks wrong you’re looking at the tree, not at its row, and you may not know its species. With the panel open, click it.</p>
+<p><img src="../images/living-pick.png" alt="Woozy Grove with oak_06 picked: a ring on the ground under it and fainter ones under the other oaks, its window beside it with its clock, the zone it stands in and every value it reads with the layer it comes from, and the panel turned to grove_oak"></p>
+<ul>
+<li><strong>The panel turns to its species</strong>, as picking it under <strong>Tuning</strong> would, and the clock readout follows that tree. Its name is at the top of the panel with a <strong>×</strong> to let it go.</li>
+<li><strong>A ring lies on the ground under it</strong>, at its crown’s reach, and a fainter one under every other tree of its species in view, so you can see what a species slider will change.</li>
+<li><strong>A window hangs beside it</strong>, joined to its crown by a thread: its name, species and lineage, its clock, the pose it’s on, the zone it stands in (or none), and every value a species can set as this tree reads it, each with the layer it comes from. These are the values and labels <code>flint render --report json</code> gives the same prop: <code>spec</code>, <code>entity</code>, <code>global</code>, <code>zone:&lt;name&gt;</code> or <code>species</code>. The window follows the tree as you move, keeps on screen and out from under the panel, and while the tree is off screen it isn’t drawn and the panel says <code>off screen</code> instead.</li>
+<li><strong>The window’s sliders set its species’ own values</strong>, the same as the panel’s at that species: the tree’s species changes and no other species does, frozen or running. A <code>species</code> mark has its <strong>×</strong> here too. There are no per-tree values: a slider changes every tree of the species.</li>
+</ul>
+<p>A click is the picker’s only while the Living Props panel is open and the cursor is free, and only when it lands on a tree. Anywhere else it goes to the game as before. With the cursor captured, <code>F8</code> picks the tree at the view centre. The pick is in screen space, since living props have no colliders: each tree is its trunk line from foot to crown top, widening to its crown’s reach, and the nearest one under the cursor wins. A wide crown in front can win over the trunk you meant, so <code>Shift+F8</code> steps through the grove by name. <code>Escape</code> lets go first; the next <code>Escape</code> releases the mouse as usual. Picking works while frozen, so you can walk around a held pose with it picked.</p>
+<p>Nothing is drawn or computed for picking until a tree is picked.</p>
+<h4 id="comparing-two-presets-ab"><a class="header" href="#comparing-two-presets-ab">Comparing two presets (A/B)</a></h4>
+<p>Whether one look reads better than another is easier to judge with both in front of you than with one remembered. <strong>A/B</strong> puts two presets on the same grove, from the same camera, at the same moment.</p>
+<p><img src="../images/living-ab-split.png" alt="Woozy Grove split: the scene’s own look on the left, the built-in morph on the right, frozen at the same moment"></p>
+<p>Pick <strong>A</strong> and <strong>B</strong> from the presets on offer, or <strong>as it was</strong> for A: the knobs as they stand when the comparison starts, so a look you’ve been tuning can be put beside a saved one. Then <strong>Compare</strong>. A preset is laid over the scene as it loaded, each species with its own values, so two presets differ only in what they say, never in what you’d turned before. <code>F6</code> and <code>F7</code> start a comparison of the picks too, and with nothing picked they compare the knobs as they stand with <code>linklater</code>.</p>
+<ul>
+<li><strong><code>F6</code> (Show B / Show A)</strong> flips the whole view to the other preset. Nothing else moves: same camera, same clock. With the clock frozen (<code>F5</code>), what changes on screen is exactly what the two presets differ in. Two copies of one preset flip with 0 pixels changed, and a flip and back is the frame you started from, to the bit.</li>
+<li><strong><code>F7</code> (Split)</strong> shows both at once, A on the left and B on the right of a hairline seam. Each half is the same pixels as a whole frame of its preset at that moment.</li>
+<li>The knobs above tune the side that’s shown, or in a split the side with the dot by its name. <strong>Stop</strong> ends the comparison and keeps that side.</li>
+</ul>
+<p>Each side has its own living props (the same trees, forked), its own wooze field and boil clock, its own shallow wooze and its own shading boil. Both run on the same clock, and while compared a <strong>Step</strong> moves both on by one beat of the side that’s shown. They share one pose cache, since a pose doesn’t depend on any knob. Zones stay with the scene, so both sides have them.</p>
+<p>What it costs, on the 40-oak bench with six echoes each, in release, uncapped at 1600 x 900:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Run (30 s each, two rounds)</th><th>Median frame</th><th>p90</th><th>Frames over 1.5x the median</th><th>Blending and upload</th></tr>
+</thead>
+<tbody>
+<tr><td>No comparison</td><td>5.0, 5.5 ms</td><td>6.5, 7.3 ms</td><td>156, 161</td><td>2.1, 2.4 ms</td></tr>
+<tr><td>Comparing, A shown (B kept up to date)</td><td>4.7, 5.2 ms</td><td>7.7, 8.6 ms</td><td>688, 724</td><td>2.1, 2.3 ms</td></tr>
+<tr><td>Flipping four times a second</td><td>6.9, 6.2 ms</td><td>13.0, 10.0 ms</td><td>777, 601</td><td>2.6, 2.5 ms</td></tr>
+<tr><td>Split</td><td>15.0, 15.8 ms</td><td>21.1, 22.0 ms</td><td>80, 98</td><td>2.9 + 3.2, 3.1 + 3.3 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>The hidden side made almost none of its poses: 2,363 of 2,363 came from the scene’s cache in the first round. Keeping it costs little on average and makes the frame less even. A flip writes about what an ordinary frame of this bench already does, since all 40 oaks move every frame (257 bone writes). A later run of three rounds, on a machine that had slowed to an 8 to 12 ms median, found flipping four times a second no slower than holding either side (7.5 to 9.0 ms against 8.0 to 12.3). So the flip row’s higher median above is the machine drifting, not the flips. A split takes the frame from about 190 fps to about 62 in those rounds, and from 4.4 to 10.9 ms (about 92 fps) in a later pair on a cooler machine: 2.5 to 3 times the frame. Everything is drawn twice, both sides blend every bone every frame, and the second side is extracted again.</p>
+<p>A flip writes every bone of the side it shows once, since the buffers held the other’s. A split draws the frame twice, in two submissions: the bones and the boil reach the GPU through the queue’s writes, and one submission would show the second side’s to both. While split, both sides write every bone every frame, since the buffers change hands twice a frame.</p>
+<p>From a script: <a href="../concepts/scripting.html#living-props-api"><code>compare_living</code></a> and the rest. From the command line, <code>flint-player &lt;scene&gt; --compare A,B</code> starts with a comparison and <code>--split</code> with it split. <code>--compare ,linklater</code> is the knobs as the scene loaded them against <code>linklater</code>. With <code>--exit-after</code>, the report adds the hidden side’s rings and blending.</p>
 <h2 id="live-mirror-and-write-through"><a class="header" href="#live-mirror-and-write-through">Live Mirror and Write-Through</a></h2>
 <p>Every panel follows one ownership model:</p>
 <ol>
-<li>While the panel is <strong>clean</strong> the host refreshes it from live engine state every frame. What you see is the truth about the current value, including values a script is driving.</li>
-<li>When you <strong>edit</strong> a field the panel becomes dirty. The host applies the panel’s state back to the engine, routing expensive work by per-group change flags (a post-config upload is cheap; a shadow-pass rebuild or a debug-mode pipeline swap is not), then clears the dirty flag.</li>
+<li>While the panel is <strong>clean</strong> its <code>sync</code> refreshes it from live engine state every frame. What you see is the truth about the current value, including values a script is driving.</li>
+<li>When you <strong>edit</strong> a field the panel becomes dirty. Its <code>sync</code> applies the panel’s state back to the engine, routing expensive work by per-group change flags (a post-config upload is cheap; a shadow-pass rebuild or a debug-mode pipeline swap is not), then clears the dirty flag.</li>
 <li>Fields a script stamps each frame are visibly <strong>reclaimed</strong> on the next frame. The panel does not pretend to own a value it does not own.</li>
 </ol>
 <p>For the render panel the player adds <strong>Freeze script post overrides</strong>: while frozen, script and ladder stamps on the post fields are skipped so panel edits stick. It is a tuning aid, not a way to override a game.</p>
 <p><strong>Commit to File</strong> on a scene-component panel writes its current values back into the scene TOML through the scene document patcher, field by field, keeping the rest of the file untouched. Values a game script owns each frame (a day counter, a published factor) are deliberately never committed.</p>
 <h2 id="adding-a-panel-from-a-game"><a class="header" href="#adding-a-panel-from-a-game">Adding a Panel from a Game</a></h2>
-<p>A game that wraps the player adds its own panels through its <a href="player-extensions.html">extension</a> (ADR 0107). Name them in <code>debug_panels</code>, and draw each one’s contents in <code>debug_panel_ui</code>:</p>
+<p>A game that wraps the player adds its own panels through its <a href="player-extensions.html">extension</a> (<a href="https://github.com/chrischaps/Flint/blob/main/docs/adr/0107-debug-panels-from-the-game.md">ADR 0107</a>). Name them in <code>debug_panels</code>, and draw each one’s contents in <code>debug_panel_ui</code>:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
 </span>impl PlayerExtension for MyGame {
@@ -289,13 +441,15 @@
     fn is_open(&amp;self) -&gt; bool;
     fn toggle(&amp;mut self);
     fn layout(&amp;self) -&gt; PanelLayout { PanelLayout::SideRight }
+    fn sync(&amp;mut self, ctx: &amp;mut PanelCtx) {} // apply edits, read state back
+    fn weight(&amp;self) -&gt; u32 { 6 }           // rows tall, for the columns
     fn is_dirty(&amp;self) -&gt; bool;             // unapplied edits?
     fn clear_dirty(&amp;mut self);
     fn as_any(&amp;self) -&gt; &amp;dyn std::any::Any;
     fn as_any_mut(&amp;mut self) -&gt; &amp;mut dyn std::any::Any;
 }
 <span class="boring">}</span></code></pre>
-<p>The player holds <code>Vec&lt;Box&lt;dyn DebugPanel&gt;&gt;</code> and renders them generically. Construction follows one pattern: look for the first entity carrying the driving component, build a config from that component, and push the panel with the scene path and entity name so Commit to File knows where to write. The host then downcasts through <code>as_any_mut</code> when it needs the concrete config to apply. Unknown panel names take the default column weight; nothing else needs registering.</p>
+<p>The player holds <code>Vec&lt;Box&lt;dyn DebugPanel&gt;&gt;</code> and renders them generically. Construction follows one pattern: look for the first entity carrying the driving component, build a config from that component, and push the panel with the scene path and entity name so Commit to File knows where to write. Each frame, before the panels draw, the player hands every panel one <code>PanelCtx</code> (the world, the renderer and its device, the camera, the particles, and a <code>PanelHost</code> for what a panel tells the player: F4’s freeze switch and look, a style it committed, whether particles draw), and each panel’s <code>sync</code> applies its own edits. The player never asks a panel its name to know what to do with it (#744). Nothing needs registering.</p>
 <p>The game’s panels go through this trait too, on a small panel the player holds for each name, whose contents it draws by calling the extension.</p>
 <p>Keep panels out of the felt experience. They are judgment-shaped by design and should never double as a HUD; the script-driven <a href="../concepts/scripting.html">UI</a> is for that.</p>
 <h2 id="further-reading"><a class="header" href="#further-reading">Further Reading</a></h2>

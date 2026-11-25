@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BUSES","CHANNELS","INTERPS","MOTIF_BUSES","PULSE_KINDS"],"fn":["latest_calibration_ms","latest_latency_ms"],"mod":["chart","chart_eval","chart_session","coherence","gradient","haptics","input_stream","judgment","ladder","reintegration","replay","status","timeline","validate"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_RUMBLE_SECONDS"],"enum":["PadTarget"],"struct":["PadRumble","RumbleError","RumbleRequest"]};

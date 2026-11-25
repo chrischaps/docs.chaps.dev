@@ -254,266 +254,269 @@
 <a href=#178 id=178 data-nosnippet>178</a>}
 <a href=#179 id=179 data-nosnippet>179</a>
 <a href=#180 id=180 data-nosnippet>180</a><span class="attr">#[cfg(test)]
-<a href=#181 id=181 data-nosnippet>181</a></span><span class="kw">mod </span>tests {
-<a href=#182 id=182 data-nosnippet>182</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#183 id=183 data-nosnippet>183</a>    <span class="kw">use </span><span class="kw">crate</span>::clip::Interpolation;
-<a href=#184 id=184 data-nosnippet>184</a>    <span class="kw">use </span><span class="kw">crate</span>::skeletal_clip::{JointKeyframe, JointProperty, JointTrack};
-<a href=#185 id=185 data-nosnippet>185</a>
-<a href=#186 id=186 data-nosnippet>186</a>    <span class="attr">#[test]
-<a href=#187 id=187 data-nosnippet>187</a>    </span><span class="kw">fn </span>slerp_identity_at_endpoints() {
-<a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
-<a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">let </span>b = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.7071</span>, <span class="number">0.0</span>, <span class="number">0.7071</span>]; <span class="comment">// 90-degree Y rotation
-<a href=#190 id=190 data-nosnippet>190</a>
-<a href=#191 id=191 data-nosnippet>191</a>        </span><span class="kw">let </span>r0 = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.0</span>);
-<a href=#192 id=192 data-nosnippet>192</a>        <span class="macro">assert!</span>((r0[<span class="number">0</span>] - a[<span class="number">0</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="macro">assert!</span>((r0[<span class="number">1</span>] - a[<span class="number">1</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#194 id=194 data-nosnippet>194</a>        <span class="macro">assert!</span>((r0[<span class="number">2</span>] - a[<span class="number">2</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#195 id=195 data-nosnippet>195</a>        <span class="macro">assert!</span>((r0[<span class="number">3</span>] - a[<span class="number">3</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#196 id=196 data-nosnippet>196</a>
-<a href=#197 id=197 data-nosnippet>197</a>        <span class="kw">let </span>r1 = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">1.0</span>);
-<a href=#198 id=198 data-nosnippet>198</a>        <span class="macro">assert!</span>((r1[<span class="number">0</span>] - b[<span class="number">0</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#199 id=199 data-nosnippet>199</a>        <span class="macro">assert!</span>((r1[<span class="number">1</span>] - b[<span class="number">1</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#200 id=200 data-nosnippet>200</a>        <span class="macro">assert!</span>((r1[<span class="number">2</span>] - b[<span class="number">2</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#201 id=201 data-nosnippet>201</a>        <span class="macro">assert!</span>((r1[<span class="number">3</span>] - b[<span class="number">3</span>]).abs() &lt; <span class="number">1e-4</span>);
-<a href=#202 id=202 data-nosnippet>202</a>    }
-<a href=#203 id=203 data-nosnippet>203</a>
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="attr">#[test]
-<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="kw">fn </span>slerp_midpoint_is_normalized() {
-<a href=#206 id=206 data-nosnippet>206</a>        <span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
-<a href=#207 id=207 data-nosnippet>207</a>        <span class="kw">let </span>b = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>]; <span class="comment">// 180-degree Y rotation
-<a href=#208 id=208 data-nosnippet>208</a>
-<a href=#209 id=209 data-nosnippet>209</a>        </span><span class="kw">let </span>mid = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.5</span>);
-<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span>len = (mid[<span class="number">0</span>] * mid[<span class="number">0</span>] + mid[<span class="number">1</span>] * mid[<span class="number">1</span>] + mid[<span class="number">2</span>] * mid[<span class="number">2</span>] + mid[<span class="number">3</span>] * mid[<span class="number">3</span>]).sqrt();
-<a href=#211 id=211 data-nosnippet>211</a>        <span class="macro">assert!</span>(
-<a href=#212 id=212 data-nosnippet>212</a>            (len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>,
-<a href=#213 id=213 data-nosnippet>213</a>            <span class="string">"slerp midpoint should be normalized, got length {}"</span>,
-<a href=#214 id=214 data-nosnippet>214</a>            len
-<a href=#215 id=215 data-nosnippet>215</a>        );
-<a href=#216 id=216 data-nosnippet>216</a>    }
-<a href=#217 id=217 data-nosnippet>217</a>
-<a href=#218 id=218 data-nosnippet>218</a>    <span class="attr">#[test]
-<a href=#219 id=219 data-nosnippet>219</a>    </span><span class="kw">fn </span>slerp_shortest_path() {
-<a href=#220 id=220 data-nosnippet>220</a>        <span class="comment">// When quaternions represent the same rotation but with opposite signs,
-<a href=#221 id=221 data-nosnippet>221</a>        // slerp should take the shortest path (negate and go the short way)
-<a href=#222 id=222 data-nosnippet>222</a>        </span><span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
-<a href=#223 id=223 data-nosnippet>223</a>        <span class="kw">let </span>neg_a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1.0</span>]; <span class="comment">// same rotation, opposite sign
-<a href=#224 id=224 data-nosnippet>224</a>
-<a href=#225 id=225 data-nosnippet>225</a>        </span><span class="kw">let </span>r = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>neg_a, <span class="number">0.5</span>);
-<a href=#226 id=226 data-nosnippet>226</a>        <span class="kw">let </span>len = (r[<span class="number">0</span>] * r[<span class="number">0</span>] + r[<span class="number">1</span>] * r[<span class="number">1</span>] + r[<span class="number">2</span>] * r[<span class="number">2</span>] + r[<span class="number">3</span>] * r[<span class="number">3</span>]).sqrt();
-<a href=#227 id=227 data-nosnippet>227</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>);
-<a href=#228 id=228 data-nosnippet>228</a>        <span class="comment">// Should be close to identity since they represent the same rotation
-<a href=#229 id=229 data-nosnippet>229</a>        </span><span class="macro">assert!</span>((r[<span class="number">3</span>].abs() - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#230 id=230 data-nosnippet>230</a>    }
-<a href=#231 id=231 data-nosnippet>231</a>
-<a href=#232 id=232 data-nosnippet>232</a>    <span class="attr">#[test]
-<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">fn </span>sample_translation_track_linear() {
-<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">let </span>track = JointTrack {
-<a href=#235 id=235 data-nosnippet>235</a>            joint_index: <span class="number">0</span>,
-<a href=#236 id=236 data-nosnippet>236</a>            property: JointProperty::Translation,
-<a href=#237 id=237 data-nosnippet>237</a>            interpolation: Interpolation::Linear,
-<a href=#238 id=238 data-nosnippet>238</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#239 id=239 data-nosnippet>239</a>                JointKeyframe {
-<a href=#240 id=240 data-nosnippet>240</a>                    time: <span class="number">0.0</span>,
-<a href=#241 id=241 data-nosnippet>241</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#242 id=242 data-nosnippet>242</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#243 id=243 data-nosnippet>243</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#244 id=244 data-nosnippet>244</a>                },
-<a href=#245 id=245 data-nosnippet>245</a>                JointKeyframe {
-<a href=#246 id=246 data-nosnippet>246</a>                    time: <span class="number">2.0</span>,
-<a href=#247 id=247 data-nosnippet>247</a>                    value: <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">6.0</span>, <span class="number">8.0</span>],
-<a href=#248 id=248 data-nosnippet>248</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#249 id=249 data-nosnippet>249</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#250 id=250 data-nosnippet>250</a>                },
-<a href=#251 id=251 data-nosnippet>251</a>            ],
-<a href=#252 id=252 data-nosnippet>252</a>        };
-<a href=#253 id=253 data-nosnippet>253</a>
-<a href=#254 id=254 data-nosnippet>254</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">1.0</span>);
-<a href=#255 id=255 data-nosnippet>255</a>        <span class="macro">assert_eq!</span>(v.len(), <span class="number">3</span>);
-<a href=#256 id=256 data-nosnippet>256</a>        <span class="macro">assert!</span>((v[<span class="number">0</span>] - <span class="number">2.0</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#257 id=257 data-nosnippet>257</a>        <span class="macro">assert!</span>((v[<span class="number">1</span>] - <span class="number">3.0</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#258 id=258 data-nosnippet>258</a>        <span class="macro">assert!</span>((v[<span class="number">2</span>] - <span class="number">4.0</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#259 id=259 data-nosnippet>259</a>    }
-<a href=#260 id=260 data-nosnippet>260</a>
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="attr">#[test]
-<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="kw">fn </span>sample_rotation_track_uses_slerp() {
-<a href=#263 id=263 data-nosnippet>263</a>        <span class="kw">let </span>track = JointTrack {
-<a href=#264 id=264 data-nosnippet>264</a>            joint_index: <span class="number">0</span>,
-<a href=#265 id=265 data-nosnippet>265</a>            property: JointProperty::Rotation,
-<a href=#266 id=266 data-nosnippet>266</a>            interpolation: Interpolation::Linear,
-<a href=#267 id=267 data-nosnippet>267</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#268 id=268 data-nosnippet>268</a>                JointKeyframe {
-<a href=#269 id=269 data-nosnippet>269</a>                    time: <span class="number">0.0</span>,
-<a href=#270 id=270 data-nosnippet>270</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>],
-<a href=#271 id=271 data-nosnippet>271</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#272 id=272 data-nosnippet>272</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#273 id=273 data-nosnippet>273</a>                },
-<a href=#274 id=274 data-nosnippet>274</a>                JointKeyframe {
-<a href=#275 id=275 data-nosnippet>275</a>                    time: <span class="number">1.0</span>,
-<a href=#276 id=276 data-nosnippet>276</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.7071</span>, <span class="number">0.0</span>, <span class="number">0.7071</span>],
-<a href=#277 id=277 data-nosnippet>277</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#278 id=278 data-nosnippet>278</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#279 id=279 data-nosnippet>279</a>                },
-<a href=#280 id=280 data-nosnippet>280</a>            ],
-<a href=#281 id=281 data-nosnippet>281</a>        };
-<a href=#282 id=282 data-nosnippet>282</a>
-<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.0</span>);
-<a href=#284 id=284 data-nosnippet>284</a>        <span class="macro">assert_eq!</span>(v.len(), <span class="number">4</span>);
-<a href=#285 id=285 data-nosnippet>285</a>        <span class="macro">assert!</span>((v[<span class="number">3</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-3</span>); <span class="comment">// w close to 1 at t=0
-<a href=#286 id=286 data-nosnippet>286</a>
-<a href=#287 id=287 data-nosnippet>287</a>        </span><span class="kw">let </span>v_mid = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
-<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>len =
-<a href=#289 id=289 data-nosnippet>289</a>            (v_mid[<span class="number">0</span>] * v_mid[<span class="number">0</span>] + v_mid[<span class="number">1</span>] * v_mid[<span class="number">1</span>] + v_mid[<span class="number">2</span>] * v_mid[<span class="number">2</span>] + v_mid[<span class="number">3</span>] * v_mid[<span class="number">3</span>])
-<a href=#290 id=290 data-nosnippet>290</a>                .sqrt();
-<a href=#291 id=291 data-nosnippet>291</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>, <span class="string">"midpoint should be normalized"</span>);
-<a href=#292 id=292 data-nosnippet>292</a>    }
-<a href=#293 id=293 data-nosnippet>293</a>
-<a href=#294 id=294 data-nosnippet>294</a>    <span class="attr">#[test]
-<a href=#295 id=295 data-nosnippet>295</a>    </span><span class="kw">fn </span>sample_step_interpolation() {
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">let </span>track = JointTrack {
-<a href=#297 id=297 data-nosnippet>297</a>            joint_index: <span class="number">0</span>,
-<a href=#298 id=298 data-nosnippet>298</a>            property: JointProperty::Translation,
-<a href=#299 id=299 data-nosnippet>299</a>            interpolation: Interpolation::Step,
-<a href=#300 id=300 data-nosnippet>300</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#301 id=301 data-nosnippet>301</a>                JointKeyframe {
-<a href=#302 id=302 data-nosnippet>302</a>                    time: <span class="number">0.0</span>,
-<a href=#303 id=303 data-nosnippet>303</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">2.0</span>, <span class="number">3.0</span>],
-<a href=#304 id=304 data-nosnippet>304</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#305 id=305 data-nosnippet>305</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#306 id=306 data-nosnippet>306</a>                },
-<a href=#307 id=307 data-nosnippet>307</a>                JointKeyframe {
-<a href=#308 id=308 data-nosnippet>308</a>                    time: <span class="number">1.0</span>,
-<a href=#309 id=309 data-nosnippet>309</a>                    value: <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">5.0</span>, <span class="number">6.0</span>],
-<a href=#310 id=310 data-nosnippet>310</a>                    in_tangent: <span class="macro">vec!</span>[],
-<a href=#311 id=311 data-nosnippet>311</a>                    out_tangent: <span class="macro">vec!</span>[],
-<a href=#312 id=312 data-nosnippet>312</a>                },
-<a href=#313 id=313 data-nosnippet>313</a>            ],
-<a href=#314 id=314 data-nosnippet>314</a>        };
-<a href=#315 id=315 data-nosnippet>315</a>
-<a href=#316 id=316 data-nosnippet>316</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
-<a href=#317 id=317 data-nosnippet>317</a>        <span class="macro">assert_eq!</span>(v, <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">2.0</span>, <span class="number">3.0</span>]); <span class="comment">// Step holds first value
-<a href=#318 id=318 data-nosnippet>318</a>    </span>}
-<a href=#319 id=319 data-nosnippet>319</a>
-<a href=#320 id=320 data-nosnippet>320</a>    <span class="attr">#[test]
-<a href=#321 id=321 data-nosnippet>321</a>    </span><span class="kw">fn </span>cubic_spline_zero_tangents_never_collapse() {
-<a href=#322 id=322 data-nosnippet>322</a>        <span class="comment">// Regression: Blender exports CUBICSPLINE with zero tangents. Every sample
-<a href=#323 id=323 data-nosnippet>323</a>        // must stay between the keyframe values rather than dipping toward zero.
-<a href=#324 id=324 data-nosnippet>324</a>        </span><span class="kw">let </span>track = JointTrack {
-<a href=#325 id=325 data-nosnippet>325</a>            joint_index: <span class="number">0</span>,
-<a href=#326 id=326 data-nosnippet>326</a>            property: JointProperty::Scale,
-<a href=#327 id=327 data-nosnippet>327</a>            interpolation: Interpolation::CubicSpline,
-<a href=#328 id=328 data-nosnippet>328</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#329 id=329 data-nosnippet>329</a>                JointKeyframe {
-<a href=#330 id=330 data-nosnippet>330</a>                    time: <span class="number">0.0</span>,
-<a href=#331 id=331 data-nosnippet>331</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="number">1.0</span>],
-<a href=#332 id=332 data-nosnippet>332</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#333 id=333 data-nosnippet>333</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#334 id=334 data-nosnippet>334</a>                },
-<a href=#335 id=335 data-nosnippet>335</a>                JointKeyframe {
-<a href=#336 id=336 data-nosnippet>336</a>                    time: <span class="number">2.0</span>,
-<a href=#337 id=337 data-nosnippet>337</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="number">1.0</span>],
-<a href=#338 id=338 data-nosnippet>338</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#339 id=339 data-nosnippet>339</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#340 id=340 data-nosnippet>340</a>                },
-<a href=#341 id=341 data-nosnippet>341</a>            ],
-<a href=#342 id=342 data-nosnippet>342</a>        };
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..=<span class="number">20 </span>{
-<a href=#344 id=344 data-nosnippet>344</a>            <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, i <span class="kw">as </span>f64 * <span class="number">0.1</span>);
-<a href=#345 id=345 data-nosnippet>345</a>            <span class="kw">for </span>c <span class="kw">in </span>v {
-<a href=#346 id=346 data-nosnippet>346</a>                <span class="macro">assert!</span>((c - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-6</span>, <span class="string">"scale drifted to {c}"</span>);
-<a href=#347 id=347 data-nosnippet>347</a>            }
-<a href=#348 id=348 data-nosnippet>348</a>        }
-<a href=#349 id=349 data-nosnippet>349</a>    }
-<a href=#350 id=350 data-nosnippet>350</a>
-<a href=#351 id=351 data-nosnippet>351</a>    <span class="attr">#[test]
-<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="kw">fn </span>cubic_spline_hermite_matches_formula() {
-<a href=#353 id=353 data-nosnippet>353</a>        <span class="comment">// Non-zero tangents: check against the glTF Hermite basis at t = 0.5
-<a href=#354 id=354 data-nosnippet>354</a>        // over a 2s span. p0=0, m0=1, p1=2, m1=1 → 0.5*0 + 0.125*2*1 + 0.5*2 + (-0.125)*2*1 = 1.0
-<a href=#355 id=355 data-nosnippet>355</a>        </span><span class="kw">let </span>track = JointTrack {
-<a href=#356 id=356 data-nosnippet>356</a>            joint_index: <span class="number">0</span>,
-<a href=#357 id=357 data-nosnippet>357</a>            property: JointProperty::Translation,
-<a href=#358 id=358 data-nosnippet>358</a>            interpolation: Interpolation::CubicSpline,
-<a href=#359 id=359 data-nosnippet>359</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#360 id=360 data-nosnippet>360</a>                JointKeyframe {
-<a href=#361 id=361 data-nosnippet>361</a>                    time: <span class="number">0.0</span>,
-<a href=#362 id=362 data-nosnippet>362</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#363 id=363 data-nosnippet>363</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#364 id=364 data-nosnippet>364</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#365 id=365 data-nosnippet>365</a>                },
-<a href=#366 id=366 data-nosnippet>366</a>                JointKeyframe {
-<a href=#367 id=367 data-nosnippet>367</a>                    time: <span class="number">2.0</span>,
-<a href=#368 id=368 data-nosnippet>368</a>                    value: <span class="macro">vec!</span>[<span class="number">2.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#369 id=369 data-nosnippet>369</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#370 id=370 data-nosnippet>370</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
-<a href=#371 id=371 data-nosnippet>371</a>                },
-<a href=#372 id=372 data-nosnippet>372</a>            ],
-<a href=#373 id=373 data-nosnippet>373</a>        };
-<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">1.0</span>);
-<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert!</span>((v[<span class="number">0</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-6</span>, <span class="string">"got {}"</span>, v[<span class="number">0</span>]);
-<a href=#376 id=376 data-nosnippet>376</a>        <span class="comment">// Steeper out-tangent biases the midpoint upward
-<a href=#377 id=377 data-nosnippet>377</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>steep = track.clone();
-<a href=#378 id=378 data-nosnippet>378</a>        steep.keyframes[<span class="number">0</span>].out_tangent = <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>];
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert!</span>(sample_joint_track(<span class="kw-2">&amp;</span>steep, <span class="number">1.0</span>)[<span class="number">0</span>] &gt; <span class="number">1.0</span>);
-<a href=#380 id=380 data-nosnippet>380</a>    }
-<a href=#381 id=381 data-nosnippet>381</a>
-<a href=#382 id=382 data-nosnippet>382</a>    <span class="attr">#[test]
-<a href=#383 id=383 data-nosnippet>383</a>    </span><span class="kw">fn </span>cubic_spline_rotation_is_normalized() {
-<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">let </span>track = JointTrack {
-<a href=#385 id=385 data-nosnippet>385</a>            joint_index: <span class="number">0</span>,
-<a href=#386 id=386 data-nosnippet>386</a>            property: JointProperty::Rotation,
-<a href=#387 id=387 data-nosnippet>387</a>            interpolation: Interpolation::CubicSpline,
-<a href=#388 id=388 data-nosnippet>388</a>            keyframes: <span class="macro">vec!</span>[
-<a href=#389 id=389 data-nosnippet>389</a>                JointKeyframe {
-<a href=#390 id=390 data-nosnippet>390</a>                    time: <span class="number">0.0</span>,
-<a href=#391 id=391 data-nosnippet>391</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>],
-<a href=#392 id=392 data-nosnippet>392</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#393 id=393 data-nosnippet>393</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#394 id=394 data-nosnippet>394</a>                },
-<a href=#395 id=395 data-nosnippet>395</a>                JointKeyframe {
-<a href=#396 id=396 data-nosnippet>396</a>                    time: <span class="number">1.0</span>,
-<a href=#397 id=397 data-nosnippet>397</a>                    value: <span class="macro">vec!</span>[<span class="number">0.7071068</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.7071068</span>],
-<a href=#398 id=398 data-nosnippet>398</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
-<a href=#399 id=399 data-nosnippet>399</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#400 id=400 data-nosnippet>400</a>                },
-<a href=#401 id=401 data-nosnippet>401</a>            ],
-<a href=#402 id=402 data-nosnippet>402</a>        };
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="kw">let </span>q = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
-<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">let </span>len: f32 = q.iter().map(|c| c * c).sum::&lt;f32&gt;().sqrt();
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>, <span class="string">"quaternion length {len}"</span>);
-<a href=#406 id=406 data-nosnippet>406</a>    }
-<a href=#407 id=407 data-nosnippet>407</a>
-<a href=#408 id=408 data-nosnippet>408</a>    <span class="attr">#[test]
-<a href=#409 id=409 data-nosnippet>409</a>    </span><span class="kw">fn </span>cubic_spline_survives_hemisphere_flip() {
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="kw">use </span><span class="kw">crate</span>::skeletal_clip::make_rotation_track_continuous;
-<a href=#411 id=411 data-nosnippet>411</a>        <span class="comment">// Same rotation keyed as q then -q (what Blender exported for the
-<a href=#412 id=412 data-nosnippet>412</a>        // starthing thighs). Without continuity the Hermite curve passes
-<a href=#413 id=413 data-nosnippet>413</a>        // through zero and the pose snaps ~180°.
-<a href=#414 id=414 data-nosnippet>414</a>        </span><span class="kw">let </span>q = [<span class="number">0.0</span>, <span class="number">0.7071068</span>, <span class="number">0.0</span>, <span class="number">0.7071068</span>];
-<a href=#415 id=415 data-nosnippet>415</a>        <span class="kw">let </span><span class="kw-2">mut </span>keyframes = <span class="macro">vec!</span>[
-<a href=#416 id=416 data-nosnippet>416</a>            JointKeyframe {
-<a href=#417 id=417 data-nosnippet>417</a>                time: <span class="number">0.0</span>,
-<a href=#418 id=418 data-nosnippet>418</a>                value: q.to_vec(),
-<a href=#419 id=419 data-nosnippet>419</a>                in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#420 id=420 data-nosnippet>420</a>                out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#421 id=421 data-nosnippet>421</a>            },
-<a href=#422 id=422 data-nosnippet>422</a>            JointKeyframe {
-<a href=#423 id=423 data-nosnippet>423</a>                time: <span class="number">1.0</span>,
-<a href=#424 id=424 data-nosnippet>424</a>                value: q.iter().map(|c| -c).collect(),
-<a href=#425 id=425 data-nosnippet>425</a>                in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#426 id=426 data-nosnippet>426</a>                out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
-<a href=#427 id=427 data-nosnippet>427</a>            },
-<a href=#428 id=428 data-nosnippet>428</a>        ];
-<a href=#429 id=429 data-nosnippet>429</a>        make_rotation_track_continuous(<span class="kw-2">&amp;mut </span>keyframes);
-<a href=#430 id=430 data-nosnippet>430</a>        <span class="kw">let </span>track = JointTrack {
-<a href=#431 id=431 data-nosnippet>431</a>            joint_index: <span class="number">0</span>,
-<a href=#432 id=432 data-nosnippet>432</a>            property: JointProperty::Rotation,
-<a href=#433 id=433 data-nosnippet>433</a>            interpolation: Interpolation::CubicSpline,
-<a href=#434 id=434 data-nosnippet>434</a>            keyframes,
-<a href=#435 id=435 data-nosnippet>435</a>        };
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..=<span class="number">10 </span>{
-<a href=#437 id=437 data-nosnippet>437</a>            <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, i <span class="kw">as </span>f64 * <span class="number">0.1</span>);
-<a href=#438 id=438 data-nosnippet>438</a>            <span class="kw">let </span>dot: f32 = v.iter().zip(<span class="kw-2">&amp;</span>q).map(|(a, b)| a * b).sum();
-<a href=#439 id=439 data-nosnippet>439</a>            <span class="macro">assert!</span>(dot.abs() &gt; <span class="number">0.999</span>, <span class="string">"rotation drifted at step {i}: {v:?}"</span>);
-<a href=#440 id=440 data-nosnippet>440</a>        }
-<a href=#441 id=441 data-nosnippet>441</a>    }
-<a href=#442 id=442 data-nosnippet>442</a>}
+<a href=#181 id=181 data-nosnippet>181</a></span><span class="comment">// The quaternions here are written as a file would hold them (0.7071 for a
+<a href=#182 id=182 data-nosnippet>182</a>// quarter turn), which clippy reads as an approximate FRAC_1_SQRT_2.
+<a href=#183 id=183 data-nosnippet>183</a></span><span class="attr">#[allow(clippy::approx_constant)]
+<a href=#184 id=184 data-nosnippet>184</a></span><span class="kw">mod </span>tests {
+<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">use </span><span class="kw">crate</span>::clip::Interpolation;
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">use </span><span class="kw">crate</span>::skeletal_clip::{JointKeyframe, JointProperty, JointTrack};
+<a href=#188 id=188 data-nosnippet>188</a>
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="attr">#[test]
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">fn </span>slerp_identity_at_endpoints() {
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="kw">let </span>b = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.7071</span>, <span class="number">0.0</span>, <span class="number">0.7071</span>]; <span class="comment">// 90-degree Y rotation
+<a href=#193 id=193 data-nosnippet>193</a>
+<a href=#194 id=194 data-nosnippet>194</a>        </span><span class="kw">let </span>r0 = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.0</span>);
+<a href=#195 id=195 data-nosnippet>195</a>        <span class="macro">assert!</span>((r0[<span class="number">0</span>] - a[<span class="number">0</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#196 id=196 data-nosnippet>196</a>        <span class="macro">assert!</span>((r0[<span class="number">1</span>] - a[<span class="number">1</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#197 id=197 data-nosnippet>197</a>        <span class="macro">assert!</span>((r0[<span class="number">2</span>] - a[<span class="number">2</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#198 id=198 data-nosnippet>198</a>        <span class="macro">assert!</span>((r0[<span class="number">3</span>] - a[<span class="number">3</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#199 id=199 data-nosnippet>199</a>
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="kw">let </span>r1 = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">1.0</span>);
+<a href=#201 id=201 data-nosnippet>201</a>        <span class="macro">assert!</span>((r1[<span class="number">0</span>] - b[<span class="number">0</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#202 id=202 data-nosnippet>202</a>        <span class="macro">assert!</span>((r1[<span class="number">1</span>] - b[<span class="number">1</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#203 id=203 data-nosnippet>203</a>        <span class="macro">assert!</span>((r1[<span class="number">2</span>] - b[<span class="number">2</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="macro">assert!</span>((r1[<span class="number">3</span>] - b[<span class="number">3</span>]).abs() &lt; <span class="number">1e-4</span>);
+<a href=#205 id=205 data-nosnippet>205</a>    }
+<a href=#206 id=206 data-nosnippet>206</a>
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="attr">#[test]
+<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="kw">fn </span>slerp_midpoint_is_normalized() {
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
+<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let </span>b = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>]; <span class="comment">// 180-degree Y rotation
+<a href=#211 id=211 data-nosnippet>211</a>
+<a href=#212 id=212 data-nosnippet>212</a>        </span><span class="kw">let </span>mid = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.5</span>);
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span>len = (mid[<span class="number">0</span>] * mid[<span class="number">0</span>] + mid[<span class="number">1</span>] * mid[<span class="number">1</span>] + mid[<span class="number">2</span>] * mid[<span class="number">2</span>] + mid[<span class="number">3</span>] * mid[<span class="number">3</span>]).sqrt();
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="macro">assert!</span>(
+<a href=#215 id=215 data-nosnippet>215</a>            (len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>,
+<a href=#216 id=216 data-nosnippet>216</a>            <span class="string">"slerp midpoint should be normalized, got length {}"</span>,
+<a href=#217 id=217 data-nosnippet>217</a>            len
+<a href=#218 id=218 data-nosnippet>218</a>        );
+<a href=#219 id=219 data-nosnippet>219</a>    }
+<a href=#220 id=220 data-nosnippet>220</a>
+<a href=#221 id=221 data-nosnippet>221</a>    <span class="attr">#[test]
+<a href=#222 id=222 data-nosnippet>222</a>    </span><span class="kw">fn </span>slerp_shortest_path() {
+<a href=#223 id=223 data-nosnippet>223</a>        <span class="comment">// When quaternions represent the same rotation but with opposite signs,
+<a href=#224 id=224 data-nosnippet>224</a>        // slerp should take the shortest path (negate and go the short way)
+<a href=#225 id=225 data-nosnippet>225</a>        </span><span class="kw">let </span>a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>];
+<a href=#226 id=226 data-nosnippet>226</a>        <span class="kw">let </span>neg_a = <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">1.0</span>]; <span class="comment">// same rotation, opposite sign
+<a href=#227 id=227 data-nosnippet>227</a>
+<a href=#228 id=228 data-nosnippet>228</a>        </span><span class="kw">let </span>r = quat_slerp(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>neg_a, <span class="number">0.5</span>);
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">let </span>len = (r[<span class="number">0</span>] * r[<span class="number">0</span>] + r[<span class="number">1</span>] * r[<span class="number">1</span>] + r[<span class="number">2</span>] * r[<span class="number">2</span>] + r[<span class="number">3</span>] * r[<span class="number">3</span>]).sqrt();
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>);
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="comment">// Should be close to identity since they represent the same rotation
+<a href=#232 id=232 data-nosnippet>232</a>        </span><span class="macro">assert!</span>((r[<span class="number">3</span>].abs() - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#233 id=233 data-nosnippet>233</a>    }
+<a href=#234 id=234 data-nosnippet>234</a>
+<a href=#235 id=235 data-nosnippet>235</a>    <span class="attr">#[test]
+<a href=#236 id=236 data-nosnippet>236</a>    </span><span class="kw">fn </span>sample_translation_track_linear() {
+<a href=#237 id=237 data-nosnippet>237</a>        <span class="kw">let </span>track = JointTrack {
+<a href=#238 id=238 data-nosnippet>238</a>            joint_index: <span class="number">0</span>,
+<a href=#239 id=239 data-nosnippet>239</a>            property: JointProperty::Translation,
+<a href=#240 id=240 data-nosnippet>240</a>            interpolation: Interpolation::Linear,
+<a href=#241 id=241 data-nosnippet>241</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#242 id=242 data-nosnippet>242</a>                JointKeyframe {
+<a href=#243 id=243 data-nosnippet>243</a>                    time: <span class="number">0.0</span>,
+<a href=#244 id=244 data-nosnippet>244</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#245 id=245 data-nosnippet>245</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#246 id=246 data-nosnippet>246</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#247 id=247 data-nosnippet>247</a>                },
+<a href=#248 id=248 data-nosnippet>248</a>                JointKeyframe {
+<a href=#249 id=249 data-nosnippet>249</a>                    time: <span class="number">2.0</span>,
+<a href=#250 id=250 data-nosnippet>250</a>                    value: <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">6.0</span>, <span class="number">8.0</span>],
+<a href=#251 id=251 data-nosnippet>251</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#252 id=252 data-nosnippet>252</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#253 id=253 data-nosnippet>253</a>                },
+<a href=#254 id=254 data-nosnippet>254</a>            ],
+<a href=#255 id=255 data-nosnippet>255</a>        };
+<a href=#256 id=256 data-nosnippet>256</a>
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">1.0</span>);
+<a href=#258 id=258 data-nosnippet>258</a>        <span class="macro">assert_eq!</span>(v.len(), <span class="number">3</span>);
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="macro">assert!</span>((v[<span class="number">0</span>] - <span class="number">2.0</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="macro">assert!</span>((v[<span class="number">1</span>] - <span class="number">3.0</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#261 id=261 data-nosnippet>261</a>        <span class="macro">assert!</span>((v[<span class="number">2</span>] - <span class="number">4.0</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#262 id=262 data-nosnippet>262</a>    }
+<a href=#263 id=263 data-nosnippet>263</a>
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="attr">#[test]
+<a href=#265 id=265 data-nosnippet>265</a>    </span><span class="kw">fn </span>sample_rotation_track_uses_slerp() {
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">let </span>track = JointTrack {
+<a href=#267 id=267 data-nosnippet>267</a>            joint_index: <span class="number">0</span>,
+<a href=#268 id=268 data-nosnippet>268</a>            property: JointProperty::Rotation,
+<a href=#269 id=269 data-nosnippet>269</a>            interpolation: Interpolation::Linear,
+<a href=#270 id=270 data-nosnippet>270</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#271 id=271 data-nosnippet>271</a>                JointKeyframe {
+<a href=#272 id=272 data-nosnippet>272</a>                    time: <span class="number">0.0</span>,
+<a href=#273 id=273 data-nosnippet>273</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>],
+<a href=#274 id=274 data-nosnippet>274</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#275 id=275 data-nosnippet>275</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#276 id=276 data-nosnippet>276</a>                },
+<a href=#277 id=277 data-nosnippet>277</a>                JointKeyframe {
+<a href=#278 id=278 data-nosnippet>278</a>                    time: <span class="number">1.0</span>,
+<a href=#279 id=279 data-nosnippet>279</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.7071</span>, <span class="number">0.0</span>, <span class="number">0.7071</span>],
+<a href=#280 id=280 data-nosnippet>280</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#281 id=281 data-nosnippet>281</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#282 id=282 data-nosnippet>282</a>                },
+<a href=#283 id=283 data-nosnippet>283</a>            ],
+<a href=#284 id=284 data-nosnippet>284</a>        };
+<a href=#285 id=285 data-nosnippet>285</a>
+<a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.0</span>);
+<a href=#287 id=287 data-nosnippet>287</a>        <span class="macro">assert_eq!</span>(v.len(), <span class="number">4</span>);
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="macro">assert!</span>((v[<span class="number">3</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-3</span>); <span class="comment">// w close to 1 at t=0
+<a href=#289 id=289 data-nosnippet>289</a>
+<a href=#290 id=290 data-nosnippet>290</a>        </span><span class="kw">let </span>v_mid = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="kw">let </span>len =
+<a href=#292 id=292 data-nosnippet>292</a>            (v_mid[<span class="number">0</span>] * v_mid[<span class="number">0</span>] + v_mid[<span class="number">1</span>] * v_mid[<span class="number">1</span>] + v_mid[<span class="number">2</span>] * v_mid[<span class="number">2</span>] + v_mid[<span class="number">3</span>] * v_mid[<span class="number">3</span>])
+<a href=#293 id=293 data-nosnippet>293</a>                .sqrt();
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>, <span class="string">"midpoint should be normalized"</span>);
+<a href=#295 id=295 data-nosnippet>295</a>    }
+<a href=#296 id=296 data-nosnippet>296</a>
+<a href=#297 id=297 data-nosnippet>297</a>    <span class="attr">#[test]
+<a href=#298 id=298 data-nosnippet>298</a>    </span><span class="kw">fn </span>sample_step_interpolation() {
+<a href=#299 id=299 data-nosnippet>299</a>        <span class="kw">let </span>track = JointTrack {
+<a href=#300 id=300 data-nosnippet>300</a>            joint_index: <span class="number">0</span>,
+<a href=#301 id=301 data-nosnippet>301</a>            property: JointProperty::Translation,
+<a href=#302 id=302 data-nosnippet>302</a>            interpolation: Interpolation::Step,
+<a href=#303 id=303 data-nosnippet>303</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#304 id=304 data-nosnippet>304</a>                JointKeyframe {
+<a href=#305 id=305 data-nosnippet>305</a>                    time: <span class="number">0.0</span>,
+<a href=#306 id=306 data-nosnippet>306</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">2.0</span>, <span class="number">3.0</span>],
+<a href=#307 id=307 data-nosnippet>307</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#308 id=308 data-nosnippet>308</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#309 id=309 data-nosnippet>309</a>                },
+<a href=#310 id=310 data-nosnippet>310</a>                JointKeyframe {
+<a href=#311 id=311 data-nosnippet>311</a>                    time: <span class="number">1.0</span>,
+<a href=#312 id=312 data-nosnippet>312</a>                    value: <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">5.0</span>, <span class="number">6.0</span>],
+<a href=#313 id=313 data-nosnippet>313</a>                    in_tangent: <span class="macro">vec!</span>[],
+<a href=#314 id=314 data-nosnippet>314</a>                    out_tangent: <span class="macro">vec!</span>[],
+<a href=#315 id=315 data-nosnippet>315</a>                },
+<a href=#316 id=316 data-nosnippet>316</a>            ],
+<a href=#317 id=317 data-nosnippet>317</a>        };
+<a href=#318 id=318 data-nosnippet>318</a>
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="macro">assert_eq!</span>(v, <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">2.0</span>, <span class="number">3.0</span>]); <span class="comment">// Step holds first value
+<a href=#321 id=321 data-nosnippet>321</a>    </span>}
+<a href=#322 id=322 data-nosnippet>322</a>
+<a href=#323 id=323 data-nosnippet>323</a>    <span class="attr">#[test]
+<a href=#324 id=324 data-nosnippet>324</a>    </span><span class="kw">fn </span>cubic_spline_zero_tangents_never_collapse() {
+<a href=#325 id=325 data-nosnippet>325</a>        <span class="comment">// Regression: Blender exports CUBICSPLINE with zero tangents. Every sample
+<a href=#326 id=326 data-nosnippet>326</a>        // must stay between the keyframe values rather than dipping toward zero.
+<a href=#327 id=327 data-nosnippet>327</a>        </span><span class="kw">let </span>track = JointTrack {
+<a href=#328 id=328 data-nosnippet>328</a>            joint_index: <span class="number">0</span>,
+<a href=#329 id=329 data-nosnippet>329</a>            property: JointProperty::Scale,
+<a href=#330 id=330 data-nosnippet>330</a>            interpolation: Interpolation::CubicSpline,
+<a href=#331 id=331 data-nosnippet>331</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#332 id=332 data-nosnippet>332</a>                JointKeyframe {
+<a href=#333 id=333 data-nosnippet>333</a>                    time: <span class="number">0.0</span>,
+<a href=#334 id=334 data-nosnippet>334</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="number">1.0</span>],
+<a href=#335 id=335 data-nosnippet>335</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#336 id=336 data-nosnippet>336</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#337 id=337 data-nosnippet>337</a>                },
+<a href=#338 id=338 data-nosnippet>338</a>                JointKeyframe {
+<a href=#339 id=339 data-nosnippet>339</a>                    time: <span class="number">2.0</span>,
+<a href=#340 id=340 data-nosnippet>340</a>                    value: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">1.0</span>, <span class="number">1.0</span>],
+<a href=#341 id=341 data-nosnippet>341</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#342 id=342 data-nosnippet>342</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#343 id=343 data-nosnippet>343</a>                },
+<a href=#344 id=344 data-nosnippet>344</a>            ],
+<a href=#345 id=345 data-nosnippet>345</a>        };
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..=<span class="number">20 </span>{
+<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, i <span class="kw">as </span>f64 * <span class="number">0.1</span>);
+<a href=#348 id=348 data-nosnippet>348</a>            <span class="kw">for </span>c <span class="kw">in </span>v {
+<a href=#349 id=349 data-nosnippet>349</a>                <span class="macro">assert!</span>((c - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-6</span>, <span class="string">"scale drifted to {c}"</span>);
+<a href=#350 id=350 data-nosnippet>350</a>            }
+<a href=#351 id=351 data-nosnippet>351</a>        }
+<a href=#352 id=352 data-nosnippet>352</a>    }
+<a href=#353 id=353 data-nosnippet>353</a>
+<a href=#354 id=354 data-nosnippet>354</a>    <span class="attr">#[test]
+<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">fn </span>cubic_spline_hermite_matches_formula() {
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="comment">// Non-zero tangents: check against the glTF Hermite basis at t = 0.5
+<a href=#357 id=357 data-nosnippet>357</a>        // over a 2s span. p0=0, m0=1, p1=2, m1=1 → 0.5*0 + 0.125*2*1 + 0.5*2 + (-0.125)*2*1 = 1.0
+<a href=#358 id=358 data-nosnippet>358</a>        </span><span class="kw">let </span>track = JointTrack {
+<a href=#359 id=359 data-nosnippet>359</a>            joint_index: <span class="number">0</span>,
+<a href=#360 id=360 data-nosnippet>360</a>            property: JointProperty::Translation,
+<a href=#361 id=361 data-nosnippet>361</a>            interpolation: Interpolation::CubicSpline,
+<a href=#362 id=362 data-nosnippet>362</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#363 id=363 data-nosnippet>363</a>                JointKeyframe {
+<a href=#364 id=364 data-nosnippet>364</a>                    time: <span class="number">0.0</span>,
+<a href=#365 id=365 data-nosnippet>365</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#366 id=366 data-nosnippet>366</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#367 id=367 data-nosnippet>367</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#368 id=368 data-nosnippet>368</a>                },
+<a href=#369 id=369 data-nosnippet>369</a>                JointKeyframe {
+<a href=#370 id=370 data-nosnippet>370</a>                    time: <span class="number">2.0</span>,
+<a href=#371 id=371 data-nosnippet>371</a>                    value: <span class="macro">vec!</span>[<span class="number">2.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#372 id=372 data-nosnippet>372</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">1.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#373 id=373 data-nosnippet>373</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">3</span>],
+<a href=#374 id=374 data-nosnippet>374</a>                },
+<a href=#375 id=375 data-nosnippet>375</a>            ],
+<a href=#376 id=376 data-nosnippet>376</a>        };
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">1.0</span>);
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="macro">assert!</span>((v[<span class="number">0</span>] - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-6</span>, <span class="string">"got {}"</span>, v[<span class="number">0</span>]);
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="comment">// Steeper out-tangent biases the midpoint upward
+<a href=#380 id=380 data-nosnippet>380</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>steep = track.clone();
+<a href=#381 id=381 data-nosnippet>381</a>        steep.keyframes[<span class="number">0</span>].out_tangent = <span class="macro">vec!</span>[<span class="number">4.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>];
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="macro">assert!</span>(sample_joint_track(<span class="kw-2">&amp;</span>steep, <span class="number">1.0</span>)[<span class="number">0</span>] &gt; <span class="number">1.0</span>);
+<a href=#383 id=383 data-nosnippet>383</a>    }
+<a href=#384 id=384 data-nosnippet>384</a>
+<a href=#385 id=385 data-nosnippet>385</a>    <span class="attr">#[test]
+<a href=#386 id=386 data-nosnippet>386</a>    </span><span class="kw">fn </span>cubic_spline_rotation_is_normalized() {
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="kw">let </span>track = JointTrack {
+<a href=#388 id=388 data-nosnippet>388</a>            joint_index: <span class="number">0</span>,
+<a href=#389 id=389 data-nosnippet>389</a>            property: JointProperty::Rotation,
+<a href=#390 id=390 data-nosnippet>390</a>            interpolation: Interpolation::CubicSpline,
+<a href=#391 id=391 data-nosnippet>391</a>            keyframes: <span class="macro">vec!</span>[
+<a href=#392 id=392 data-nosnippet>392</a>                JointKeyframe {
+<a href=#393 id=393 data-nosnippet>393</a>                    time: <span class="number">0.0</span>,
+<a href=#394 id=394 data-nosnippet>394</a>                    value: <span class="macro">vec!</span>[<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>],
+<a href=#395 id=395 data-nosnippet>395</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#396 id=396 data-nosnippet>396</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#397 id=397 data-nosnippet>397</a>                },
+<a href=#398 id=398 data-nosnippet>398</a>                JointKeyframe {
+<a href=#399 id=399 data-nosnippet>399</a>                    time: <span class="number">1.0</span>,
+<a href=#400 id=400 data-nosnippet>400</a>                    value: <span class="macro">vec!</span>[<span class="number">0.7071068</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.7071068</span>],
+<a href=#401 id=401 data-nosnippet>401</a>                    in_tangent: <span class="macro">vec!</span>[<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>],
+<a href=#402 id=402 data-nosnippet>402</a>                    out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#403 id=403 data-nosnippet>403</a>                },
+<a href=#404 id=404 data-nosnippet>404</a>            ],
+<a href=#405 id=405 data-nosnippet>405</a>        };
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="kw">let </span>q = sample_joint_track(<span class="kw-2">&amp;</span>track, <span class="number">0.5</span>);
+<a href=#407 id=407 data-nosnippet>407</a>        <span class="kw">let </span>len: f32 = q.iter().map(|c| c * c).sum::&lt;f32&gt;().sqrt();
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="macro">assert!</span>((len - <span class="number">1.0</span>).abs() &lt; <span class="number">1e-5</span>, <span class="string">"quaternion length {len}"</span>);
+<a href=#409 id=409 data-nosnippet>409</a>    }
+<a href=#410 id=410 data-nosnippet>410</a>
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="attr">#[test]
+<a href=#412 id=412 data-nosnippet>412</a>    </span><span class="kw">fn </span>cubic_spline_survives_hemisphere_flip() {
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">use </span><span class="kw">crate</span>::skeletal_clip::make_rotation_track_continuous;
+<a href=#414 id=414 data-nosnippet>414</a>        <span class="comment">// Same rotation keyed as q then -q (what Blender exported for the
+<a href=#415 id=415 data-nosnippet>415</a>        // starthing thighs). Without continuity the Hermite curve passes
+<a href=#416 id=416 data-nosnippet>416</a>        // through zero and the pose snaps ~180°.
+<a href=#417 id=417 data-nosnippet>417</a>        </span><span class="kw">let </span>q = [<span class="number">0.0</span>, <span class="number">0.7071068</span>, <span class="number">0.0</span>, <span class="number">0.7071068</span>];
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span><span class="kw-2">mut </span>keyframes = <span class="macro">vec!</span>[
+<a href=#419 id=419 data-nosnippet>419</a>            JointKeyframe {
+<a href=#420 id=420 data-nosnippet>420</a>                time: <span class="number">0.0</span>,
+<a href=#421 id=421 data-nosnippet>421</a>                value: q.to_vec(),
+<a href=#422 id=422 data-nosnippet>422</a>                in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#423 id=423 data-nosnippet>423</a>                out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#424 id=424 data-nosnippet>424</a>            },
+<a href=#425 id=425 data-nosnippet>425</a>            JointKeyframe {
+<a href=#426 id=426 data-nosnippet>426</a>                time: <span class="number">1.0</span>,
+<a href=#427 id=427 data-nosnippet>427</a>                value: q.iter().map(|c| -c).collect(),
+<a href=#428 id=428 data-nosnippet>428</a>                in_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#429 id=429 data-nosnippet>429</a>                out_tangent: <span class="macro">vec!</span>[<span class="number">0.0</span>; <span class="number">4</span>],
+<a href=#430 id=430 data-nosnippet>430</a>            },
+<a href=#431 id=431 data-nosnippet>431</a>        ];
+<a href=#432 id=432 data-nosnippet>432</a>        make_rotation_track_continuous(<span class="kw-2">&amp;mut </span>keyframes);
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="kw">let </span>track = JointTrack {
+<a href=#434 id=434 data-nosnippet>434</a>            joint_index: <span class="number">0</span>,
+<a href=#435 id=435 data-nosnippet>435</a>            property: JointProperty::Rotation,
+<a href=#436 id=436 data-nosnippet>436</a>            interpolation: Interpolation::CubicSpline,
+<a href=#437 id=437 data-nosnippet>437</a>            keyframes,
+<a href=#438 id=438 data-nosnippet>438</a>        };
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..=<span class="number">10 </span>{
+<a href=#440 id=440 data-nosnippet>440</a>            <span class="kw">let </span>v = sample_joint_track(<span class="kw-2">&amp;</span>track, i <span class="kw">as </span>f64 * <span class="number">0.1</span>);
+<a href=#441 id=441 data-nosnippet>441</a>            <span class="kw">let </span>dot: f32 = v.iter().zip(<span class="kw-2">&amp;</span>q).map(|(a, b)| a * b).sum();
+<a href=#442 id=442 data-nosnippet>442</a>            <span class="macro">assert!</span>(dot.abs() &gt; <span class="number">0.999</span>, <span class="string">"rotation drifted at step {i}: {v:?}"</span>);
+<a href=#443 id=443 data-nosnippet>443</a>        }
+<a href=#444 id=444 data-nosnippet>444</a>    }
+<a href=#445 id=445 data-nosnippet>445</a>}
 </code></pre></div></section></main></body></html>

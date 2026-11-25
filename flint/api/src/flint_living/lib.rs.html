@@ -1,0 +1,598 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-living\src\lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_living" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_living/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Living props at run time (#211): each prop's window of poses, kept full a
+<a href=#2 id=2 data-nosnippet>2</a>//! few steps ahead of its clock within the procgen frame budget.
+<a href=#3 id=3 data-nosnippet>3</a>//!
+<a href=#4 id=4 data-nosnippet>4</a>//! This is the scheduler a game links only when it has living props (#1024):
+<a href=#5 id=5 data-nosnippet>5</a>//! `flint-procgen` keeps the generators' side ([`LivingGenerator`], the rig,
+<a href=#6 id=6 data-nosnippet>6</a>//! the skeleton and its poses, the `[living]` spec and scene tables), and a
+<a href=#7 id=7 data-nosnippet>7</a>//! host keeps a [`LivingProps`] beside its [`ProcGenResolver`], which lends it
+<a href=#8 id=8 data-nosnippet>8</a>//! specs, generators and the frame budget its queue left (`seam.rs`).
+<a href=#9 id=9 data-nosnippet>9</a>//!
+<a href=#10 id=10 data-nosnippet>10</a>//! [`LivingGenerator`]: flint_procgen::LivingGenerator
+<a href=#11 id=11 data-nosnippet>11</a>//! [`ProcGenResolver`]: flint_procgen::ProcGenResolver
+<a href=#12 id=12 data-nosnippet>12</a>//!
+<a href=#13 id=13 data-nosnippet>13</a>//! A lineage is one spec and lineage seed: a [`LivingSkeleton`] and a
+<a href=#14 id=14 data-nosnippet>14</a>//! [`LivingRig`], shared by every prop that grows from it. A prop is one entity
+<a href=#15 id=15 data-nosnippet>15</a>//! on a lineage, with its own stream of shape seeds and its own [`PoseRing`].
+<a href=#16 id=16 data-nosnippet>16</a>//!
+<a href=#17 id=17 data-nosnippet>17</a>//! Poses don't go through [`ProcGenQueue`](flint_procgen::ProcGenQueue). That queue
+<a href=#18 id=18 data-nosnippet>18</a>//! dedupes by spec name and caches by content hash, so a ring of poses of one
+<a href=#19 id=19 data-nosnippet>19</a>//! spec would collapse into one request, and its cache would have poses evict
+<a href=#20 id=20 data-nosnippet>20</a>//! meshes. They share its frame budget instead: this gets whatever the queue
+<a href=#21 id=21 data-nosnippet>21</a>//! left of the frame.
+<a href=#22 id=22 data-nosnippet>22</a>//!
+<a href=#23 id=23 data-nosnippet>23</a>//! What a prop looks like never depends on when its poses were made. A shape
+<a href=#24 id=24 data-nosnippet>24</a>//! seed comes from the entity's *name* and the step index, never from an
+<a href=#25 id=25 data-nosnippet>25</a>//! entity id or the wall clock, so the budget only decides which frame a pose
+<a href=#26 id=26 data-nosnippet>26</a>//! is ready on, and never which pose it is.
+<a href=#27 id=27 data-nosnippet>27</a>//!
+<a href=#28 id=28 data-nosnippet>28</a>//! # Turning knobs while it runs (#218)
+<a href=#29 id=29 data-nosnippet>29</a>//!
+<a href=#30 id=30 data-nosnippet>30</a>//! A ring keeps each pose as its shape seed grew it, beside the same pose held
+<a href=#31 id=31 data-nosnippet>31</a>//! to the lineage's variance. A new variance re-holds what's there, a few poses
+<a href=#32 id=32 data-nosnippet>32</a>//! a frame out of the same budget, with no regrowing, and the cache keeps only
+<a href=#33 id=33 data-nosnippet>33</a>//! the first form, so a change reaches a cached pose on its way out. With
+<a href=#34 id=34 data-nosnippet>34</a>//! `keep_size` a re-hold costs nearly what growing a pose does, so the poses in
+<a href=#35 id=35 data-nosnippet>35</a>//! use go first, across the whole grove: that's the part anyone can see.
+<a href=#36 id=36 data-nosnippet>36</a>//!
+<a href=#37 id=37 data-nosnippet>37</a>//! New echoes or a new stagger can need poses a ring hasn't got: a wider spread
+<a href=#38 id=38 data-nosnippet>38</a>//! wants steps it has already left behind. So the ring grows first, to cover what
+<a href=#39 id=39 data-nosnippet>39</a>//! the prop is doing and what it's about to do, and the prop keeps its old clocks
+<a href=#40 id=40 data-nosnippet>40</a>//! until the new ones have every pose they'd read. No frame goes without one.
+<a href=#41 id=41 data-nosnippet>41</a>
+<a href=#42 id=42 data-nosnippet>42</a></span><span class="comment">// Unit tests read specs off the disk; the lib build still holds the rules (#761).
+<a href=#43 id=43 data-nosnippet>43</a></span><span class="attr">#![cfg_attr(test, allow(clippy::disallowed_methods))]
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a></span><span class="kw">mod </span>ab;
+<a href=#46 id=46 data-nosnippet>46</a><span class="kw">mod </span>blend;
+<a href=#47 id=47 data-nosnippet>47</a><span class="kw">pub mod </span>components;
+<a href=#48 id=48 data-nosnippet>48</a><span class="kw">mod </span>defs;
+<a href=#49 id=49 data-nosnippet>49</a><span class="kw">mod </span>layers;
+<a href=#50 id=50 data-nosnippet>50</a><span class="kw">mod </span>prop;
+<a href=#51 id=51 data-nosnippet>51</a><span class="kw">mod </span>ring;
+<a href=#52 id=52 data-nosnippet>52</a><span class="kw">mod </span>schedule;
+<a href=#53 id=53 data-nosnippet>53</a><span class="kw">mod </span>seam;
+<a href=#54 id=54 data-nosnippet>54</a><span class="attr">#[cfg(test)]
+<a href=#55 id=55 data-nosnippet>55</a></span><span class="kw">mod </span>test_grove;
+<a href=#56 id=56 data-nosnippet>56</a>
+<a href=#57 id=57 data-nosnippet>57</a><span class="kw">use </span>std::sync::Arc;
+<a href=#58 id=58 data-nosnippet>58</a>
+<a href=#59 id=59 data-nosnippet>59</a><span class="kw">use </span>flint_core::{ContentHash, EntityId};
+<a href=#60 id=60 data-nosnippet>60</a><span class="kw">use </span>flint_wooze::{Cycle, WoozeSample};
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="kw">use </span>flint_procgen::living::{mix64, LivingClock, LivingJitter, LivingRig, LivingSkeleton};
+<a href=#63 id=63 data-nosnippet>63</a><span class="kw">use </span>flint_procgen::{ProcGenSpec, Stagger, VarianceConfig};
+<a href=#64 id=64 data-nosnippet>64</a>
+<a href=#65 id=65 data-nosnippet>65</a><span class="kw">pub use </span>blend::{BlendFrame, PropBlend};
+<a href=#66 id=66 data-nosnippet>66</a><span class="kw">pub use </span>defs::{
+<a href=#67 id=67 data-nosnippet>67</a>    apply_preset, defaults_of, echoes_of, jitter_rate_of, row_rate_of, softness_of, species_of,
+<a href=#68 id=68 data-nosnippet>68</a>    species_problems, variance_of,
+<a href=#69 id=69 data-nosnippet>69</a>};
+<a href=#70 id=70 data-nosnippet>70</a><span class="kw">pub use </span>flint_procgen::{KnobValue, LivingKnob};
+<a href=#71 id=71 data-nosnippet>71</a><span class="kw">pub use </span>layers::{
+<a href=#72 id=72 data-nosnippet>72</a>    jitter_rate_clamped, row_rate_clamped, ClockOverride, EchoOverride, Layer, Layered,
+<a href=#73 id=73 data-nosnippet>73</a>    LivingDefaults, LivingLayer, LivingLayers, LivingScope, LivingShadows, Resolved, ResolvedProp,
+<a href=#74 id=74 data-nosnippet>74</a>    SpeciesOverride, VarianceOverride, JITTER_RATE_MAX, ROW_RATE_MAX,
+<a href=#75 id=75 data-nosnippet>75</a>};
+<a href=#76 id=76 data-nosnippet>76</a><span class="kw">pub use </span>prop::LivingProp;
+<a href=#77 id=77 data-nosnippet>77</a>
+<a href=#78 id=78 data-nosnippet>78</a><span class="kw">use </span>blend::{DrawnBones, DrawnState, PropEcho};
+<a href=#79 id=79 data-nosnippet>79</a><span class="kw">use </span>ring::PoseCache;
+<a href=#80 id=80 data-nosnippet>80</a>
+<a href=#81 id=81 data-nosnippet>81</a><span class="doccomment">/// How many bytes of poses the cache keeps once no ring holds them. A pose of
+<a href=#82 id=82 data-nosnippet>82</a>/// the oak is under 6 KB, so this is about 1,400 of them: a grove's rings four
+<a href=#83 id=83 data-nosnippet>83</a>/// times over.
+<a href=#84 id=84 data-nosnippet>84</a></span><span class="kw">pub const </span>POSE_CACHE_BYTES: usize = <span class="number">8 </span>* <span class="number">1024 </span>* <span class="number">1024</span>;
+<a href=#85 id=85 data-nosnippet>85</a>
+<a href=#86 id=86 data-nosnippet>86</a><span class="doccomment">/// A leaf part's tint as no tint step can be: one that has to be sent again.
+<a href=#87 id=87 data-nosnippet>87</a></span><span class="kw">const </span>TINT_UNSENT: i32 = i32::MIN;
+<a href=#88 id=88 data-nosnippet>88</a>
+<a href=#89 id=89 data-nosnippet>89</a><span class="doccomment">/// What a scene's `living_prop` component asks for. Anything left `None` comes
+<a href=#90 id=90 data-nosnippet>90</a>/// from the spec's `[living]` table, except the phase offset, which comes from
+<a href=#91 id=91 data-nosnippet>91</a>/// the entity's name so that a grove doesn't move in step.
+<a href=#92 id=92 data-nosnippet>92</a></span><span class="attr">#[derive(Debug, Clone, PartialEq)]
+<a href=#93 id=93 data-nosnippet>93</a></span><span class="kw">pub struct </span>LivingPropRequest {
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="doccomment">/// The entity this prop is.
+<a href=#95 id=95 data-nosnippet>95</a>    </span><span class="kw">pub </span>entity: EntityId,
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="doccomment">/// Its name, which seeds its stream of poses.
+<a href=#97 id=97 data-nosnippet>97</a>    </span><span class="kw">pub </span>entity_name: String,
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="doccomment">/// Where it stands in the world, which is where it reads the wooze field.
+<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub </span>position: [f32; <span class="number">3</span>],
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// The spec's `meta.name`.
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>spec_name: String,
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// Which tree this is. `None` for the spec's `lineage_seed`.
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub </span>lineage_seed: <span class="prelude-ty">Option</span>&lt;u64&gt;,
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="doccomment">/// How many poses to keep ready. `None` for the spec's `pose_ring`.
+<a href=#105 id=105 data-nosnippet>105</a>    </span><span class="kw">pub </span>pose_ring: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="doccomment">/// How far into its step cycle this prop runs, as a fraction of a step.
+<a href=#107 id=107 data-nosnippet>107</a>    </span><span class="kw">pub </span>phase_offset: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#108 id=108 data-nosnippet>108</a>    <span class="doccomment">/// How its parts fall out of phase. `None` for the spec's `stagger`.
+<a href=#109 id=109 data-nosnippet>109</a>    </span><span class="kw">pub </span>stagger: <span class="prelude-ty">Option</span>&lt;Stagger&gt;,
+<a href=#110 id=110 data-nosnippet>110</a>}
+<a href=#111 id=111 data-nosnippet>111</a>
+<a href=#112 id=112 data-nosnippet>112</a><span class="doccomment">/// A prop's place in [`LivingProps`]; stays valid until the props are cleared.
+<a href=#113 id=113 data-nosnippet>113</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub struct </span>LivingPropId(<span class="kw">pub </span>usize);
+<a href=#115 id=115 data-nosnippet>115</a>
+<a href=#116 id=116 data-nosnippet>116</a><span class="doccomment">/// A lineage that has just finished building, for the caller to upload.
+<a href=#117 id=117 data-nosnippet>117</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#118 id=118 data-nosnippet>118</a></span><span class="kw">pub struct </span>LineageDone {
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="doccomment">/// The name its mesh goes under, the one every prop's model now asks for.
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>asset_name: String,
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="doccomment">/// Its rig, whose `mesh` is the skinned rest mesh; or why it couldn't be made.
+<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="kw">pub </span>rig: std::result::Result&lt;Arc&lt;LivingRig&gt;, String&gt;,
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="doccomment">/// The rest pose as bone matrices, for the props' own bone buffers.
+<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>rest_palette: Vec&lt;[[f32; <span class="number">4</span>]; <span class="number">4</span>]&gt;,
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// The props drawn from it.
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>entities: Vec&lt;EntityId&gt;,
+<a href=#127 id=127 data-nosnippet>127</a>}
+<a href=#128 id=128 data-nosnippet>128</a>
+<a href=#129 id=129 data-nosnippet>129</a><span class="doccomment">/// How the rings have fared, for `--exit-after`'s report.
+<a href=#130 id=130 data-nosnippet>130</a></span><span class="attr">#[derive(Debug, Clone, Copy, Default, PartialEq)]
+<a href=#131 id=131 data-nosnippet>131</a></span><span class="kw">pub struct </span>LivingStats {
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Frames ticked.
+<a href=#133 id=133 data-nosnippet>133</a>    </span><span class="kw">pub </span>frames: u64,
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="doccomment">/// Frames that ended with every ring full.
+<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">pub </span>frames_full: u64,
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="doccomment">/// The most any ring has been short at the end of a frame.
+<a href=#137 id=137 data-nosnippet>137</a>    </span><span class="kw">pub </span>most_short: usize,
+<a href=#138 id=138 data-nosnippet>138</a>    <span class="doccomment">/// Frames that ended with some prop missing a pose its clock is using now.
+<a href=#139 id=139 data-nosnippet>139</a>    </span><span class="kw">pub </span>frames_starved: u64,
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// Poses generated.
+<a href=#141 id=141 data-nosnippet>141</a>    </span><span class="kw">pub </span>poses_made: u64,
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="doccomment">/// Poses found in the cache.
+<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="kw">pub </span>poses_from_cache: u64,
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// Poses that couldn't be made, which hold the rest pose instead.
+<a href=#145 id=145 data-nosnippet>145</a>    </span><span class="kw">pub </span>pose_failures: u64,
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="doccomment">/// Poses held again at a new variance, with no regrowing (#218).
+<a href=#147 id=147 data-nosnippet>147</a>    </span><span class="kw">pub </span>poses_reheld: u64,
+<a href=#148 id=148 data-nosnippet>148</a>    <span class="doccomment">/// Frames a prop kept its last bones, for want of a pose. Counted per prop.
+<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="kw">pub </span>blends_starved: u64,
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="doccomment">/// Frames blending has run.
+<a href=#151 id=151 data-nosnippet>151</a>    </span><span class="kw">pub </span>blend_frames: u64,
+<a href=#152 id=152 data-nosnippet>152</a>    <span class="doccomment">/// Milliseconds spent blending and uploading, over every frame.
+<a href=#153 id=153 data-nosnippet>153</a>    </span><span class="kw">pub </span>blend_total_ms: f64,
+<a href=#154 id=154 data-nosnippet>154</a>    <span class="doccomment">/// The most milliseconds spent blending and uploading in one frame.
+<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="kw">pub </span>blend_worst_ms: f64,
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="doccomment">/// Frames that spent over 1 ms blending and uploading.
+<a href=#157 id=157 data-nosnippet>157</a>    </span><span class="kw">pub </span>blend_frames_over_1ms: u64,
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="doccomment">/// Bone buffer writes, over every frame.
+<a href=#159 id=159 data-nosnippet>159</a>    </span><span class="kw">pub </span>bone_writes: u64,
+<a href=#160 id=160 data-nosnippet>160</a>    <span class="doccomment">/// Milliseconds spent over every frame.
+<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">pub </span>total_ms: f64,
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="doccomment">/// The most milliseconds spent in one frame.
+<a href=#163 id=163 data-nosnippet>163</a>    </span><span class="kw">pub </span>worst_ms: f64,
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="doccomment">/// Frames that spent more than the budget left to them.
+<a href=#165 id=165 data-nosnippet>165</a>    </span><span class="kw">pub </span>frames_over_budget: u64,
+<a href=#166 id=166 data-nosnippet>166</a>}
+<a href=#167 id=167 data-nosnippet>167</a>
+<a href=#168 id=168 data-nosnippet>168</a><span class="doccomment">/// What a lineage is once it's built.
+<a href=#169 id=169 data-nosnippet>169</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#170 id=170 data-nosnippet>170</a></span><span class="kw">struct </span>BuiltLineage {
+<a href=#171 id=171 data-nosnippet>171</a>    skeleton: Arc&lt;LivingSkeleton&gt;,
+<a href=#172 id=172 data-nosnippet>172</a>    rig: Arc&lt;LivingRig&gt;,
+<a href=#173 id=173 data-nosnippet>173</a>    <span class="doccomment">/// How tall it stands at rest. Kept, since working it out poses the whole tree.
+<a href=#174 id=174 data-nosnippet>174</a>    </span>rest_height: f32,
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="doccomment">/// How far its rest pose reaches from the trunk, sideways (#248).
+<a href=#176 id=176 data-nosnippet>176</a>    </span>rest_reach: f32,
+<a href=#177 id=177 data-nosnippet>177</a>}
+<a href=#178 id=178 data-nosnippet>178</a>
+<a href=#179 id=179 data-nosnippet>179</a><span class="attr">#[derive(Debug, Clone)]
+<a href=#180 id=180 data-nosnippet>180</a></span><span class="kw">struct </span>Lineage {
+<a href=#181 id=181 data-nosnippet>181</a>    spec: Arc&lt;ProcGenSpec&gt;,
+<a href=#182 id=182 data-nosnippet>182</a>    seed: u64,
+<a href=#183 id=183 data-nosnippet>183</a>    asset_name: String,
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="doccomment">/// Names the spec and the generator's revision, for the pose cache.
+<a href=#185 id=185 data-nosnippet>185</a>    </span>identity: ContentHash,
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="doccomment">/// `None` until it's built, and for good if it can't be.
+<a href=#187 id=187 data-nosnippet>187</a>    </span>built: <span class="prelude-ty">Option</span>&lt;BuiltLineage&gt;,
+<a href=#188 id=188 data-nosnippet>188</a>    tried: bool,
+<a href=#189 id=189 data-nosnippet>189</a>    <span class="doccomment">/// What its poses are held to. Starts as the spec's, with the scene's word.
+<a href=#190 id=190 data-nosnippet>190</a>    </span>variance: VarianceConfig,
+<a href=#191 id=191 data-nosnippet>191</a>    <span class="doccomment">/// Counts the changes to `variance`, so a ring can tell what's out of date.
+<a href=#192 id=192 data-nosnippet>192</a>    </span>generation: u64,
+<a href=#193 id=193 data-nosnippet>193</a>    <span class="doccomment">/// Its species, as an index into [`LivingProps::species`].
+<a href=#194 id=194 data-nosnippet>194</a>    </span>species: usize,
+<a href=#195 id=195 data-nosnippet>195</a>    <span class="doccomment">/// Its variance's layers below its species: the spec's, and the global
+<a href=#196 id=196 data-nosnippet>196</a>    /// layer's word over it.
+<a href=#197 id=197 data-nosnippet>197</a>    </span>variance_layers: Layered&lt;VarianceOverride&gt;,
+<a href=#198 id=198 data-nosnippet>198</a>}
+<a href=#199 id=199 data-nosnippet>199</a>
+<a href=#200 id=200 data-nosnippet>200</a><span class="doccomment">/// A species and its own values (#246).
+<a href=#201 id=201 data-nosnippet>201</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#202 id=202 data-nosnippet>202</a></span><span class="kw">struct </span>Species {
+<a href=#203 id=203 data-nosnippet>203</a>    name: String,
+<a href=#204 id=204 data-nosnippet>204</a>    over: SpeciesOverride,
+<a href=#205 id=205 data-nosnippet>205</a>}
+<a href=#206 id=206 data-nosnippet>206</a>
+<a href=#207 id=207 data-nosnippet>207</a><span class="doccomment">/// The scene's living props, their lineages and the poses they've been given.
+<a href=#208 id=208 data-nosnippet>208</a></span><span class="attr">#[derive(Debug)]
+<a href=#209 id=209 data-nosnippet>209</a></span><span class="kw">pub struct </span>LivingProps {
+<a href=#210 id=210 data-nosnippet>210</a>    lineages: Vec&lt;Lineage&gt;,
+<a href=#211 id=211 data-nosnippet>211</a>    props: Vec&lt;LivingProp&gt;,
+<a href=#212 id=212 data-nosnippet>212</a>    <span class="doccomment">/// Every species a prop has been added from, or a value set for, by spec
+<a href=#213 id=213 data-nosnippet>213</a>    /// name. Never shrinks while the scene runs, so an index stays good.
+<a href=#214 id=214 data-nosnippet>214</a>    </span>species: Vec&lt;Species&gt;,
+<a href=#215 id=215 data-nosnippet>215</a>    cache: PoseCache,
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="doccomment">/// The clock every prop reads, in seconds. It stops when the game pauses.
+<a href=#217 id=217 data-nosnippet>217</a>    </span>time: f64,
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="doccomment">/// How long the next pose is likely to take: the slowest one lately.
+<a href=#219 id=219 data-nosnippet>219</a>    </span>pose_estimate_ms: f64,
+<a href=#220 id=220 data-nosnippet>220</a>    stats: LivingStats,
+<a href=#221 id=221 data-nosnippet>221</a>    defaults: LivingDefaults,
+<a href=#222 id=222 data-nosnippet>222</a>    <span class="doccomment">/// Whether any ring may hold poses at an old variance.
+<a href=#223 id=223 data-nosnippet>223</a>    </span>reholding: bool,
+<a href=#224 id=224 data-nosnippet>224</a>    <span class="doccomment">/// The prop a re-hold has got to, this pass. Those before it are done.
+<a href=#225 id=225 data-nosnippet>225</a>    </span>rehold_cursor: usize,
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="doccomment">/// How much of a ring it's on: see [`LivingProp::rehold_span`].
+<a href=#227 id=227 data-nosnippet>227</a>    </span>rehold_pass: u8,
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="doccomment">/// Takes turns with filling, once what's in use is done, so that neither can
+<a href=#229 id=229 data-nosnippet>229</a>    /// starve the other.
+<a href=#230 id=230 data-nosnippet>230</a>    </span>rehold_turn: bool,
+<a href=#231 id=231 data-nosnippet>231</a>}
+<a href=#232 id=232 data-nosnippet>232</a>
+<a href=#233 id=233 data-nosnippet>233</a><span class="kw">impl </span>LivingProps {
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="doccomment">/// No props, and a pose cache that keeps `pose_cache_bytes`.
+<a href=#235 id=235 data-nosnippet>235</a>    </span><span class="kw">pub fn </span>new(pose_cache_bytes: usize) -&gt; <span class="self">Self </span>{
+<a href=#236 id=236 data-nosnippet>236</a>        <span class="self">Self </span>{
+<a href=#237 id=237 data-nosnippet>237</a>            lineages: Vec::new(),
+<a href=#238 id=238 data-nosnippet>238</a>            props: Vec::new(),
+<a href=#239 id=239 data-nosnippet>239</a>            species: Vec::new(),
+<a href=#240 id=240 data-nosnippet>240</a>            cache: PoseCache::new(pose_cache_bytes),
+<a href=#241 id=241 data-nosnippet>241</a>            time: <span class="number">0.0</span>,
+<a href=#242 id=242 data-nosnippet>242</a>            pose_estimate_ms: <span class="number">0.0</span>,
+<a href=#243 id=243 data-nosnippet>243</a>            stats: LivingStats::default(),
+<a href=#244 id=244 data-nosnippet>244</a>            defaults: LivingDefaults::default(),
+<a href=#245 id=245 data-nosnippet>245</a>            reholding: <span class="bool-val">false</span>,
+<a href=#246 id=246 data-nosnippet>246</a>            rehold_cursor: <span class="number">0</span>,
+<a href=#247 id=247 data-nosnippet>247</a>            rehold_pass: <span class="number">0</span>,
+<a href=#248 id=248 data-nosnippet>248</a>            rehold_turn: <span class="bool-val">false</span>,
+<a href=#249 id=249 data-nosnippet>249</a>        }
+<a href=#250 id=250 data-nosnippet>250</a>    }
+<a href=#251 id=251 data-nosnippet>251</a>
+<a href=#252 id=252 data-nosnippet>252</a>    <span class="doccomment">/// What the scene says about its props, for the props added after this.
+<a href=#253 id=253 data-nosnippet>253</a>    </span><span class="kw">pub fn </span>set_defaults(<span class="kw-2">&amp;mut </span><span class="self">self</span>, defaults: LivingDefaults) {
+<a href=#254 id=254 data-nosnippet>254</a>        <span class="self">self</span>.defaults = defaults;
+<a href=#255 id=255 data-nosnippet>255</a>    }
+<a href=#256 id=256 data-nosnippet>256</a>
+<a href=#257 id=257 data-nosnippet>257</a>    <span class="doccomment">/// The index of a species by spec name, made if it's new, with whatever the
+<a href=#258 id=258 data-nosnippet>258</a>    /// scene says for it.
+<a href=#259 id=259 data-nosnippet>259</a>    </span><span class="kw">fn </span>species_index(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; usize {
+<a href=#260 id=260 data-nosnippet>260</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(i) = <span class="self">self</span>.species.iter().position(|s| s.name == name) {
+<a href=#261 id=261 data-nosnippet>261</a>            <span class="kw">return </span>i;
+<a href=#262 id=262 data-nosnippet>262</a>        }
+<a href=#263 id=263 data-nosnippet>263</a>        <span class="self">self</span>.species.push(Species {
+<a href=#264 id=264 data-nosnippet>264</a>            name: name.to_string(),
+<a href=#265 id=265 data-nosnippet>265</a>            over: <span class="self">self</span>.defaults.species.get(name).copied().unwrap_or_default(),
+<a href=#266 id=266 data-nosnippet>266</a>        });
+<a href=#267 id=267 data-nosnippet>267</a>        <span class="self">self</span>.species.len() - <span class="number">1
+<a href=#268 id=268 data-nosnippet>268</a>    </span>}
+<a href=#269 id=269 data-nosnippet>269</a>
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="doccomment">/// What the scene's living shadows follow. One for the whole scene: a
+<a href=#271 id=271 data-nosnippet>271</a>    /// species can't set it (#247).
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">pub fn </span>shadows(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; LivingShadows {
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="self">self</span>.defaults.shadows
+<a href=#274 id=274 data-nosnippet>274</a>    }
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="doccomment">/// Every species by spec name, in the order they were first met: each one a
+<a href=#277 id=277 data-nosnippet>277</a>    /// prop grows from, and any a value was set for.
+<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="kw">pub fn </span>species_names(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;<span class="kw-2">&amp;</span>str&gt; {
+<a href=#279 id=279 data-nosnippet>279</a>        <span class="self">self</span>.species.iter().map(|s| s.name.as_str()).collect()
+<a href=#280 id=280 data-nosnippet>280</a>    }
+<a href=#281 id=281 data-nosnippet>281</a>
+<a href=#282 id=282 data-nosnippet>282</a>    <span class="doccomment">/// A species' own values, if it's one this has met.
+<a href=#283 id=283 data-nosnippet>283</a>    </span><span class="kw">pub fn </span>species_override(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;SpeciesOverride&gt; {
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="self">self</span>.species.iter().find(|s| s.name == name).map(|s| s.over)
+<a href=#285 id=285 data-nosnippet>285</a>    }
+<a href=#286 id=286 data-nosnippet>286</a>
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// Whether any prop grows from this spec.
+<a href=#288 id=288 data-nosnippet>288</a>    </span><span class="kw">pub fn </span>has_species(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#289 id=289 data-nosnippet>289</a>        <span class="self">self</span>.props
+<a href=#290 id=290 data-nosnippet>290</a>            .iter()
+<a href=#291 id=291 data-nosnippet>291</a>            .any(|prop| <span class="self">self</span>.species[prop.species].name == name)
+<a href=#292 id=292 data-nosnippet>292</a>    }
+<a href=#293 id=293 data-nosnippet>293</a>
+<a href=#294 id=294 data-nosnippet>294</a>    <span class="doccomment">/// A prop's species: its spec's name.
+<a href=#295 id=295 data-nosnippet>295</a>    </span><span class="kw">pub fn </span>species_of(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; <span class="kw-2">&amp;</span>str {
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.species[<span class="self">self</span>.props[id.<span class="number">0</span>].species].name
+<a href=#297 id=297 data-nosnippet>297</a>    }
+<a href=#298 id=298 data-nosnippet>298</a>
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="doccomment">/// Whether there's nothing here to do, as in any scene that doesn't opt in.
+<a href=#300 id=300 data-nosnippet>300</a>    </span><span class="kw">pub fn </span>is_empty(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#301 id=301 data-nosnippet>301</a>        <span class="self">self</span>.props.is_empty()
+<a href=#302 id=302 data-nosnippet>302</a>    }
+<a href=#303 id=303 data-nosnippet>303</a>
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="doccomment">/// The props, in the order they were added.
+<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="kw">pub fn </span>props(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[LivingProp] {
+<a href=#306 id=306 data-nosnippet>306</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.props
+<a href=#307 id=307 data-nosnippet>307</a>    }
+<a href=#308 id=308 data-nosnippet>308</a>
+<a href=#309 id=309 data-nosnippet>309</a>    <span class="doccomment">/// One prop.
+<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub fn </span>prop(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; <span class="kw-2">&amp;</span>LivingProp {
+<a href=#311 id=311 data-nosnippet>311</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.props[id.<span class="number">0</span>]
+<a href=#312 id=312 data-nosnippet>312</a>    }
+<a href=#313 id=313 data-nosnippet>313</a>
+<a href=#314 id=314 data-nosnippet>314</a>    <span class="doccomment">/// Which tree a prop grows from.
+<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub fn </span>lineage_seed(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; u64 {
+<a href=#316 id=316 data-nosnippet>316</a>        <span class="self">self</span>.lineages[<span class="self">self</span>.props[id.<span class="number">0</span>].lineage].seed
+<a href=#317 id=317 data-nosnippet>317</a>    }
+<a href=#318 id=318 data-nosnippet>318</a>
+<a href=#319 id=319 data-nosnippet>319</a>    <span class="doccomment">/// How tall a prop stands at rest, once its lineage is built.
+<a href=#320 id=320 data-nosnippet>320</a>    </span><span class="kw">pub fn </span>rest_height(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; <span class="prelude-ty">Option</span>&lt;f32&gt; {
+<a href=#321 id=321 data-nosnippet>321</a>        <span class="kw">let </span>built = <span class="self">self</span>.lineages[<span class="self">self</span>.props[id.<span class="number">0</span>].lineage].built.as_ref()<span class="question-mark">?</span>;
+<a href=#322 id=322 data-nosnippet>322</a>        <span class="prelude-val">Some</span>(built.rest_height)
+<a href=#323 id=323 data-nosnippet>323</a>    }
+<a href=#324 id=324 data-nosnippet>324</a>
+<a href=#325 id=325 data-nosnippet>325</a>    <span class="doccomment">/// How far a prop reaches sideways from its trunk at rest, once its lineage
+<a href=#326 id=326 data-nosnippet>326</a>    /// is built: half its crown's width, for picking it on screen (#248).
+<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="kw">pub fn </span>rest_reach(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; <span class="prelude-ty">Option</span>&lt;f32&gt; {
+<a href=#328 id=328 data-nosnippet>328</a>        <span class="kw">let </span>built = <span class="self">self</span>.lineages[<span class="self">self</span>.props[id.<span class="number">0</span>].lineage].built.as_ref()<span class="question-mark">?</span>;
+<a href=#329 id=329 data-nosnippet>329</a>        <span class="prelude-val">Some</span>(built.rest_reach)
+<a href=#330 id=330 data-nosnippet>330</a>    }
+<a href=#331 id=331 data-nosnippet>331</a>
+<a href=#332 id=332 data-nosnippet>332</a>    <span class="doccomment">/// How many distinct trees the props grow from.
+<a href=#333 id=333 data-nosnippet>333</a>    </span><span class="kw">pub fn </span>lineage_count(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+<a href=#334 id=334 data-nosnippet>334</a>        <span class="self">self</span>.lineages.len()
+<a href=#335 id=335 data-nosnippet>335</a>    }
+<a href=#336 id=336 data-nosnippet>336</a>
+<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// The skeleton and rig a prop's poses apply to, once they're built.
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub fn </span>rig_of(<span class="kw-2">&amp;</span><span class="self">self</span>, id: LivingPropId) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span>Arc&lt;LivingSkeleton&gt;, <span class="kw-2">&amp;</span>Arc&lt;LivingRig&gt;)&gt; {
+<a href=#339 id=339 data-nosnippet>339</a>        <span class="kw">let </span>built = <span class="self">self</span>.lineages[<span class="self">self</span>.props[id.<span class="number">0</span>].lineage].built.as_ref()<span class="question-mark">?</span>;
+<a href=#340 id=340 data-nosnippet>340</a>        <span class="prelude-val">Some</span>((<span class="kw-2">&amp;</span>built.skeleton, <span class="kw-2">&amp;</span>built.rig))
+<a href=#341 id=341 data-nosnippet>341</a>    }
+<a href=#342 id=342 data-nosnippet>342</a>
+<a href=#343 id=343 data-nosnippet>343</a>    <span class="doccomment">/// The clock every prop reads, in seconds of unpaused play.
+<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">pub fn </span>time(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f64 {
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="self">self</span>.time
+<a href=#346 id=346 data-nosnippet>346</a>    }
+<a href=#347 id=347 data-nosnippet>347</a>
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="doccomment">/// How the rings have fared so far.
+<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">pub fn </span>stats(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; LivingStats {
+<a href=#350 id=350 data-nosnippet>350</a>        <span class="self">self</span>.stats
+<a href=#351 id=351 data-nosnippet>351</a>    }
+<a href=#352 id=352 data-nosnippet>352</a>
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Forget the scene's props and lineages, keeping the poses: coming back
+<a href=#354 id=354 data-nosnippet>354</a>    /// to a scene shouldn't have to regenerate them.
+<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">pub fn </span>clear_props(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="self">self</span>.lineages.clear();
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="self">self</span>.props.clear();
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="self">self</span>.species.clear();
+<a href=#359 id=359 data-nosnippet>359</a>        <span class="self">self</span>.time = <span class="number">0.0</span>;
+<a href=#360 id=360 data-nosnippet>360</a>        <span class="self">self</span>.stats = LivingStats::default();
+<a href=#361 id=361 data-nosnippet>361</a>        <span class="self">self</span>.reholding = <span class="bool-val">false</span>;
+<a href=#362 id=362 data-nosnippet>362</a>        <span class="self">self</span>.rehold_cursor = <span class="number">0</span>;
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="self">self</span>.rehold_pass = <span class="number">0</span>;
+<a href=#364 id=364 data-nosnippet>364</a>    }
+<a href=#365 id=365 data-nosnippet>365</a>
+<a href=#366 id=366 data-nosnippet>366</a>    <span class="doccomment">/// Move every prop's clock on by exactly `beats` of its own steps, however
+<a href=#367 id=367 data-nosnippet>367</a>    /// long those are, and the seconds its jitter reads by `seconds` at its
+<a href=#368 id=368 data-nosnippet>368</a>    /// jitter rate. For
+<a href=#369 id=369 data-nosnippet>369</a>    /// single-stepping: with `dt` at 0 it's the only thing moving the clock.
+<a href=#370 id=370 data-nosnippet>370</a>    </span><span class="kw">pub fn </span>advance_beats(<span class="kw-2">&amp;mut </span><span class="self">self</span>, beats: f64, seconds: f64) {
+<a href=#371 id=371 data-nosnippet>371</a>        <span class="self">self</span>.time += seconds;
+<a href=#372 id=372 data-nosnippet>372</a>        <span class="kw">let </span>species = <span class="kw-2">&amp;</span><span class="self">self</span>.species;
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">for </span>prop <span class="kw">in </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.props {
+<a href=#374 id=374 data-nosnippet>374</a>            prop.beats += beats;
+<a href=#375 id=375 data-nosnippet>375</a>            prop.jitter_time += seconds * prop.jitter_rate_in(<span class="kw-2">&amp;</span>species[prop.species]);
+<a href=#376 id=376 data-nosnippet>376</a>            prop.row_time += seconds * prop.row_rate_in(<span class="kw-2">&amp;</span>species[prop.species]);
+<a href=#377 id=377 data-nosnippet>377</a>        }
+<a href=#378 id=378 data-nosnippet>378</a>    }
+<a href=#379 id=379 data-nosnippet>379</a>
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="doccomment">/// Add a prop whose spec has been checked. Returns its id and the name of
+<a href=#381 id=381 data-nosnippet>381</a>    /// its mesh.
+<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>add(
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#384 id=384 data-nosnippet>384</a>        request: LivingPropRequest,
+<a href=#385 id=385 data-nosnippet>385</a>        spec: <span class="kw-2">&amp;</span>ProcGenSpec,
+<a href=#386 id=386 data-nosnippet>386</a>        identity: <span class="kw-2">&amp;</span>str,
+<a href=#387 id=387 data-nosnippet>387</a>    ) -&gt; (LivingPropId, String) {
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">let </span>living = spec
+<a href=#389 id=389 data-nosnippet>389</a>            .living
+<a href=#390 id=390 data-nosnippet>390</a>            .as_ref()
+<a href=#391 id=391 data-nosnippet>391</a>            .expect(<span class="string">"the resolver checks for a [living] table"</span>);
+<a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>seed = request.lineage_seed.unwrap_or(living.lineage_seed);
+<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span>asset_name = <span class="macro">format!</span>(<span class="string">"{}@{seed}"</span>, request.spec_name);
+<a href=#394 id=394 data-nosnippet>394</a>        <span class="kw">let </span>species = <span class="self">self</span>.species_index(<span class="kw-2">&amp;</span>request.spec_name);
+<a href=#395 id=395 data-nosnippet>395</a>
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="kw">let </span>existing = <span class="self">self
+<a href=#397 id=397 data-nosnippet>397</a>            </span>.lineages
+<a href=#398 id=398 data-nosnippet>398</a>            .iter()
+<a href=#399 id=399 data-nosnippet>399</a>            .position(|l| l.asset_name == asset_name);
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>lineage = existing.unwrap_or_else(|| {
+<a href=#401 id=401 data-nosnippet>401</a>            <span class="kw">let </span>variance_layers = Layered::new(living.variance, <span class="self">self</span>.defaults.variance);
+<a href=#402 id=402 data-nosnippet>402</a>            <span class="self">self</span>.lineages.push(Lineage {
+<a href=#403 id=403 data-nosnippet>403</a>                spec: Arc::new(spec.clone()),
+<a href=#404 id=404 data-nosnippet>404</a>                seed,
+<a href=#405 id=405 data-nosnippet>405</a>                asset_name: asset_name.clone(),
+<a href=#406 id=406 data-nosnippet>406</a>                identity: ContentHash::from_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{identity}\n{seed}"</span>)),
+<a href=#407 id=407 data-nosnippet>407</a>                built: <span class="prelude-val">None</span>,
+<a href=#408 id=408 data-nosnippet>408</a>                tried: <span class="bool-val">false</span>,
+<a href=#409 id=409 data-nosnippet>409</a>                variance: variance_layers.value(<span class="self">self</span>.species[species].over.variance),
+<a href=#410 id=410 data-nosnippet>410</a>                generation: <span class="number">0</span>,
+<a href=#411 id=411 data-nosnippet>411</a>                species,
+<a href=#412 id=412 data-nosnippet>412</a>                variance_layers,
+<a href=#413 id=413 data-nosnippet>413</a>            });
+<a href=#414 id=414 data-nosnippet>414</a>            <span class="self">self</span>.lineages.len() - <span class="number">1
+<a href=#415 id=415 data-nosnippet>415</a>        </span>});
+<a href=#416 id=416 data-nosnippet>416</a>
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">let </span>over = <span class="self">self</span>.species[species].over;
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span>stream = name_hash(<span class="kw-2">&amp;</span>request.entity_name);
+<a href=#419 id=419 data-nosnippet>419</a>        <span class="kw">let </span>phase_offset = request
+<a href=#420 id=420 data-nosnippet>420</a>            .phase_offset
+<a href=#421 id=421 data-nosnippet>421</a>            .map_or_else(|| name_phase(stream), |phase| phase.rem_euclid(<span class="number">1.0</span>));
+<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span><span class="kw-2">mut </span>clock = LivingClock::from(living);
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">let </span>stagger_layers = Layered::new(
+<a href=#424 id=424 data-nosnippet>424</a>            request.stagger.unwrap_or(clock.stagger),
+<a href=#425 id=425 data-nosnippet>425</a>            <span class="self">self</span>.defaults.stagger,
+<a href=#426 id=426 data-nosnippet>426</a>        );
+<a href=#427 id=427 data-nosnippet>427</a>        clock.stagger = stagger_layers.value(over.stagger);
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">let </span>echo_layers = Layered::new(living.echoes, <span class="self">self</span>.defaults.echoes);
+<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>echo_config = echo_layers.value(over.echoes);
+<a href=#430 id=430 data-nosnippet>430</a>        <span class="kw">let </span>wooze_below = WoozeSample {
+<a href=#431 id=431 data-nosnippet>431</a>            amplitude: <span class="number">1.0</span>,
+<a href=#432 id=432 data-nosnippet>432</a>            step: clock.step,
+<a href=#433 id=433 data-nosnippet>433</a>            glide: clock.glide,
+<a href=#434 id=434 data-nosnippet>434</a>            jitter: <span class="number">1.0</span>,
+<a href=#435 id=435 data-nosnippet>435</a>        };
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="comment">// Its jitter's place is fixed by the spec's step, as it is in a scene with
+<a href=#437 id=437 data-nosnippet>437</a>        // a field, whose step arrives on the first tick.
+<a href=#438 id=438 data-nosnippet>438</a>        </span><span class="kw">let </span>jitter_step = f64::from(clock.step);
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">let </span>wooze = over.clock.over(wooze_below);
+<a href=#440 id=440 data-nosnippet>440</a>        clock.step = wooze.step;
+<a href=#441 id=441 data-nosnippet>441</a>        clock.glide = wooze.glide;
+<a href=#442 id=442 data-nosnippet>442</a>        <span class="self">self</span>.props.push(LivingProp {
+<a href=#443 id=443 data-nosnippet>443</a>            entity: request.entity,
+<a href=#444 id=444 data-nosnippet>444</a>            entity_name: request.entity_name,
+<a href=#445 id=445 data-nosnippet>445</a>            asset_name: asset_name.clone(),
+<a href=#446 id=446 data-nosnippet>446</a>            lineage,
+<a href=#447 id=447 data-nosnippet>447</a>            stream,
+<a href=#448 id=448 data-nosnippet>448</a>            phase_offset,
+<a href=#449 id=449 data-nosnippet>449</a>            clock,
+<a href=#450 id=450 data-nosnippet>450</a>            pose_ring: request.pose_ring.unwrap_or(living.pose_ring),
+<a href=#451 id=451 data-nosnippet>451</a>            ring: <span class="prelude-val">None</span>,
+<a href=#452 id=452 data-nosnippet>452</a>            jitter: LivingJitter::from(living),
+<a href=#453 id=453 data-nosnippet>453</a>            jitter_ahead: f64::from(phase_offset) * jitter_step,
+<a href=#454 id=454 data-nosnippet>454</a>            jitter_step,
+<a href=#455 id=455 data-nosnippet>455</a>            <span class="comment">// Where the props' clock is, so that at a rate of 1 the two agree.
+<a href=#456 id=456 data-nosnippet>456</a>            </span>jitter_time: <span class="self">self</span>.time,
+<a href=#457 id=457 data-nosnippet>457</a>            <span class="comment">// Its words start where they were written (#576).
+<a href=#458 id=458 data-nosnippet>458</a>            </span>row_time: <span class="number">0.0</span>,
+<a href=#459 id=459 data-nosnippet>459</a>            beats: f64::from(phase_offset),
+<a href=#460 id=460 data-nosnippet>460</a>            position: request.position,
+<a href=#461 id=461 data-nosnippet>461</a>            wooze,
+<a href=#462 id=462 data-nosnippet>462</a>            shadow_cycle: Cycle::default(),
+<a href=#463 id=463 data-nosnippet>463</a>            drawn: DrawnState::default(),
+<a href=#464 id=464 data-nosnippet>464</a>            echoes: echo_config
+<a href=#465 id=465 data-nosnippet>465</a>                .copies_placed(<span class="kw-2">&amp;</span>living.echo_places)
+<a href=#466 id=466 data-nosnippet>466</a>                .into_iter()
+<a href=#467 id=467 data-nosnippet>467</a>                .map(|copy| PropEcho {
+<a href=#468 id=468 data-nosnippet>468</a>                    copy,
+<a href=#469 id=469 data-nosnippet>469</a>                    drawn: DrawnBones::default(),
+<a href=#470 id=470 data-nosnippet>470</a>                })
+<a href=#471 id=471 data-nosnippet>471</a>                .collect(),
+<a href=#472 id=472 data-nosnippet>472</a>            echo_config,
+<a href=#473 id=473 data-nosnippet>473</a>            echo_blend: living.echo_blend,
+<a href=#474 id=474 data-nosnippet>474</a>            echo_slide: living.echo_slide,
+<a href=#475 id=475 data-nosnippet>475</a>            echo_places: living.echo_places.clone(),
+<a href=#476 id=476 data-nosnippet>476</a>            max_depth: <span class="number">0</span>,
+<a href=#477 id=477 data-nosnippet>477</a>            pending: <span class="prelude-val">None</span>,
+<a href=#478 id=478 data-nosnippet>478</a>            echoes_changed: <span class="bool-val">false</span>,
+<a href=#479 id=479 data-nosnippet>479</a>            species,
+<a href=#480 id=480 data-nosnippet>480</a>            wooze_below,
+<a href=#481 id=481 data-nosnippet>481</a>            clock_live: <span class="bool-val">false</span>,
+<a href=#482 id=482 data-nosnippet>482</a>            echo_layers,
+<a href=#483 id=483 data-nosnippet>483</a>            stagger_layers,
+<a href=#484 id=484 data-nosnippet>484</a>            stagger_entity: request.stagger.is_some(),
+<a href=#485 id=485 data-nosnippet>485</a>            softness_layers: Layered::new(living.softness, <span class="self">self</span>.defaults.softness),
+<a href=#486 id=486 data-nosnippet>486</a>            jitter_rate_layers: Layered::new(<span class="number">1.0</span>, <span class="self">self</span>.defaults.jitter_rate),
+<a href=#487 id=487 data-nosnippet>487</a>            row_rate_layers: Layered::new(<span class="number">1.0</span>, <span class="self">self</span>.defaults.row_rate),
+<a href=#488 id=488 data-nosnippet>488</a>        });
+<a href=#489 id=489 data-nosnippet>489</a>        (LivingPropId(<span class="self">self</span>.props.len() - <span class="number">1</span>), asset_name)
+<a href=#490 id=490 data-nosnippet>490</a>    }
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a>    <span class="doccomment">/// Tell the props where they stand now, for a scene with a wooze field, in
+<a href=#493 id=493 data-nosnippet>493</a>    /// which a prop that moves reads the field where it's got to.
+<a href=#494 id=494 data-nosnippet>494</a>    </span><span class="kw">pub fn </span>track_positions(<span class="kw-2">&amp;mut </span><span class="self">self</span>, position_of: <span class="kw">impl </span>Fn(EntityId) -&gt; <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;) {
+<a href=#495 id=495 data-nosnippet>495</a>        <span class="kw">for </span>prop <span class="kw">in </span><span class="kw-2">&amp;mut </span><span class="self">self</span>.props {
+<a href=#496 id=496 data-nosnippet>496</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(position) = position_of(prop.entity) {
+<a href=#497 id=497 data-nosnippet>497</a>                prop.position = position;
+<a href=#498 id=498 data-nosnippet>498</a>            }
+<a href=#499 id=499 data-nosnippet>499</a>        }
+<a href=#500 id=500 data-nosnippet>500</a>    }
+<a href=#501 id=501 data-nosnippet>501</a>}
+<a href=#502 id=502 data-nosnippet>502</a>
+<a href=#503 id=503 data-nosnippet>503</a><span class="doccomment">/// A name as 64 well-mixed bits, stable across runs and platforms, unlike the
+<a href=#504 id=504 data-nosnippet>504</a>/// standard library's hasher. FNV-1a alone won't do: names that differ in their
+<a href=#505 id=505 data-nosnippet>505</a>/// last characters, as `oak_01` and `oak_02` do, come out the same in its high
+<a href=#506 id=506 data-nosnippet>506</a>/// bits, which put a whole grove on one phase. The finalizer (MurmurHash3's)
+<a href=#507 id=507 data-nosnippet>507</a>/// spreads every input bit across all of them.
+<a href=#508 id=508 data-nosnippet>508</a></span><span class="kw">fn </span>name_hash(name: <span class="kw-2">&amp;</span>str) -&gt; u64 {
+<a href=#509 id=509 data-nosnippet>509</a>    mix64(name.bytes().fold(<span class="number">0xcbf2_9ce4_8422_2325u64</span>, |hash, byte| {
+<a href=#510 id=510 data-nosnippet>510</a>        (hash ^ u64::from(byte)).wrapping_mul(<span class="number">0x0000_0100_0000_01b3</span>)
+<a href=#511 id=511 data-nosnippet>511</a>    }))
+<a href=#512 id=512 data-nosnippet>512</a>}
+<a href=#513 id=513 data-nosnippet>513</a>
+<a href=#514 id=514 data-nosnippet>514</a><span class="doccomment">/// A phase offset in [0, 1) from a name's hash. The same name always gets the
+<a href=#515 id=515 data-nosnippet>515</a>/// same offset.
+<a href=#516 id=516 data-nosnippet>516</a></span><span class="kw">fn </span>name_phase(hash: u64) -&gt; f32 {
+<a href=#517 id=517 data-nosnippet>517</a>    ((hash &gt;&gt; <span class="number">40</span>) <span class="kw">as </span>f64 / (<span class="number">1u64 </span>&lt;&lt; <span class="number">24</span>) <span class="kw">as </span>f64) <span class="kw">as </span>f32
+<a href=#518 id=518 data-nosnippet>518</a>}
+<a href=#519 id=519 data-nosnippet>519</a>
+<a href=#520 id=520 data-nosnippet>520</a><span class="attr">#[cfg(test)]
+<a href=#521 id=521 data-nosnippet>521</a></span><span class="kw">mod </span>tests;
+</code></pre></div></section></main></body></html>

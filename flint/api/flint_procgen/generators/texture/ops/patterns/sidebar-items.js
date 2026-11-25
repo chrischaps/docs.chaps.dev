@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CHECKER_TEXTURE","GRADIENT_TEXTURE","MUSGRAVE_TEXTURE","NOISE_LAYER","NOISE_TYPES","VORONOI_TEXTURE","WAVE_TEXTURE","WHITE_NOISE"],"enum":["GradientType","NoiseType","WaveDirection","WaveType"],"struct":["CheckerTextureOp","GradientTextureOp","MusgraveTextureOp","NoiseLayerOp","VoronoiTextureOp","WaveTextureOp","WhiteNoiseOp"]};

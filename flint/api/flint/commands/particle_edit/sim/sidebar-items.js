@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"constant":["FIXED_DT","HANDLE"],"struct":["PreviewSim"]};

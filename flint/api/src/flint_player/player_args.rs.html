@@ -1,0 +1,896 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-player\src\player_args.rs`."><title>player_args.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_player" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_player/</div>player_args.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! One launch for the desktop player (#705): the flags `flint play` and
+<a href=#2 id=2 data-nosnippet>2</a>//! `flint-player` share, and the steps that turn them into a running
+<a href=#3 id=3 data-nosnippet>3</a>//! `PlayerApp`. Each binary flattens [`PlayerArgs`] and calls [`launch`]
+<a href=#4 id=4 data-nosnippet>4</a>//! (`flint-player` through [`PlayerCli`], which adds `--bundle`), so a flag
+<a href=#5 id=5 data-nosnippet>5</a>//! added here reaches both and a scene plays the same under either.
+<a href=#6 id=6 data-nosnippet>6</a>//!
+<a href=#7 id=7 data-nosnippet>7</a>//! The flags the web player (`bin/flint_web.rs`, from its page's query) and
+<a href=#8 id=8 data-nosnippet>8</a>//! Android (`flint-android`, from its profile) offer too are read into a
+<a href=#9 id=9 data-nosnippet>9</a>//! [`PlayOptions`](crate::PlayOptions) ([`PlayerArgs::options`]), as theirs
+<a href=#10 id=10 data-nosnippet>10</a>//! are, and set on the app by the one `PlayOptions::apply` (#1142); what
+<a href=#11 id=11 data-nosnippet>11</a>//! else the hosts share is `PlayerApp::apply_scene_settings`.
+<a href=#12 id=12 data-nosnippet>12</a>
+<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">use </span><span class="kw">crate</span>::PlayerApp;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span>anyhow::{Context, <span class="prelude-ty">Result</span>};
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>flint_core::bundle::Bundle;
+<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span>flint_core::frame_notes::NoteKind;
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span>flint_core::load_report::{<span class="self">self</span>, LoadKind, Stage};
+<a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span>flint_core::vfs;
+<a href=#19 id=19 data-nosnippet>19</a><span class="kw">use </span>flint_scene::load_scene;
+<a href=#20 id=20 data-nosnippet>20</a><span class="kw">use </span>flint_schema::SchemaRegistry;
+<a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>std::path::{Path, PathBuf};
+<a href=#22 id=22 data-nosnippet>22</a><span class="kw">use </span>std::sync::Arc;
+<a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>winit::event_loop::{ControlFlow, EventLoop};
+<a href=#24 id=24 data-nosnippet>24</a>
+<a href=#25 id=25 data-nosnippet>25</a><span class="doccomment">/// Every flag of the desktop player but `--bundle`: `flint play` flattens
+<a href=#26 id=26 data-nosnippet>26</a>/// it whole, and `flint-player` flattens it beside `--bundle`
+<a href=#27 id=27 data-nosnippet>27</a>/// ([`PlayerCli`]), so the two take the same flags with the same help.
+<a href=#28 id=28 data-nosnippet>28</a></span><span class="attr">#[derive(clap::Args, Clone, Debug)]
+<a href=#29 id=29 data-nosnippet>29</a></span><span class="kw">pub struct </span>PlayerArgs {
+<a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// Path to scene file. Without it: the project's default scene,
+<a href=#31 id=31 data-nosnippet>31</a>    /// flint.toml's `[project] scene`
+<a href=#32 id=32 data-nosnippet>32</a>    </span><span class="attr">#[arg(default_value = <span class="string">""</span>)]
+<a href=#33 id=33 data-nosnippet>33</a>    </span><span class="kw">pub </span>scene: String,
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="doccomment">/// Schema directories, later ones overriding earlier (repeatable).
+<a href=#36 id=36 data-nosnippet>36</a>    /// Without it: the project's flint.toml `schemas`, else schemas/ in the
+<a href=#37 id=37 data-nosnippet>37</a>    /// working directory, beside the scene and one level up
+<a href=#38 id=38 data-nosnippet>38</a>    </span><span class="attr">#[arg(long, action = clap::ArgAction::Append)]
+<a href=#39 id=39 data-nosnippet>39</a>    </span><span class="kw">pub </span>schemas: Vec&lt;String&gt;,
+<a href=#40 id=40 data-nosnippet>40</a>
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// Launch in fullscreen mode
+<a href=#42 id=42 data-nosnippet>42</a>    </span><span class="attr">#[arg(long)]
+<a href=#43 id=43 data-nosnippet>43</a>    </span><span class="kw">pub </span>fullscreen: bool,
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// Optional input config overlay path
+<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="attr">#[arg(long)]
+<a href=#47 id=47 data-nosnippet>47</a>    </span><span class="kw">pub </span>input_config: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#48 id=48 data-nosnippet>48</a>
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="doccomment">/// Scales the music bus's starting volume (linear, 0.0 = muted, 1.0 = the
+<a href=#50 id=50 data-nosnippet>50</a>    /// volume the game's flint.toml gives it, or full)
+<a href=#51 id=51 data-nosnippet>51</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">1.0</span>)]
+<a href=#52 id=52 data-nosnippet>52</a>    </span><span class="kw">pub </span>music_volume: f64,
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="doccomment">/// Scales the SFX bus's starting volume (linear, 0.0 = muted, 1.0 = the
+<a href=#55 id=55 data-nosnippet>55</a>    /// volume the game's flint.toml gives it, or full)
+<a href=#56 id=56 data-nosnippet>56</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">1.0</span>)]
+<a href=#57 id=57 data-nosnippet>57</a>    </span><span class="kw">pub </span>sfx_volume: f64,
+<a href=#58 id=58 data-nosnippet>58</a>
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// MSAA sample count for the scene passes: 1 (off) or 4 (ADR 0058)
+<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">1</span>)]
+<a href=#61 id=61 data-nosnippet>61</a>    </span><span class="kw">pub </span>msaa: u32,
+<a href=#62 id=62 data-nosnippet>62</a>
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="doccomment">/// Don't generate procgen assets during load: show placeholders (a
+<a href=#64 id=64 data-nosnippet>64</a>    /// magenta box or texel) and swap each real asset in as the
+<a href=#65 id=65 data-nosnippet>65</a>    /// frame-budgeted queue makes it (#32)
+<a href=#66 id=66 data-nosnippet>66</a>    </span><span class="attr">#[arg(long)]
+<a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub </span>procgen_defer: bool,
+<a href=#68 id=68 data-nosnippet>68</a>
+<a href=#69 id=69 data-nosnippet>69</a>    <span class="doccomment">/// Draw the 3D scene at this fraction of the window's pixels on each
+<a href=#70 id=70 data-nosnippet>70</a>    /// side (0.25-1), upscaled under a full-resolution HUD; `auto` steps
+<a href=#71 id=71 data-nosnippet>71</a>    /// down to hold 60 fps and back up when it can (#122)
+<a href=#72 id=72 data-nosnippet>72</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SCALE|auto"</span>)]
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub </span>render_scale: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#74 id=74 data-nosnippet>74</a>
+<a href=#75 id=75 data-nosnippet>75</a>    <span class="doccomment">/// Quality settings as `key=value,...`, applied over --msaa and
+<a href=#76 id=76 data-nosnippet>76</a>    /// --render-scale (FlintKart#55). Keys: render_scale, render_scale_auto,
+<a href=#77 id=77 data-nosnippet>77</a>    /// msaa, shadows, shadow_resolution, shadow_cascades, shadow_distance,
+<a href=#78 id=78 data-nosnippet>78</a>    /// post_process, bloom, ssao, ssao_samples, fog, volumetric, lod_scale,
+<a href=#79 id=79 data-nosnippet>79</a>    /// draw_distance_scale. Scripts change them while running with
+<a href=#80 id=80 data-nosnippet>80</a>    /// set_quality()
+<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"KEY=VALUE,..."</span>)]
+<a href=#82 id=82 data-nosnippet>82</a>    </span><span class="kw">pub </span>quality: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#83 id=83 data-nosnippet>83</a>
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="doccomment">/// On-screen touch controls from the input config's `[touch_controls]`
+<a href=#85 id=85 data-nosnippet>85</a>    /// block (#133): `auto` shows them once a finger touches, `always`
+<a href=#86 id=86 data-nosnippet>86</a>    /// shows them and lets the mouse's left button drive them, `never`
+<a href=#87 id=87 data-nosnippet>87</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"auto|always|never"</span>, default_value = <span class="string">"auto"</span>)]
+<a href=#88 id=88 data-nosnippet>88</a>    </span><span class="kw">pub </span>touch_controls: String,
+<a href=#89 id=89 data-nosnippet>89</a>
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="doccomment">/// Stand-in safe-area insets in points, `left,top,right,bottom` (#660):
+<a href=#91 id=91 data-nosnippet>91</a>    /// what a notch or home bar would cover, for trying a HUD that reads
+<a href=#92 id=92 data-nosnippet>92</a>    /// `safe_area()` on a desktop. The touch controls keep inside them too
+<a href=#93 id=93 data-nosnippet>93</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"L,T,R,B"</span>)]
+<a href=#94 id=94 data-nosnippet>94</a>    </span><span class="kw">pub </span>safe_area: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#95 id=95 data-nosnippet>95</a>
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="doccomment">/// Report a touch-first device to scripts (`is_touch_device()`, #660),
+<a href=#97 id=97 data-nosnippet>97</a>    /// as a phone's page or Android does from the first frame
+<a href=#98 id=98 data-nosnippet>98</a>    </span><span class="attr">#[arg(long)]
+<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub </span>touch_device: bool,
+<a href=#100 id=100 data-nosnippet>100</a>
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="doccomment">/// Turn on a registered style over the scene's post-processing, as
+<a href=#102 id=102 data-nosnippet>102</a>    /// `flint render --style` does (#328): `name[:key=value,...]`, e.g.
+<a href=#103 id=103 data-nosnippet>103</a>    /// `ascii`, `ascii:cell=12,ramp=blocks`, `pencil:spacing=5`,
+<a href=#104 id=104 data-nosnippet>104</a>    /// `ascii:off`. Repeatable; a later word wins. Written over every
+<a href=#105 id=105 data-nosnippet>105</a>    /// scene's `[post_process]` again after each transition, so it survives
+<a href=#106 id=106 data-nosnippet>106</a>    /// them. `--style help` lists every style and its keys
+<a href=#107 id=107 data-nosnippet>107</a>    </span><span class="attr">#[arg(long = <span class="string">"style"</span>, value_name = <span class="string">"NAME[:KEY=VALUE,...]"</span>, value_parser = parse_style_word)]
+<a href=#108 id=108 data-nosnippet>108</a>    </span><span class="kw">pub </span>styles: Vec&lt;String&gt;,
+<a href=#109 id=109 data-nosnippet>109</a>
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="doccomment">/// Hold the post time animated styles see (and the ocean, grain and
+<a href=#111 id=111 data-nosnippet>111</a>    /// render modes, which share it) at this many seconds
+<a href=#112 id=112 data-nosnippet>112</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECONDS"</span>)]
+<a href=#113 id=113 data-nosnippet>113</a>    </span><span class="kw">pub </span>style_time: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#114 id=114 data-nosnippet>114</a>
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="doccomment">/// Motion on twos for the whole frame (#405): every entity's drawn
+<a href=#116 id=116 data-nosnippet>116</a>    /// position and pose change only this many times a second, as does the
+<a href=#117 id=117 data-nosnippet>117</a>    /// post time styles read (12 = on twos at 24 fps; 0 = off). Over every
+<a href=#118 id=118 data-nosnippet>118</a>    /// scene's `[post_process] motion_hold`, kept through transitions
+<a href=#119 id=119 data-nosnippet>119</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"RATE"</span>)]
+<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>motion_hold: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#121 id=121 data-nosnippet>121</a>
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// GPU adapter to use (case-insensitive substring of the adapter name,
+<a href=#123 id=123 data-nosnippet>123</a>    /// e.g. "NVIDIA"). Overrides WGPU_ADAPTER_NAME; default prefers the
+<a href=#124 id=124 data-nosnippet>124</a>    /// high-performance adapter. Use --list-gpus to see names.
+<a href=#125 id=125 data-nosnippet>125</a>    </span><span class="attr">#[arg(long)]
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>gpu: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#127 id=127 data-nosnippet>127</a>
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// List available GPU adapters and exit
+<a href=#129 id=129 data-nosnippet>129</a>    </span><span class="attr">#[arg(long)]
+<a href=#130 id=130 data-nosnippet>130</a>    </span><span class="kw">pub </span>list_gpus: bool,
+<a href=#131 id=131 data-nosnippet>131</a>
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Print the debug keys (#717) and exit: each key, its action and
+<a href=#133 id=133 data-nosnippet>133</a>    /// owner, what it does and when it is live, after the scene's input
+<a href=#134 id=134 data-nosnippet>134</a>    /// layers (their `[debug_keys]` rebinds, and keys the game binds,
+<a href=#135 id=135 data-nosnippet>135</a>    /// which go to the game). F1 shows the same in a running game
+<a href=#136 id=136 data-nosnippet>136</a>    </span><span class="attr">#[arg(long)]
+<a href=#137 id=137 data-nosnippet>137</a>    </span><span class="kw">pub </span>list_keys: bool,
+<a href=#138 id=138 data-nosnippet>138</a>
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="doccomment">/// With --list-keys: the table as JSON. Not a flag here (#1184): each
+<a href=#140 id=140 data-nosnippet>140</a>    /// binary sets it from its own `--json`, `flint-player`'s from
+<a href=#141 id=141 data-nosnippet>141</a>    /// `PlayerCli::json` and `flint play`'s from flint's global one, which
+<a href=#142 id=142 data-nosnippet>142</a>    /// a flag of the same name flattened in would take from it
+<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="attr">#[arg(skip)]
+<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="kw">pub </span>json: bool,
+<a href=#145 id=145 data-nosnippet>145</a>
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="doccomment">/// `--vsync off|mailbox|fifo`, `--frame-latency 1..3` and
+<a href=#147 id=147 data-nosnippet>147</a>    /// `--no-pacing`: how frames reach the display (#1149), over
+<a href=#148 id=148 data-nosnippet>148</a>    /// FLINT_VSYNC, FLINT_FRAME_LATENCY and FLINT_PACING
+<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="attr">#[command(flatten)]
+<a href=#150 id=150 data-nosnippet>150</a>    </span><span class="kw">pub </span>present: <span class="kw">crate</span>::PresentArgs,
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a>    <span class="doccomment">/// `--width`/`--height`, `--position`, `--borderless`, `--always-on-top`
+<a href=#153 id=153 data-nosnippet>153</a>    /// and `--no-activate`: the window's size and place, its frame, whether
+<a href=#154 id=154 data-nosnippet>154</a>    /// it stays on top and whether it takes the keyboard (#611)
+<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="attr">#[command(flatten)]
+<a href=#156 id=156 data-nosnippet>156</a>    </span><span class="kw">pub </span>window: <span class="kw">crate</span>::WindowArgs,
+<a href=#157 id=157 data-nosnippet>157</a>
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="doccomment">/// Write a PNG of the presented frame (scene + HUD) to this path.
+<a href=#159 id=159 data-nosnippet>159</a>    /// With --screenshot-every the path becomes a numbered base name
+<a href=#160 id=160 data-nosnippet>160</a>    /// (hud.png -&gt; hud_0001.png, hud_0002.png, ...).
+<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"PATH"</span>)]
+<a href=#162 id=162 data-nosnippet>162</a>    </span><span class="kw">pub </span>screenshot: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#163 id=163 data-nosnippet>163</a>
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="doccomment">/// Game time in seconds at which to take the screenshot (first frame
+<a href=#165 id=165 data-nosnippet>165</a>    /// whose elapsed time reaches this value). Default 0 = first frame.
+<a href=#166 id=166 data-nosnippet>166</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">0.0</span>, value_name = <span class="string">"SECS"</span>)]
+<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="kw">pub </span>screenshot_at: f64,
+<a href=#168 id=168 data-nosnippet>168</a>
+<a href=#169 id=169 data-nosnippet>169</a>    <span class="doccomment">/// Keep capturing every N seconds after --screenshot-at until exit,
+<a href=#170 id=170 data-nosnippet>170</a>    /// writing numbered files next to --screenshot
+<a href=#171 id=171 data-nosnippet>171</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECS"</span>)]
+<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="kw">pub </span>screenshot_every: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#173 id=173 data-nosnippet>173</a>
+<a href=#174 id=174 data-nosnippet>174</a>    <span class="doccomment">/// Compare two Living Props presets on the same grove from the start
+<a href=#175 id=175 data-nosnippet>175</a>    /// (#238): A,B, each a preset's name, or nothing for the knobs as the scene
+<a href=#176 id=176 data-nosnippet>176</a>    /// loaded them (",linklater"). F6 flips between them, F7 splits the view
+<a href=#177 id=177 data-nosnippet>177</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"A,B"</span>)]
+<a href=#178 id=178 data-nosnippet>178</a>    </span><span class="kw">pub </span>compare: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#179 id=179 data-nosnippet>179</a>
+<a href=#180 id=180 data-nosnippet>180</a>    <span class="doccomment">/// With --compare: start split, A on the left and B on the right
+<a href=#181 id=181 data-nosnippet>181</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"compare"</span>)]
+<a href=#182 id=182 data-nosnippet>182</a>    </span><span class="kw">pub </span>split: bool,
+<a href=#183 id=183 data-nosnippet>183</a>
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="doccomment">/// Exit the player once game time reaches this many seconds
+<a href=#185 id=185 data-nosnippet>185</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECS"</span>)]
+<a href=#186 id=186 data-nosnippet>186</a>    </span><span class="kw">pub </span>exit_after: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#187 id=187 data-nosnippet>187</a>
+<a href=#188 id=188 data-nosnippet>188</a>    <span class="doccomment">/// Advance the game exactly this many seconds per frame, whatever the
+<a href=#189 id=189 data-nosnippet>189</a>    /// wall time. With `--screenshot-every` equal to it, every frame is
+<a href=#190 id=190 data-nosnippet>190</a>    /// written: smooth offline video however slow the capture runs.
+<a href=#191 id=191 data-nosnippet>191</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECS"</span>)]
+<a href=#192 id=192 data-nosnippet>192</a>    </span><span class="kw">pub </span>frame_step: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#193 id=193 data-nosnippet>193</a>
+<a href=#194 id=194 data-nosnippet>194</a>    <span class="doccomment">/// Seed scripts' `random()` and `random_range()`: one sequence, the same
+<a href=#195 id=195 data-nosnippet>195</a>    /// every run (#635). `--frame-step` seeds them too, with the seed
+<a href=#196 id=196 data-nosnippet>196</a>    /// `flint render --scripts` uses, unless this names another; without
+<a href=#197 id=197 data-nosnippet>197</a>    /// either they draw from the wall clock
+<a href=#198 id=198 data-nosnippet>198</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"N"</span>)]
+<a href=#199 id=199 data-nosnippet>199</a>    </span><span class="kw">pub </span>seed: <span class="prelude-ty">Option</span>&lt;u64&gt;,
+<a href=#200 id=200 data-nosnippet>200</a>
+<a href=#201 id=201 data-nosnippet>201</a>    <span class="doccomment">/// Play every scene under a look (#279, #435): a built-in
+<a href=#202 id=202 data-nosnippet>202</a>    /// (ascii_noir, matrix, ink_wash, graphite, watercolor), a
+<a href=#203 id=203 data-nosnippet>203</a>    /// `styles/&lt;name&gt;.look.toml` beside the scene, or a path. Merged over the
+<a href=#204 id=204 data-nosnippet>204</a>    /// scene's `[post_process]` as `flint render --look` does
+<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"NAME|PATH"</span>)]
+<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="kw">pub </span>look: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#207 id=207 data-nosnippet>207</a>
+<a href=#208 id=208 data-nosnippet>208</a>    <span class="doccomment">/// Draw point-sized things (ASCII cells, egui panels, the HUD) at this
+<a href=#209 id=209 data-nosnippet>209</a>    /// many pixels a point instead of the window's scale factor, so a
+<a href=#210 id=210 data-nosnippet>210</a>    /// capture is the same on any display (#435). 2 at 3840x2160 lays a
+<a href=#211 id=211 data-nosnippet>211</a>    /// 4K frame out as 1920x1080 points
+<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SCALE"</span>)]
+<a href=#213 id=213 data-nosnippet>213</a>    </span><span class="kw">pub </span>pixels_per_point: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#214 id=214 data-nosnippet>214</a>
+<a href=#215 id=215 data-nosnippet>215</a>    <span class="doccomment">/// Play timed key, gamepad and mouse input from a file (see
+<a href=#216 id=216 data-nosnippet>216</a>    /// `player_app/input_script.rs` for the format)
+<a href=#217 id=217 data-nosnippet>217</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#218 id=218 data-nosnippet>218</a>    </span><span class="kw">pub </span>input_script: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#219 id=219 data-nosnippet>219</a>
+<a href=#220 id=220 data-nosnippet>220</a>    <span class="doccomment">/// Play expression states from a JSON timeline on the game clock:
+<a href=#221 id=221 data-nosnippet>221</a>    /// `{"events": [{..., "t": secs}, ...]}`. Scripts read the latest with
+<a href=#222 id=222 data-nosnippet>222</a>    /// `expression()` and hear each in `on_expression(state)` (Flint#518)
+<a href=#223 id=223 data-nosnippet>223</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#224 id=224 data-nosnippet>224</a>    </span><span class="kw">pub </span>expression_timeline: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#225 id=225 data-nosnippet>225</a>
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="doccomment">/// Take expression states as newline-delimited JSON objects over TCP at
+<a href=#227 id=227 data-nosnippet>227</a>    /// this loopback address (e.g. 127.0.0.1:7777). Off unless given; only
+<a href=#228 id=228 data-nosnippet>228</a>    /// 127.0.0.1 or ::1 can listen (Flint#518). It opens once the first frame
+<a href=#229 id=229 data-nosnippet>229</a>    /// is presented, and says so in one `listen` log line: a client that
+<a href=#230 id=230 data-nosnippet>230</a>    /// connects is heard from the next frame on (Flint#584)
+<a href=#231 id=231 data-nosnippet>231</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"IP:PORT"</span>)]
+<a href=#232 id=232 data-nosnippet>232</a>    </span><span class="kw">pub </span>expression_listen: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#233 id=233 data-nosnippet>233</a>
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="doccomment">/// Answer questions about the live world at this loopback address
+<a href=#235 id=235 data-nosnippet>235</a>    /// (e.g. 127.0.0.1:7878), a line of JSON for each line asked: `flint
+<a href=#236 id=236 data-nosnippet>236</a>    /// query --attach ADDR "entities where ..."` and `flint entity show NAME
+<a href=#237 id=237 data-nosnippet>237</a>    /// --attach ADDR` ask it (#713). Off unless given; only 127.0.0.1 or ::1
+<a href=#238 id=238 data-nosnippet>238</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"IP:PORT"</span>)]
+<a href=#239 id=239 data-nosnippet>239</a>    </span><span class="kw">pub </span>inspect_listen: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#240 id=240 data-nosnippet>240</a>
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="doccomment">/// Write the world as JSON to this file: each entity `--dump-query`
+<a href=#242 id=242 data-nosnippet>242</a>    /// picks, with its components' values, at each `--dump-world-at` time
+<a href=#243 id=243 data-nosnippet>243</a>    /// (#713). The run fails if a time never comes
+<a href=#244 id=244 data-nosnippet>244</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">pub </span>dump_world: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#246 id=246 data-nosnippet>246</a>
+<a href=#247 id=247 data-nosnippet>247</a>    <span class="doccomment">/// Game times in seconds for `--dump-world`, repeatable or comma
+<a href=#248 id=248 data-nosnippet>248</a>    /// separated (`--dump-world-at 1,2.5`); each is taken on the first frame
+<a href=#249 id=249 data-nosnippet>249</a>    /// at or after it. Default: `--exit-after`'s time, else the first frame
+<a href=#250 id=250 data-nosnippet>250</a>    </span><span class="attr">#[arg(
+<a href=#251 id=251 data-nosnippet>251</a>        long,
+<a href=#252 id=252 data-nosnippet>252</a>        value_name = <span class="string">"SECS"</span>,
+<a href=#253 id=253 data-nosnippet>253</a>        value_delimiter = <span class="string">','</span>,
+<a href=#254 id=254 data-nosnippet>254</a>        requires = <span class="string">"dump_world"
+<a href=#255 id=255 data-nosnippet>255</a>    </span>)]
+<a href=#256 id=256 data-nosnippet>256</a>    </span><span class="kw">pub </span>dump_world_at: Vec&lt;f64&gt;,
+<a href=#257 id=257 data-nosnippet>257</a>
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="doccomment">/// Which entities `--dump-world` writes, in `flint query`'s grammar
+<a href=#259 id=259 data-nosnippet>259</a>    /// (`entities where archetype == 'player'`). Default: all of them
+<a href=#260 id=260 data-nosnippet>260</a>    </span><span class="attr">#[arg(
+<a href=#261 id=261 data-nosnippet>261</a>        long,
+<a href=#262 id=262 data-nosnippet>262</a>        value_name = <span class="string">"QUERY"</span>,
+<a href=#263 id=263 data-nosnippet>263</a>        default_value = <span class="string">"entities"</span>,
+<a href=#264 id=264 data-nosnippet>264</a>        requires = <span class="string">"dump_world"
+<a href=#265 id=265 data-nosnippet>265</a>    </span>)]
+<a href=#266 id=266 data-nosnippet>266</a>    </span><span class="kw">pub </span>dump_query: String,
+<a href=#267 id=267 data-nosnippet>267</a>
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// Open the rendering stats overlay (F2) from the first frame, so a
+<a href=#269 id=269 data-nosnippet>269</a>    /// capture shows it: `--stats` the whole of it (the frame-time graph,
+<a href=#270 id=270 data-nosnippet>270</a>    /// its hitch counters and the rendering stats), `--stats=graph` the
+<a href=#271 id=271 data-nosnippet>271</a>    /// graph and counters alone, in a corner
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="attr">#[arg(
+<a href=#273 id=273 data-nosnippet>273</a>        long,
+<a href=#274 id=274 data-nosnippet>274</a>        value_enum,
+<a href=#275 id=275 data-nosnippet>275</a>        value_name = <span class="string">"VIEW"</span>,
+<a href=#276 id=276 data-nosnippet>276</a>        num_args = <span class="number">0</span>..=<span class="number">1</span>,
+<a href=#277 id=277 data-nosnippet>277</a>        require_equals = <span class="bool-val">true</span>,
+<a href=#278 id=278 data-nosnippet>278</a>        default_missing_value = <span class="string">"full"
+<a href=#279 id=279 data-nosnippet>279</a>    </span>)]
+<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="kw">pub </span>stats: <span class="prelude-ty">Option</span>&lt;<span class="kw">crate</span>::StatsView&gt;,
+<a href=#281 id=281 data-nosnippet>281</a>
+<a href=#282 id=282 data-nosnippet>282</a>    <span class="doccomment">/// Print a perf line every 10 s: frame p50/p99, each phase's CPU time
+<a href=#283 id=283 data-nosnippet>283</a>    /// and each pass's GPU time, as the web page's `?perf=1` copies it
+<a href=#284 id=284 data-nosnippet>284</a>    </span><span class="attr">#[arg(long)]
+<a href=#285 id=285 data-nosnippet>285</a>    </span><span class="kw">pub </span>perf: bool,
+<a href=#286 id=286 data-nosnippet>286</a>
+<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// Don't watch the game's files for changes (#633): scripts, UI
+<a href=#288 id=288 data-nosnippet>288</a>    /// documents, user styles, glyph sets and palettes load once and never
+<a href=#289 id=289 data-nosnippet>289</a>    /// reload, and nothing polls the disk. For captures and shipped builds
+<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="attr">#[arg(long)]
+<a href=#291 id=291 data-nosnippet>291</a>    </span><span class="kw">pub </span>no_hot_reload: bool,
+<a href=#292 id=292 data-nosnippet>292</a>
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="doccomment">/// Keep this run's save data in DIR, as DIR/&lt;slot&gt;.toml, and read no
+<a href=#294 id=294 data-nosnippet>294</a>    /// other save (#726). Without it: the OS user directory,
+<a href=#295 id=295 data-nosnippet>295</a>    /// &lt;config&gt;/&lt;game id&gt;/saves/, or the project's save/ for a game with
+<a href=#296 id=296 data-nosnippet>296</a>    /// no id
+<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"DIR"</span>)]
+<a href=#298 id=298 data-nosnippet>298</a>    </span><span class="kw">pub </span>save_dir: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#299 id=299 data-nosnippet>299</a>
+<a href=#300 id=300 data-nosnippet>300</a>    <span class="doccomment">/// Exit non-zero when any script failed, to load, to compile or at run
+<a href=#301 id=301 data-nosnippet>301</a>    /// time (#693), so a headless --exit-after run of a broken game fails.
+<a href=#302 id=302 data-nosnippet>302</a>    /// Every error is counted either way, and --exit-after prints them
+<a href=#303 id=303 data-nosnippet>303</a>    </span><span class="attr">#[arg(long)]
+<a href=#304 id=304 data-nosnippet>304</a>    </span><span class="kw">pub </span>strict_scripts: bool,
+<a href=#305 id=305 data-nosnippet>305</a>
+<a href=#306 id=306 data-nosnippet>306</a>    <span class="doccomment">/// `--hitch-log FILE` (a JSON line for every hitch), `--max-hitches N`,
+<a href=#307 id=307 data-nosnippet>307</a>    /// `--max-hitches-startup N` and `--max-hitches-of CLASS` (exit
+<a href=#308 id=308 data-nosnippet>308</a>    /// non-zero past them) (#1079)
+<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="attr">#[command(flatten)]
+<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub </span>hitches: <span class="kw">crate</span>::HitchArgs,
+<a href=#311 id=311 data-nosnippet>311</a>
+<a href=#312 id=312 data-nosnippet>312</a>    <span class="doccomment">/// `--perf-report FILE`: the `--exit-after` report as JSON, for
+<a href=#313 id=313 data-nosnippet>313</a>    /// `scripts/perf-compare.py` (#1093)
+<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="attr">#[command(flatten)]
+<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub </span>perf_report: <span class="kw">crate</span>::PerfReportArgs,
+<a href=#316 id=316 data-nosnippet>316</a>
+<a href=#317 id=317 data-nosnippet>317</a>    <span class="doccomment">/// `--capture-frame-at SECS` (repeatable), `--capture-on-hitch[=N]`
+<a href=#318 id=318 data-nosnippet>318</a>    /// (past the start; `--capture-on-hitch-startup` for the first 2 s too,
+<a href=#319 id=319 data-nosnippet>319</a>    /// #1207) and `--capture-dir DIR`: frames for the frame debugger, as
+<a href=#320 id=320 data-nosnippet>320</a>    /// `.flintframe` folders (#1086). Shift+F2 captures one too
+<a href=#321 id=321 data-nosnippet>321</a>    </span><span class="attr">#[command(flatten)]
+<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">pub </span>frame_captures: <span class="kw">crate</span>::FrameCaptureArgs,
+<a href=#323 id=323 data-nosnippet>323</a>
+<a href=#324 id=324 data-nosnippet>324</a>    <span class="doccomment">/// `--record DIR` and `--record-fps N`: the window's frames as shown,
+<a href=#325 id=325 data-nosnippet>325</a>    /// written while the game plays without slowing it (#583)
+<a href=#326 id=326 data-nosnippet>326</a>    </span><span class="attr">#[command(flatten)]
+<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="kw">pub </span>record: <span class="kw">crate</span>::RecordArgs,
+<a href=#328 id=328 data-nosnippet>328</a>
+<a href=#329 id=329 data-nosnippet>329</a>    <span class="doccomment">/// `--trace FILE` (the engine's scopes, written at exit),
+<a href=#330 id=330 data-nosnippet>330</a>    /// `--trace-seconds SECS` (how far back; 0 the whole session) and
+<a href=#331 id=331 data-nosnippet>331</a>    /// `--trace-on-hitch[=N]`: Chrome trace-event JSON for Perfetto
+<a href=#332 id=332 data-nosnippet>332</a>    /// (#1097). Shift+F3 saves one mid-play
+<a href=#333 id=333 data-nosnippet>333</a>    </span><span class="attr">#[command(flatten)]
+<a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">pub </span>trace: <span class="kw">crate</span>::TraceArgs,
+<a href=#335 id=335 data-nosnippet>335</a>
+<a href=#336 id=336 data-nosnippet>336</a>    <span class="doccomment">/// `--load-report`: where each load's time went, a table a load
+<a href=#337 id=337 data-nosnippet>337</a>    /// (#1092). --perf prints it too
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="attr">#[command(flatten)]
+<a href=#339 id=339 data-nosnippet>339</a>    </span><span class="kw">pub </span>loads: <span class="kw">crate</span>::LoadReportArgs,
+<a href=#340 id=340 data-nosnippet>340</a>
+<a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// `--skip-pass LABEL` and `--repeat-pass LABEL:N`: cost a part of the
+<a href=#342 id=342 data-nosnippet>342</a>    /// frame on any GPU by taking it away or drawing it N times (#1317)
+<a href=#343 id=343 data-nosnippet>343</a>    </span><span class="attr">#[command(flatten)]
+<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">pub </span>pass_knobs: <span class="kw">crate</span>::PassKnobArgs,
+<a href=#345 id=345 data-nosnippet>345</a>
+<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// `--log-format text|json` and `--quiet`: how and how much the player
+<a href=#347 id=347 data-nosnippet>347</a>    /// says, which its binary's `main` hands `logging::init` (#716)
+<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="attr">#[command(flatten)]
+<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">pub </span>log: <span class="kw">crate</span>::logging::LogArgs,
+<a href=#350 id=350 data-nosnippet>350</a>}
+<a href=#351 id=351 data-nosnippet>351</a>
+<a href=#352 id=352 data-nosnippet>352</a><span class="doccomment">/// `flint-player`'s command line: [`PlayerArgs`] and `--bundle`, the one
+<a href=#353 id=353 data-nosnippet>353</a>/// flag `flint play` hasn't (a bundle is what a shipped game plays).
+<a href=#354 id=354 data-nosnippet>354</a></span><span class="attr">#[derive(clap::Parser, Clone, Debug)]
+<a href=#355 id=355 data-nosnippet>355</a>#[command(name = <span class="string">"flint-player"</span>)]
+<a href=#356 id=356 data-nosnippet>356</a>#[command(about = <span class="string">"Flint game player - run scenes with physics and first-person controls"</span>)]
+<a href=#357 id=357 data-nosnippet>357</a>#[command(after_help = flint_core::env::help_section(<span class="kw-2">&amp;</span>flint_core::env::PLAYER_GROUPS))]
+<a href=#358 id=358 data-nosnippet>358</a></span><span class="kw">pub struct </span>PlayerCli {
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="doccomment">/// Play a game bundle made by `flint bundle` (#98) instead of the disk.
+<a href=#360 id=360 data-nosnippet>360</a>    /// Every read goes to its files; the scene is the bundle's start scene,
+<a href=#361 id=361 data-nosnippet>361</a>    /// or a path inside the bundle when one is named. Its late bundles
+<a href=#362 id=362 data-nosnippet>362</a>    /// (audio) beside it are added a second after start, the way the web
+<a href=#363 id=363 data-nosnippet>363</a>    /// player adds them
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>bundle: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#366 id=366 data-nosnippet>366</a>
+<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// With --list-keys: the table as JSON
+<a href=#368 id=368 data-nosnippet>368</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"list_keys"</span>)]
+<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub </span>json: bool,
+<a href=#370 id=370 data-nosnippet>370</a>
+<a href=#371 id=371 data-nosnippet>371</a>    <span class="attr">#[command(flatten)]
+<a href=#372 id=372 data-nosnippet>372</a>    </span><span class="kw">pub </span>args: PlayerArgs,
+<a href=#373 id=373 data-nosnippet>373</a>}
+<a href=#374 id=374 data-nosnippet>374</a>
+<a href=#375 id=375 data-nosnippet>375</a><span class="kw">impl </span>PlayerCli {
+<a href=#376 id=376 data-nosnippet>376</a>    <span class="doccomment">/// Play what the command line names, from a bundle or the disk.
+<a href=#377 id=377 data-nosnippet>377</a>    </span><span class="kw">pub fn </span>run(<span class="kw-2">mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#378 id=378 data-nosnippet>378</a>        <span class="self">self</span>.args.json = <span class="self">self</span>.json;
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">match </span><span class="self">self</span>.bundle {
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="prelude-val">Some</span>(bundle) =&gt; launch_bundle(<span class="self">self</span>.args, <span class="kw-2">&amp;</span>bundle),
+<a href=#381 id=381 data-nosnippet>381</a>            <span class="prelude-val">None </span>=&gt; launch(<span class="self">self</span>.args),
+<a href=#382 id=382 data-nosnippet>382</a>        }
+<a href=#383 id=383 data-nosnippet>383</a>    }
+<a href=#384 id=384 data-nosnippet>384</a>}
+<a href=#385 id=385 data-nosnippet>385</a>
+<a href=#386 id=386 data-nosnippet>386</a><span class="doccomment">/// A `--style` word whose syntax is checked at once. An unknown name gets
+<a href=#387 id=387 data-nosnippet>387</a>/// through: it may be a user style the scene's `styles/` registers (#274),
+<a href=#388 id=388 data-nosnippet>388</a>/// checked once those are loaded.
+<a href=#389 id=389 data-nosnippet>389</a></span><span class="kw">fn </span>parse_style_word(s: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;String, String&gt; {
+<a href=#390 id=390 data-nosnippet>390</a>    <span class="kw">crate</span>::play_options::check_style_word(s).map(|()| s.to_string())
+<a href=#391 id=391 data-nosnippet>391</a>}
+<a href=#392 id=392 data-nosnippet>392</a>
+<a href=#393 id=393 data-nosnippet>393</a><span class="doccomment">/// Play a scene from the disk: the flags' early switches (`--list-gpus`,
+<a href=#394 id=394 data-nosnippet>394</a>/// `--gpu`, `--no-hot-reload`), then [`PlayerArgs::prepare`], then the
+<a href=#395 id=395 data-nosnippet>395</a>/// event loop. A failed start, a screenshot that never reached the disk, a
+<a href=#396 id=396 data-nosnippet>396</a>/// script error under `--strict-scripts` or a hitch gate exits non-zero.
+<a href=#397 id=397 data-nosnippet>397</a></span><span class="kw">pub fn </span>launch(args: PlayerArgs) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#398 id=398 data-nosnippet>398</a>    start(args, <span class="prelude-val">None</span>)
+<a href=#399 id=399 data-nosnippet>399</a>}
+<a href=#400 id=400 data-nosnippet>400</a>
+<a href=#401 id=401 data-nosnippet>401</a><span class="doccomment">/// [`launch`] with every read served from a game bundle (`flint bundle`):
+<a href=#402 id=402 data-nosnippet>402</a>/// its start scene and schema list fill in what the flags left out.
+<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">pub fn </span>launch_bundle(args: PlayerArgs, bundle: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#404 id=404 data-nosnippet>404</a>    start(args, <span class="prelude-val">Some</span>(bundle))
+<a href=#405 id=405 data-nosnippet>405</a>}
+<a href=#406 id=406 data-nosnippet>406</a>
+<a href=#407 id=407 data-nosnippet>407</a><span class="doccomment">/// A `PlayerApp` built from the flags and its scene, before its window:
+<a href=#408 id=408 data-nosnippet>408</a>/// what [`launch`] runs. A test reads it to see what either entry point
+<a href=#409 id=409 data-nosnippet>409</a>/// would play.
+<a href=#410 id=410 data-nosnippet>410</a></span><span class="kw">pub struct </span>Prepared {
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">pub </span>app: PlayerApp,
+<a href=#412 id=412 data-nosnippet>412</a>    <span class="doccomment">/// The bundle's files and its late bundles' paths, added a few
+<a href=#413 id=413 data-nosnippet>413</a>    /// seconds after start
+<a href=#414 id=414 data-nosnippet>414</a>    </span>late_bundles: <span class="prelude-ty">Option</span>&lt;(vfs::MemorySource, Vec&lt;PathBuf&gt;)&gt;,
+<a href=#415 id=415 data-nosnippet>415</a>}
+<a href=#416 id=416 data-nosnippet>416</a>
+<a href=#417 id=417 data-nosnippet>417</a><span class="kw">fn </span>start(args: PlayerArgs, bundle: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Path&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">let </span>began = web_time::Instant::now();
+<a href=#419 id=419 data-nosnippet>419</a>    <span class="kw">if </span>args.list_gpus {
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="kw">let </span>adapters = flint_render::list_adapters();
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">if </span>adapters.is_empty() {
+<a href=#422 id=422 data-nosnippet>422</a>            <span class="macro">tracing::warn!</span>(target: <span class="string">"player"</span>, <span class="string">"No GPU adapters found: {}"</span>, flint_render::no_adapter_hint());
+<a href=#423 id=423 data-nosnippet>423</a>        }
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="comment">// The answer to --list-gpus: stdout, where a caller reads it
+<a href=#425 id=425 data-nosnippet>425</a>        </span><span class="kw">for </span>a <span class="kw">in </span>adapters {
+<a href=#426 id=426 data-nosnippet>426</a>            <span class="macro">println!</span>(<span class="string">"{a}"</span>);
+<a href=#427 id=427 data-nosnippet>427</a>        }
+<a href=#428 id=428 data-nosnippet>428</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#429 id=429 data-nosnippet>429</a>    }
+<a href=#430 id=430 data-nosnippet>430</a>    flint_render::set_gpu_override(args.gpu.clone());
+<a href=#431 id=431 data-nosnippet>431</a>    <span class="kw">if </span>args.no_hot_reload {
+<a href=#432 id=432 data-nosnippet>432</a>        flint_core::file_watch::disable();
+<a href=#433 id=433 data-nosnippet>433</a>    }
+<a href=#434 id=434 data-nosnippet>434</a>
+<a href=#435 id=435 data-nosnippet>435</a>    <span class="kw">if </span>args.list_keys {
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">let </span>json = args.json;
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="kw">let </span>Prepared { <span class="kw-2">mut </span>app, .. } = args.prepare(bundle)<span class="question-mark">?</span>;
+<a href=#438 id=438 data-nosnippet>438</a>        <span class="kw">let </span>table = app.list_debug_keys();
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">if </span>json {
+<a href=#440 id=440 data-nosnippet>440</a>            <span class="macro">println!</span>(<span class="string">"{}"</span>, serde_json::to_string_pretty(<span class="kw-2">&amp;</span>table)<span class="question-mark">?</span>);
+<a href=#441 id=441 data-nosnippet>441</a>        } <span class="kw">else </span>{
+<a href=#442 id=442 data-nosnippet>442</a>            <span class="macro">print!</span>(<span class="string">"{}"</span>, table.text());
+<a href=#443 id=443 data-nosnippet>443</a>        }
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(());
+<a href=#445 id=445 data-nosnippet>445</a>    }
+<a href=#446 id=446 data-nosnippet>446</a>
+<a href=#447 id=447 data-nosnippet>447</a>    <span class="comment">// The start-up's load report (#1092), from here to the first frame on
+<a href=#448 id=448 data-nosnippet>448</a>    // screen; its name is the scene's, once it is up
+<a href=#449 id=449 data-nosnippet>449</a>    </span><span class="kw">if </span>args.loads.wanted(args.perf) {
+<a href=#450 id=450 data-nosnippet>450</a>        flint_core::load_report::begin_at(LoadKind::Start, <span class="string">""</span>, began);
+<a href=#451 id=451 data-nosnippet>451</a>    }
+<a href=#452 id=452 data-nosnippet>452</a>    <span class="kw">let </span>Prepared {
+<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw-2">mut </span>app,
+<a href=#454 id=454 data-nosnippet>454</a>        late_bundles,
+<a href=#455 id=455 data-nosnippet>455</a>    } = args.prepare(bundle)<span class="question-mark">?</span>;
+<a href=#456 id=456 data-nosnippet>456</a>
+<a href=#457 id=457 data-nosnippet>457</a>    <span class="comment">// The controls are said from the scene's own bindings once they are
+<a href=#458 id=458 data-nosnippet>458</a>    // loaded (`PlayerApp::say_controls`, #716), not as a fixed banner here
+<a href=#459 id=459 data-nosnippet>459</a>    </span><span class="kw">let </span>event_loop = load_report::timed(Stage::Window, String::new, EventLoop::new)<span class="question-mark">?</span>;
+<a href=#460 id=460 data-nosnippet>460</a>    event_loop.set_control_flow(ControlFlow::Poll);
+<a href=#461 id=461 data-nosnippet>461</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((source, late)) = late_bundles {
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="kw">if </span>!late.is_empty() {
+<a href=#463 id=463 data-nosnippet>463</a>            add_late_bundles_soon(source, late);
+<a href=#464 id=464 data-nosnippet>464</a>        }
+<a href=#465 id=465 data-nosnippet>465</a>    }
+<a href=#466 id=466 data-nosnippet>466</a>
+<a href=#467 id=467 data-nosnippet>467</a>    app.awaiting_window();
+<a href=#468 id=468 data-nosnippet>468</a>    event_loop.run_app(<span class="kw-2">&amp;mut </span>app)<span class="question-mark">?</span>;
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="comment">// A failed start or a screenshot that never reached the disk exits
+<a href=#470 id=470 data-nosnippet>470</a>    // non-zero, never as a clean run (#639), as does a script error under
+<a href=#471 id=471 data-nosnippet>471</a>    // --strict-scripts (#693) or a hitch gate (#1079).
+<a href=#472 id=472 data-nosnippet>472</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(failure) = app.run_failure() {
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="macro">anyhow::bail!</span>(failure);
+<a href=#474 id=474 data-nosnippet>474</a>    }
+<a href=#475 id=475 data-nosnippet>475</a>    <span class="prelude-val">Ok</span>(())
+<a href=#476 id=476 data-nosnippet>476</a>}
+<a href=#477 id=477 data-nosnippet>477</a>
+<a href=#478 id=478 data-nosnippet>478</a><span class="kw">impl </span>PlayerArgs {
+<a href=#479 id=479 data-nosnippet>479</a>    <span class="doccomment">/// The flags' [`PlayOptions`](crate::PlayOptions): what they mean once
+<a href=#480 id=480 data-nosnippet>480</a>    /// read, the same struct the web's query and Android's profile build
+<a href=#481 id=481 data-nosnippet>481</a>    /// (#1142). A value that doesn't read is refused, naming its flag.
+<a href=#482 id=482 data-nosnippet>482</a>    </span><span class="kw">pub fn </span>options(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">crate</span>::PlayOptions&gt; {
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">let </span><span class="kw-2">mut </span>options = <span class="kw">crate</span>::PlayOptions {
+<a href=#484 id=484 data-nosnippet>484</a>            msaa: <span class="self">self</span>.msaa,
+<a href=#485 id=485 data-nosnippet>485</a>            styles: <span class="self">self</span>.styles.clone(),
+<a href=#486 id=486 data-nosnippet>486</a>            look: <span class="self">self</span>.look.clone(),
+<a href=#487 id=487 data-nosnippet>487</a>            style_time: <span class="self">self</span>.style_time,
+<a href=#488 id=488 data-nosnippet>488</a>            motion_hold: <span class="self">self</span>.motion_hold,
+<a href=#489 id=489 data-nosnippet>489</a>            touch_device: <span class="self">self</span>.touch_device,
+<a href=#490 id=490 data-nosnippet>490</a>            pixels_per_point: <span class="self">self</span>.pixels_per_point,
+<a href=#491 id=491 data-nosnippet>491</a>            strict_scripts: <span class="self">self</span>.strict_scripts,
+<a href=#492 id=492 data-nosnippet>492</a>            procgen_defer: <span class="self">self</span>.procgen_defer,
+<a href=#493 id=493 data-nosnippet>493</a>            save_dir: <span class="self">self</span>.save_dir.clone(),
+<a href=#494 id=494 data-nosnippet>494</a>            pass_knobs: <span class="self">self</span>.pass_knobs.knobs()<span class="question-mark">?</span>,
+<a href=#495 id=495 data-nosnippet>495</a>            frame_step: <span class="self">self</span>.frame_step,
+<a href=#496 id=496 data-nosnippet>496</a>            seed: <span class="self">self</span>.seed,
+<a href=#497 id=497 data-nosnippet>497</a>            perf: <span class="self">self</span>.perf.then_some(<span class="bool-val">true</span>),
+<a href=#498 id=498 data-nosnippet>498</a>            ..Default::default()
+<a href=#499 id=499 data-nosnippet>499</a>        };
+<a href=#500 id=500 data-nosnippet>500</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(value) = <span class="kw-2">&amp;</span><span class="self">self</span>.render_scale {
+<a href=#501 id=501 data-nosnippet>501</a>            options
+<a href=#502 id=502 data-nosnippet>502</a>                .read_render_scale(<span class="kw">crate</span>::RenderScaleSetting::default(), value)
+<a href=#503 id=503 data-nosnippet>503</a>                .map_err(|e| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--render-scale {e}"</span>))<span class="question-mark">?</span>;
+<a href=#504 id=504 data-nosnippet>504</a>        }
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(quality) = <span class="kw-2">&amp;</span><span class="self">self</span>.quality {
+<a href=#506 id=506 data-nosnippet>506</a>            <span class="comment">// Refuse a typo here rather than run with a setting silently dropped.
+<a href=#507 id=507 data-nosnippet>507</a>            </span>options
+<a href=#508 id=508 data-nosnippet>508</a>                .read_quality(quality)
+<a href=#509 id=509 data-nosnippet>509</a>                .map_err(|e| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--quality: {e}"</span>))<span class="question-mark">?</span>;
+<a href=#510 id=510 data-nosnippet>510</a>        }
+<a href=#511 id=511 data-nosnippet>511</a>        options
+<a href=#512 id=512 data-nosnippet>512</a>            .read_touch_controls(<span class="kw-2">&amp;</span><span class="self">self</span>.touch_controls)
+<a href=#513 id=513 data-nosnippet>513</a>            .map_err(|e| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--touch-controls: {e}"</span>))<span class="question-mark">?</span>;
+<a href=#514 id=514 data-nosnippet>514</a>        options.safe_area = <span class="self">self</span>.safe_area.as_deref().map(parse_safe_area).transpose()<span class="question-mark">?</span>;
+<a href=#515 id=515 data-nosnippet>515</a>        <span class="prelude-val">Ok</span>(options)
+<a href=#516 id=516 data-nosnippet>516</a>    }
+<a href=#517 id=517 data-nosnippet>517</a>
+<a href=#518 id=518 data-nosnippet>518</a>    <span class="doccomment">/// Everything before the window: the bundle (if any), the scene (the
+<a href=#519 id=519 data-nosnippet>519</a>    /// project's default when none is named), its schemas through the one
+<a href=#520 id=520 data-nosnippet>520</a>    /// resolver (ADR 0114), its user styles and the `--style` and `--look`
+<a href=#521 id=521 data-nosnippet>521</a>    /// words checked against them, the scene loaded and settled, and a
+<a href=#522 id=522 data-nosnippet>522</a>    /// `PlayerApp` with every flag and the scene's settings applied
+<a href=#523 id=523 data-nosnippet>523</a>    /// (`apply_scene_settings`: lighting, shadows, user styles, post).
+<a href=#524 id=524 data-nosnippet>524</a>    /// Refuses a bad flag value here, before any window opens.
+<a href=#525 id=525 data-nosnippet>525</a>    </span><span class="kw">pub fn </span>prepare(<span class="kw-2">mut </span><span class="self">self</span>, bundle: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Path&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Prepared&gt; {
+<a href=#526 id=526 data-nosnippet>526</a>        <span class="kw">let </span>late_bundles = <span class="kw">match </span>bundle {
+<a href=#527 id=527 data-nosnippet>527</a>            <span class="prelude-val">Some</span>(path) =&gt; <span class="prelude-val">Some</span>(open_bundle(path, <span class="kw-2">&amp;mut </span><span class="self">self</span>)<span class="question-mark">?</span>),
+<a href=#528 id=528 data-nosnippet>528</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#529 id=529 data-nosnippet>529</a>        };
+<a href=#530 id=530 data-nosnippet>530</a>        <span class="kw">let </span>args = <span class="self">self</span>;
+<a href=#531 id=531 data-nosnippet>531</a>        <span class="kw">let </span>from_bundle = bundle.is_some();
+<a href=#532 id=532 data-nosnippet>532</a>
+<a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">let </span>scene = resolve_scene(args.scene.clone())<span class="question-mark">?</span>;
+<a href=#534 id=534 data-nosnippet>534</a>        <span class="comment">// Schemas, styles, the scene parsed and settled: the load's first
+<a href=#535 id=535 data-nosnippet>535</a>        // stage (#1092), a frame note no frame hears
+<a href=#536 id=536 data-nosnippet>536</a>        </span><span class="kw">let </span>read = flint_core::frame_notes::begin(NoteKind::SceneRead, || scene.clone());
+<a href=#537 id=537 data-nosnippet>537</a>        <span class="comment">// The one resolver (ADR 0114): --schemas, else the manifest, else
+<a href=#538 id=538 data-nosnippet>538</a>        // discovery. A bundle settled its list when it was packed
+<a href=#539 id=539 data-nosnippet>539</a>        // (`args.schemas` holds it by now), plus what lies beside the scene.
+<a href=#540 id=540 data-nosnippet>540</a>        </span><span class="kw">let </span>scene_path = Path::new(<span class="kw-2">&amp;</span>scene);
+<a href=#541 id=541 data-nosnippet>541</a>        <span class="kw">let </span>(registry, schema_dirs) = <span class="kw">if </span>from_bundle {
+<a href=#542 id=542 data-nosnippet>542</a>            <span class="kw">let </span>dirs = flint_core::project::host_schema_dirs(<span class="kw-2">&amp;</span>args.schemas, <span class="prelude-val">Some</span>(scene_path));
+<a href=#543 id=543 data-nosnippet>543</a>            <span class="kw">let </span>registry = SchemaRegistry::load_from_directories(<span class="kw-2">&amp;</span>dirs.dirs)
+<a href=#544 id=544 data-nosnippet>544</a>                .context(<span class="string">"Failed to load schemas"</span>)<span class="question-mark">?</span>;
+<a href=#545 id=545 data-nosnippet>545</a>            (registry, dirs)
+<a href=#546 id=546 data-nosnippet>546</a>        } <span class="kw">else </span>{
+<a href=#547 id=547 data-nosnippet>547</a>            <span class="kw">match </span>SchemaRegistry::resolve(<span class="prelude-val">Some</span>(scene_path), <span class="kw-2">&amp;</span>args.schemas) {
+<a href=#548 id=548 data-nosnippet>548</a>                <span class="prelude-val">Ok</span>(loaded) =&gt; loaded,
+<a href=#549 id=549 data-nosnippet>549</a>                <span class="comment">// Says which directory and who named it: nothing to add
+<a href=#550 id=550 data-nosnippet>550</a>                </span><span class="prelude-val">Err</span>(flint_core::FlintError::SchemaDirs(e)) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(e.into()),
+<a href=#551 id=551 data-nosnippet>551</a>                <span class="prelude-val">Err</span>(e) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(e).context(<span class="string">"Failed to load schemas"</span>),
+<a href=#552 id=552 data-nosnippet>552</a>            }
+<a href=#553 id=553 data-nosnippet>553</a>        };
+<a href=#554 id=554 data-nosnippet>554</a>        <span class="comment">// TEMPORARY, for one release (ADR 0114 decision 3, #765)
+<a href=#555 id=555 data-nosnippet>555</a>        </span><span class="kw">for </span>warning <span class="kw">in </span>schema_dirs.dropped_warnings() {
+<a href=#556 id=556 data-nosnippet>556</a>            <span class="macro">tracing::warn!</span>(target: <span class="string">"load"</span>, <span class="string">"{warning}"</span>);
+<a href=#557 id=557 data-nosnippet>557</a>        }
+<a href=#558 id=558 data-nosnippet>558</a>        <span class="comment">// A package the project lists that this build left out (#1335):
+<a href=#559 id=559 data-nosnippet>559</a>        // its scenes would play without it, so stop and name `flint build`
+<a href=#560 id=560 data-nosnippet>560</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(unbuilt) = <span class="kw">crate</span>::packages::unbuilt(
+<a href=#561 id=561 data-nosnippet>561</a>            <span class="kw-2">&amp;</span>schema_dirs,
+<a href=#562 id=562 data-nosnippet>562</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::packages::this_binary(),
+<a href=#563 id=563 data-nosnippet>563</a>            <span class="kw">crate</span>::packages::lacks,
+<a href=#564 id=564 data-nosnippet>564</a>        ) {
+<a href=#565 id=565 data-nosnippet>565</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(unbuilt.into());
+<a href=#566 id=566 data-nosnippet>566</a>        }
+<a href=#567 id=567 data-nosnippet>567</a>        <span class="kw">if </span>schema_dirs.dirs.is_empty() {
+<a href=#568 id=568 data-nosnippet>568</a>            <span class="comment">// The log is stderr: stdout is what a command answers with (#710)
+<a href=#569 id=569 data-nosnippet>569</a>            </span><span class="macro">tracing::warn!</span>(target: <span class="string">"load"</span>, <span class="string">"No schemas directories found"</span>);
+<a href=#570 id=570 data-nosnippet>570</a>        }
+<a href=#571 id=571 data-nosnippet>571</a>
+<a href=#572 id=572 data-nosnippet>572</a>        <span class="comment">// --style words and --look, checked once the scene's own styles
+<a href=#573 id=573 data-nosnippet>573</a>        // are registered (a user style is known only then, #274) so a typo
+<a href=#574 id=574 data-nosnippet>574</a>        // stops here. They are loaded again, harmlessly, with the scene.
+<a href=#575 id=575 data-nosnippet>575</a>        </span><span class="kw">let </span>styles = <span class="kw">if </span>!args.styles.is_empty() || args.look.is_some() {
+<a href=#576 id=576 data-nosnippet>576</a>            <span class="kw">crate</span>::load_user_styles(<span class="kw-2">&amp;</span>scene)
+<a href=#577 id=577 data-nosnippet>577</a>        } <span class="kw">else </span>{
+<a href=#578 id=578 data-nosnippet>578</a>            flint_render::stylize::StyleRegistry::new()
+<a href=#579 id=579 data-nosnippet>579</a>        };
+<a href=#580 id=580 data-nosnippet>580</a>        flint_render::stylize::check_style_specs(<span class="kw-2">&amp;</span>args.styles, <span class="kw-2">&amp;</span>styles)
+<a href=#581 id=581 data-nosnippet>581</a>            .map_err(anyhow::Error::msg)<span class="question-mark">?</span>;
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = <span class="kw-2">&amp;</span>args.look {
+<a href=#583 id=583 data-nosnippet>583</a>            <span class="kw">let </span>look = flint_render::look::find(name, <span class="kw-2">&amp;</span>scene)
+<a href=#584 id=584 data-nosnippet>584</a>                .map_err(|e| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--look: {e}"</span>))<span class="question-mark">?</span>;
+<a href=#585 id=585 data-nosnippet>585</a>            <span class="macro">tracing::info!</span>(target: <span class="string">"player"</span>, <span class="string">"Look: {} ({})"</span>, look.name, look.source);
+<a href=#586 id=586 data-nosnippet>586</a>        }
+<a href=#587 id=587 data-nosnippet>587</a>        <span class="comment">// What the flags the web and Android share mean, each value read
+<a href=#588 id=588 data-nosnippet>588</a>        // and a bad one refused here (#1142)
+<a href=#589 id=589 data-nosnippet>589</a>        </span><span class="kw">let </span>options = args.options()<span class="question-mark">?</span>;
+<a href=#590 id=590 data-nosnippet>590</a>        <span class="kw">let </span>compare = args.compare.as_deref().map(parse_compare).transpose()<span class="question-mark">?</span>;
+<a href=#591 id=591 data-nosnippet>591</a>        <span class="kw">let </span>input_script = args
+<a href=#592 id=592 data-nosnippet>592</a>            .input_script
+<a href=#593 id=593 data-nosnippet>593</a>            .as_deref()
+<a href=#594 id=594 data-nosnippet>594</a>            .map(<span class="kw">crate</span>::InputScript::load)
+<a href=#595 id=595 data-nosnippet>595</a>            .transpose()<span class="question-mark">?</span>;
+<a href=#596 id=596 data-nosnippet>596</a>        <span class="comment">// Expression sources before the scene, so a bad timeline or a taken
+<a href=#597 id=597 data-nosnippet>597</a>        // port fails before anything loads
+<a href=#598 id=598 data-nosnippet>598</a>        </span><span class="kw">let </span>expression_feed = <span class="kw">crate</span>::ExpressionFeed::open(
+<a href=#599 id=599 data-nosnippet>599</a>            args.expression_timeline.as_deref(),
+<a href=#600 id=600 data-nosnippet>600</a>            args.expression_listen.as_deref(),
+<a href=#601 id=601 data-nosnippet>601</a>        )<span class="question-mark">?</span>;
+<a href=#602 id=602 data-nosnippet>602</a>        <span class="comment">// The live world's socket and file (#713), as early, for the same reason
+<a href=#603 id=603 data-nosnippet>603</a>        </span><span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#604 id=604 data-nosnippet>604</a>        </span><span class="kw">let </span>inspect = args
+<a href=#605 id=605 data-nosnippet>605</a>            .inspect_listen
+<a href=#606 id=606 data-nosnippet>606</a>            .as_deref()
+<a href=#607 id=607 data-nosnippet>607</a>            .map(<span class="kw">crate</span>::InspectListener::bind)
+<a href=#608 id=608 data-nosnippet>608</a>            .transpose()<span class="question-mark">?</span>;
+<a href=#609 id=609 data-nosnippet>609</a>        <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#610 id=610 data-nosnippet>610</a>        </span><span class="kw">let </span>world_dump = <span class="kw">match </span><span class="kw-2">&amp;</span>args.dump_world {
+<a href=#611 id=611 data-nosnippet>611</a>            <span class="prelude-val">Some</span>(path) =&gt; {
+<a href=#612 id=612 data-nosnippet>612</a>                <span class="kw">let </span>at = <span class="kw">if </span>args.dump_world_at.is_empty() {
+<a href=#613 id=613 data-nosnippet>613</a>                    <span class="macro">vec!</span>[args.exit_after.unwrap_or(<span class="number">0.0</span>)]
+<a href=#614 id=614 data-nosnippet>614</a>                } <span class="kw">else </span>{
+<a href=#615 id=615 data-nosnippet>615</a>                    args.dump_world_at.clone()
+<a href=#616 id=616 data-nosnippet>616</a>                };
+<a href=#617 id=617 data-nosnippet>617</a>                <span class="prelude-val">Some</span>(<span class="kw">crate</span>::WorldDump::new(path.clone(), at, <span class="kw-2">&amp;</span>args.dump_query)<span class="question-mark">?</span>)
+<a href=#618 id=618 data-nosnippet>618</a>            }
+<a href=#619 id=619 data-nosnippet>619</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#620 id=620 data-nosnippet>620</a>        };
+<a href=#621 id=621 data-nosnippet>621</a>
+<a href=#622 id=622 data-nosnippet>622</a>        <span class="attr">#[cfg_attr(not(feature = <span class="string">"living"</span>), allow(unused_mut))]
+<a href=#623 id=623 data-nosnippet>623</a>        </span><span class="kw">let </span>(world, <span class="kw-2">mut </span>scene_file) =
+<a href=#624 id=624 data-nosnippet>624</a>            load_scene(<span class="kw-2">&amp;</span>scene, <span class="kw-2">&amp;</span>registry).with_context(|| flint_scene::load_failed(<span class="kw-2">&amp;</span>scene))<span class="question-mark">?</span>;
+<a href=#625 id=625 data-nosnippet>625</a>        <span class="comment">// Living props' tables: checked, and the preset [wooze] names filled in (#686)
+<a href=#626 id=626 data-nosnippet>626</a>        </span><span class="attr">#[cfg(feature = <span class="string">"living"</span>)]
+<a href=#627 id=627 data-nosnippet>627</a>        </span>flint_procgen::settle_scene(<span class="kw-2">&amp;mut </span>scene_file, scene_path)
+<a href=#628 id=628 data-nosnippet>628</a>            .with_context(|| flint_scene::load_failed(scene_path))<span class="question-mark">?</span>;
+<a href=#629 id=629 data-nosnippet>629</a>        drop(read);
+<a href=#630 id=630 data-nosnippet>630</a>        <span class="comment">// The scene's name and size are said with what it loaded, once it
+<a href=#631 id=631 data-nosnippet>631</a>        // is up (`enter_scene`'s summary). On stderr, so `--list-keys
+<a href=#632 id=632 data-nosnippet>632</a>        // --json`'s stdout is the table alone
+<a href=#633 id=633 data-nosnippet>633</a>        </span><span class="macro">tracing::debug!</span>(
+<a href=#634 id=634 data-nosnippet>634</a>            target: <span class="string">"load"</span>,
+<a href=#635 id=635 data-nosnippet>635</a>            <span class="string">"Parsed scene '{}': {} entities"</span>,
+<a href=#636 id=636 data-nosnippet>636</a>            scene_file.scene.name,
+<a href=#637 id=637 data-nosnippet>637</a>            world.entity_count()
+<a href=#638 id=638 data-nosnippet>638</a>        );
+<a href=#639 id=639 data-nosnippet>639</a>
+<a href=#640 id=640 data-nosnippet>640</a>        <span class="kw">let </span><span class="kw-2">mut </span>app = PlayerApp::new(
+<a href=#641 id=641 data-nosnippet>641</a>            world,
+<a href=#642 id=642 data-nosnippet>642</a>            scene,
+<a href=#643 id=643 data-nosnippet>643</a>            args.fullscreen,
+<a href=#644 id=644 data-nosnippet>644</a>            args.input_config.clone(),
+<a href=#645 id=645 data-nosnippet>645</a>            scene_file.scene.input_config.clone(),
+<a href=#646 id=646 data-nosnippet>646</a>        );
+<a href=#647 id=647 data-nosnippet>647</a>        <span class="comment">// Msaa, render scale, quality, styles, touch, frame step and seed,
+<a href=#648 id=648 data-nosnippet>648</a>        // perf...: what the web and Android set through the same call
+<a href=#649 id=649 data-nosnippet>649</a>        </span>options.apply(<span class="kw-2">&amp;mut </span>app);
+<a href=#650 id=650 data-nosnippet>650</a>        <span class="comment">// What only the desktop has: a window, sockets and files
+<a href=#651 id=651 data-nosnippet>651</a>        </span><span class="kw">let </span>launch = <span class="kw-2">&amp;mut </span>app.launch;
+<a href=#652 id=652 data-nosnippet>652</a>        <span class="comment">// A bundle's files aren't on the disk: nothing to key a disk cache by.
+<a href=#653 id=653 data-nosnippet>653</a>        </span>launch.procgen_disk_cache = !from_bundle;
+<a href=#654 id=654 data-nosnippet>654</a>        launch.scene_file_writable = !from_bundle;
+<a href=#655 id=655 data-nosnippet>655</a>        launch.window_size = args.window.size();
+<a href=#656 id=656 data-nosnippet>656</a>        launch.window_options = args.window.clone();
+<a href=#657 id=657 data-nosnippet>657</a>        <span class="comment">// How the window presents (#1149): over FLINT_VSYNC and friends
+<a href=#658 id=658 data-nosnippet>658</a>        </span>args.present.apply(launch);
+<a href=#659 id=659 data-nosnippet>659</a>        launch.expression_feed = expression_feed;
+<a href=#660 id=660 data-nosnippet>660</a>        <span class="attr">#[cfg(not(target_arch = <span class="string">"wasm32"</span>))]
+<a href=#661 id=661 data-nosnippet>661</a>        </span>{
+<a href=#662 id=662 data-nosnippet>662</a>            launch.inspect = inspect;
+<a href=#663 id=663 data-nosnippet>663</a>            launch.world_dump = world_dump;
+<a href=#664 id=664 data-nosnippet>664</a>        }
+<a href=#665 id=665 data-nosnippet>665</a>        args.hitches.apply(<span class="kw-2">&amp;mut </span>app)<span class="question-mark">?</span>;
+<a href=#666 id=666 data-nosnippet>666</a>        args.perf_report.apply(<span class="kw-2">&amp;mut </span>app, args.exit_after)<span class="question-mark">?</span>;
+<a href=#667 id=667 data-nosnippet>667</a>        args.frame_captures.apply(<span class="kw-2">&amp;mut </span>app)<span class="question-mark">?</span>;
+<a href=#668 id=668 data-nosnippet>668</a>        args.record.apply(<span class="kw-2">&amp;mut </span>app)<span class="question-mark">?</span>;
+<a href=#669 id=669 data-nosnippet>669</a>        args.trace.apply(<span class="kw-2">&amp;mut </span>app)<span class="question-mark">?</span>;
+<a href=#670 id=670 data-nosnippet>670</a>        args.loads.apply(<span class="kw-2">&amp;mut </span>app, args.perf);
+<a href=#671 id=671 data-nosnippet>671</a>        <span class="comment">// Skybox, ambient, shading levers, shadows, default lights, camera,
+<a href=#672 id=672 data-nosnippet>672</a>        // user styles and post from the scene file, as every host and
+<a href=#673 id=673 data-nosnippet>673</a>        // transition take them (#723)
+<a href=#674 id=674 data-nosnippet>674</a>        </span>app.apply_scene_settings(<span class="kw-2">&amp;</span>scene_file);
+<a href=#675 id=675 data-nosnippet>675</a>
+<a href=#676 id=676 data-nosnippet>676</a>        app.capture = <span class="kw">crate</span>::CaptureConfig::new(
+<a href=#677 id=677 data-nosnippet>677</a>            args.screenshot.map(PathBuf::from),
+<a href=#678 id=678 data-nosnippet>678</a>            args.screenshot_at,
+<a href=#679 id=679 data-nosnippet>679</a>            args.screenshot_every,
+<a href=#680 id=680 data-nosnippet>680</a>            args.exit_after,
+<a href=#681 id=681 data-nosnippet>681</a>        );
+<a href=#682 id=682 data-nosnippet>682</a>        app.capture.input_script = input_script;
+<a href=#683 id=683 data-nosnippet>683</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(view) = args.stats {
+<a href=#684 id=684 data-nosnippet>684</a>            app.capture.show_stats = <span class="bool-val">true</span>;
+<a href=#685 id=685 data-nosnippet>685</a>            app.capture.stats_view = view;
+<a href=#686 id=686 data-nosnippet>686</a>        }
+<a href=#687 id=687 data-nosnippet>687</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>((a, b)) = compare {
+<a href=#688 id=688 data-nosnippet>688</a>            <span class="attr">#[cfg(feature = <span class="string">"living"</span>)]
+<a href=#689 id=689 data-nosnippet>689</a>            </span>app.compare_living_at_start(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, args.split);
+<a href=#690 id=690 data-nosnippet>690</a>            <span class="attr">#[cfg(not(feature = <span class="string">"living"</span>))]
+<a href=#691 id=691 data-nosnippet>691</a>            </span><span class="macro">tracing::warn!</span>(
+<a href=#692 id=692 data-nosnippet>692</a>                target: <span class="string">"player"</span>,
+<a href=#693 id=693 data-nosnippet>693</a>                <span class="string">"[living] --compare {a},{b}: this player is built without the `living` feature"
+<a href=#694 id=694 data-nosnippet>694</a>            </span>);
+<a href=#695 id=695 data-nosnippet>695</a>        }
+<a href=#696 id=696 data-nosnippet>696</a>
+<a href=#697 id=697 data-nosnippet>697</a>        <span class="comment">// The game's buses (#730), then the flags over them: each scales
+<a href=#698 id=698 data-nosnippet>698</a>        // the volume its bus starts at (`--music-volume 0` mutes it)
+<a href=#699 id=699 data-nosnippet>699</a>        </span>app.refresh_project();
+<a href=#700 id=700 data-nosnippet>700</a>        <span class="kw">for </span>(bus, scale) <span class="kw">in </span>[
+<a href=#701 id=701 data-nosnippet>701</a>            (flint_audio::Bus::MUSIC, args.music_volume),
+<a href=#702 id=702 data-nosnippet>702</a>            (flint_audio::Bus::SFX, args.sfx_volume),
+<a href=#703 id=703 data-nosnippet>703</a>        ] {
+<a href=#704 id=704 data-nosnippet>704</a>            <span class="kw">let </span>declared = app.audio.engine.bus_volume(bus).unwrap_or(<span class="number">1.0</span>);
+<a href=#705 id=705 data-nosnippet>705</a>            app.audio.set_bus_volume(bus, declared * scale);
+<a href=#706 id=706 data-nosnippet>706</a>        }
+<a href=#707 id=707 data-nosnippet>707</a>
+<a href=#708 id=708 data-nosnippet>708</a>        <span class="comment">// The registry and its directories, kept for transitions and chunks
+<a href=#709 id=709 data-nosnippet>709</a>        </span>app.set_schemas(registry, schema_dirs);
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="prelude-val">Ok</span>(Prepared { app, late_bundles })
+<a href=#711 id=711 data-nosnippet>711</a>    }
+<a href=#712 id=712 data-nosnippet>712</a>}
+<a href=#713 id=713 data-nosnippet>713</a>
+<a href=#714 id=714 data-nosnippet>714</a><span class="doccomment">/// The scene named, or the project's default (ADR 0114) with a line
+<a href=#715 id=715 data-nosnippet>715</a>/// saying so, or an error that says what to pass.
+<a href=#716 id=716 data-nosnippet>716</a></span><span class="kw">fn </span>resolve_scene(scene: String) -&gt; <span class="prelude-ty">Result</span>&lt;String&gt; {
+<a href=#717 id=717 data-nosnippet>717</a>    <span class="kw">if </span>!scene.is_empty() {
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(scene);
+<a href=#719 id=719 data-nosnippet>719</a>    }
+<a href=#720 id=720 data-nosnippet>720</a>    <span class="kw">let </span>project = flint_core::project::Project::current()<span class="question-mark">?</span>;
+<a href=#721 id=721 data-nosnippet>721</a>    <span class="kw">let </span>default = flint_core::project::shown(<span class="kw-2">&amp;</span>project.default_scene()<span class="question-mark">?</span>);
+<a href=#722 id=722 data-nosnippet>722</a>    <span class="macro">tracing::info!</span>(
+<a href=#723 id=723 data-nosnippet>723</a>        target: <span class="string">"player"</span>,
+<a href=#724 id=724 data-nosnippet>724</a>        <span class="string">"Opening the project's default scene: {} (`[project] scene` in {})"</span>,
+<a href=#725 id=725 data-nosnippet>725</a>        default,
+<a href=#726 id=726 data-nosnippet>726</a>        flint_core::project::shown(<span class="kw-2">&amp;</span>project.manifest_path())
+<a href=#727 id=727 data-nosnippet>727</a>    );
+<a href=#728 id=728 data-nosnippet>728</a>    <span class="prelude-val">Ok</span>(default)
+<a href=#729 id=729 data-nosnippet>729</a>}
+<a href=#730 id=730 data-nosnippet>730</a>
+<a href=#731 id=731 data-nosnippet>731</a><span class="doccomment">/// `--safe-area L,T,R,B`: four insets in points, none negative
+<a href=#732 id=732 data-nosnippet>732</a></span><span class="kw">fn </span>parse_safe_area(spec: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;[f32; <span class="number">4</span>]&gt; {
+<a href=#733 id=733 data-nosnippet>733</a>    <span class="kw">let </span>sides: Vec&lt;f32&gt; = spec
+<a href=#734 id=734 data-nosnippet>734</a>        .split(<span class="string">','</span>)
+<a href=#735 id=735 data-nosnippet>735</a>        .map(|v| v.trim().parse::&lt;f32&gt;())
+<a href=#736 id=736 data-nosnippet>736</a>        .collect::&lt;<span class="prelude-ty">Result</span>&lt;<span class="kw">_</span>, <span class="kw">_</span>&gt;&gt;()
+<a href=#737 id=737 data-nosnippet>737</a>        .map_err(|<span class="kw">_</span>| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--safe-area: four numbers, left,top,right,bottom"</span>))<span class="question-mark">?</span>;
+<a href=#738 id=738 data-nosnippet>738</a>    <span class="kw">let </span>[l, t, r, b] = sides[..] <span class="kw">else </span>{
+<a href=#739 id=739 data-nosnippet>739</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--safe-area: four numbers, left,top,right,bottom"</span>);
+<a href=#740 id=740 data-nosnippet>740</a>    };
+<a href=#741 id=741 data-nosnippet>741</a>    <span class="kw">if </span>sides.iter().any(|v| !v.is_finite() || <span class="kw-2">*</span>v &lt; <span class="number">0.0</span>) {
+<a href=#742 id=742 data-nosnippet>742</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--safe-area: insets are points, 0 or more"</span>);
+<a href=#743 id=743 data-nosnippet>743</a>    }
+<a href=#744 id=744 data-nosnippet>744</a>    <span class="prelude-val">Ok</span>([l, t, r, b])
+<a href=#745 id=745 data-nosnippet>745</a>}
+<a href=#746 id=746 data-nosnippet>746</a>
+<a href=#747 id=747 data-nosnippet>747</a><span class="doccomment">/// `--compare A,B`: two presets, A possibly empty (the scene's own knobs)
+<a href=#748 id=748 data-nosnippet>748</a></span><span class="kw">fn </span>parse_compare(spec: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;(String, String)&gt; {
+<a href=#749 id=749 data-nosnippet>749</a>    <span class="kw">let </span>(a, b) = spec
+<a href=#750 id=750 data-nosnippet>750</a>        .split_once(<span class="string">','</span>)
+<a href=#751 id=751 data-nosnippet>751</a>        .ok_or_else(|| <span class="macro">anyhow::anyhow!</span>(<span class="string">"--compare {spec}: two presets, as A,B"</span>))<span class="question-mark">?</span>;
+<a href=#752 id=752 data-nosnippet>752</a>    <span class="kw">if </span>b.trim().is_empty() {
+<a href=#753 id=753 data-nosnippet>753</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--compare {spec}: B needs a preset's name"</span>);
+<a href=#754 id=754 data-nosnippet>754</a>    }
+<a href=#755 id=755 data-nosnippet>755</a>    <span class="prelude-val">Ok</span>((a.trim().to_owned(), b.trim().to_owned()))
+<a href=#756 id=756 data-nosnippet>756</a>}
+<a href=#757 id=757 data-nosnippet>757</a>
+<a href=#758 id=758 data-nosnippet>758</a><span class="doccomment">/// Serve every read from a bundle, its start scene and schemas filling in
+<a href=#759 id=759 data-nosnippet>759</a>/// what the command line left out. Returns its files and its late bundles'
+<a href=#760 id=760 data-nosnippet>760</a>/// paths.
+<a href=#761 id=761 data-nosnippet>761</a></span><span class="kw">fn </span>open_bundle(path: <span class="kw-2">&amp;</span>Path, args: <span class="kw-2">&amp;mut </span>PlayerArgs) -&gt; <span class="prelude-ty">Result</span>&lt;(vfs::MemorySource, Vec&lt;PathBuf&gt;)&gt; {
+<a href=#762 id=762 data-nosnippet>762</a>    <span class="attr">#[allow(clippy::disallowed_methods)] </span><span class="comment">// the bundle itself is on the disk
+<a href=#763 id=763 data-nosnippet>763</a>    </span><span class="kw">let </span>bytes = std::fs::read(path).with_context(|| <span class="macro">format!</span>(<span class="string">"reading {}"</span>, path.display()))<span class="question-mark">?</span>;
+<a href=#764 id=764 data-nosnippet>764</a>    <span class="kw">let </span>bundle = Bundle::parse(bytes).with_context(|| path.display().to_string())<span class="question-mark">?</span>;
+<a href=#765 id=765 data-nosnippet>765</a>    <span class="kw">let </span>manifest = <span class="kw-2">&amp;</span>bundle.manifest;
+<a href=#766 id=766 data-nosnippet>766</a>    <span class="macro">tracing::info!</span>(
+<a href=#767 id=767 data-nosnippet>767</a>        target: <span class="string">"load"</span>,
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="string">"Bundle {}: {} files, {:.2} MB"</span>,
+<a href=#769 id=769 data-nosnippet>769</a>        manifest.name,
+<a href=#770 id=770 data-nosnippet>770</a>        manifest.files.len(),
+<a href=#771 id=771 data-nosnippet>771</a>        bundle.len() <span class="kw">as </span>f64 / <span class="number">1e6
+<a href=#772 id=772 data-nosnippet>772</a>    </span>);
+<a href=#773 id=773 data-nosnippet>773</a>    <span class="kw">if </span>args.scene.is_empty() {
+<a href=#774 id=774 data-nosnippet>774</a>        args.scene = manifest
+<a href=#775 id=775 data-nosnippet>775</a>            .scene
+<a href=#776 id=776 data-nosnippet>776</a>            .clone()
+<a href=#777 id=777 data-nosnippet>777</a>            .context(<span class="string">"the bundle names no scene; pass one"</span>)<span class="question-mark">?</span>;
+<a href=#778 id=778 data-nosnippet>778</a>    }
+<a href=#779 id=779 data-nosnippet>779</a>    <span class="kw">let </span><span class="kw-2">mut </span>schemas = manifest.schemas.clone();
+<a href=#780 id=780 data-nosnippet>780</a>    schemas.extend(
+<a href=#781 id=781 data-nosnippet>781</a>        args.schemas
+<a href=#782 id=782 data-nosnippet>782</a>            .drain(..)
+<a href=#783 id=783 data-nosnippet>783</a>            .filter(|s| !manifest.schemas.contains(s)),
+<a href=#784 id=784 data-nosnippet>784</a>    );
+<a href=#785 id=785 data-nosnippet>785</a>    args.schemas = schemas;
+<a href=#786 id=786 data-nosnippet>786</a>
+<a href=#787 id=787 data-nosnippet>787</a>    <span class="kw">let </span>dir = path.parent().unwrap_or(Path::new(<span class="string">"."</span>));
+<a href=#788 id=788 data-nosnippet>788</a>    <span class="kw">let </span>late = manifest.late.iter().map(|l| dir.join(<span class="kw-2">&amp;</span>l.url)).collect();
+<a href=#789 id=789 data-nosnippet>789</a>    <span class="kw">let </span>source = bundle.to_memory_source();
+<a href=#790 id=790 data-nosnippet>790</a>    vfs::install(Arc::new(source.clone()));
+<a href=#791 id=791 data-nosnippet>791</a>    <span class="prelude-val">Ok</span>((source, late))
+<a href=#792 id=792 data-nosnippet>792</a>}
+<a href=#793 id=793 data-nosnippet>793</a>
+<a href=#794 id=794 data-nosnippet>794</a><span class="doccomment">/// Add the late bundles a few seconds in, the way the web player adds them
+<a href=#795 id=795 data-nosnippet>795</a>/// once it is running, so the desktop takes the same path: the vfs grows and
+<a href=#796 id=796 data-nosnippet>796</a>/// the player loads the audio that just arrived.
+<a href=#797 id=797 data-nosnippet>797</a></span><span class="kw">fn </span>add_late_bundles_soon(<span class="kw-2">mut </span>source: vfs::MemorySource, paths: Vec&lt;PathBuf&gt;) {
+<a href=#798 id=798 data-nosnippet>798</a>    std::thread::spawn(<span class="kw">move </span>|| {
+<a href=#799 id=799 data-nosnippet>799</a>        std::thread::sleep(std::time::Duration::from_secs(<span class="number">3</span>));
+<a href=#800 id=800 data-nosnippet>800</a>        <span class="kw">for </span>path <span class="kw">in </span>paths {
+<a href=#801 id=801 data-nosnippet>801</a>            <span class="attr">#[allow(clippy::disallowed_methods)] </span><span class="comment">// the bundle itself is on the disk
+<a href=#802 id=802 data-nosnippet>802</a>            </span><span class="kw">let </span>bytes = std::fs::read(<span class="kw-2">&amp;</span>path).map_err(|e| e.to_string());
+<a href=#803 id=803 data-nosnippet>803</a>            <span class="kw">match </span>bytes.and_then(|b| Bundle::parse(b).map_err(|e| e.to_string())) {
+<a href=#804 id=804 data-nosnippet>804</a>                <span class="prelude-val">Ok</span>(bundle) =&gt; {
+<a href=#805 id=805 data-nosnippet>805</a>                    <span class="macro">tracing::info!</span>(
+<a href=#806 id=806 data-nosnippet>806</a>                        target: <span class="string">"load"</span>,
+<a href=#807 id=807 data-nosnippet>807</a>                        <span class="string">"Late bundle {}: {} files, {:.2} MB"</span>,
+<a href=#808 id=808 data-nosnippet>808</a>                        bundle.manifest.part,
+<a href=#809 id=809 data-nosnippet>809</a>                        bundle.manifest.files.len(),
+<a href=#810 id=810 data-nosnippet>810</a>                        bundle.len() <span class="kw">as </span>f64 / <span class="number">1e6
+<a href=#811 id=811 data-nosnippet>811</a>                    </span>);
+<a href=#812 id=812 data-nosnippet>812</a>                    bundle.insert_into(<span class="kw-2">&amp;mut </span>source);
+<a href=#813 id=813 data-nosnippet>813</a>                }
+<a href=#814 id=814 data-nosnippet>814</a>                <span class="prelude-val">Err</span>(e) =&gt; <span class="macro">tracing::warn!</span>(target: <span class="string">"load"</span>, <span class="string">"Late bundle {}: {e}"</span>, path.display()),
+<a href=#815 id=815 data-nosnippet>815</a>            }
+<a href=#816 id=816 data-nosnippet>816</a>        }
+<a href=#817 id=817 data-nosnippet>817</a>        vfs::install(Arc::new(source));
+<a href=#818 id=818 data-nosnippet>818</a>    });
+<a href=#819 id=819 data-nosnippet>819</a>}
+</code></pre></div></section></main></body></html>

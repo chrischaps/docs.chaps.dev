@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Retry","SendError"],"fn":["is_retryable_status","send"],"struct":["RetryPolicy"]};
