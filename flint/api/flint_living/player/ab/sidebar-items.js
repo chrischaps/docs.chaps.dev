@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["AS_IT_WAS"],"fn":["draw_other_side","paint_labels","side_label"],"struct":["AbState","LivingAb","LivingSide","OtherSide"]};

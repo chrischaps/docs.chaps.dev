@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["POLL_FRAMES","VAR"],"fn":["build","changed","dir","enabled","errors","set_dir","source"],"struct":["Wgsl"]};
+window.SIDEBAR_ITEMS = {"constant":["MARKER","POLL_FRAMES","VAR"],"fn":["build","changed","dir","enabled","errors","file_path","set_dir","source"],"struct":["Wgsl"]};

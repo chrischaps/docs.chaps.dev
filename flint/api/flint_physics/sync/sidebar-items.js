@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["BODY_TYPES","COLLIDER_SHAPES","JOINT_TYPES"],"struct":["PhysicsSync"]};
+window.SIDEBAR_ITEMS = {"constant":["BODY_TYPES","COLLIDER_SHAPES","COMBINE_RULES","JOINT_TYPES"],"fn":["heightfield_shape"],"struct":["PhysicsSync"]};

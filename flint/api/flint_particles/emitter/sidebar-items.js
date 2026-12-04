@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["EmissionShape","Force","ParticleBlendMode","SortMode"],"struct":["Burst","BurstRuntime","EmitterConfig","EmitterState","SubEmitter"]};
+window.SIDEBAR_ITEMS = {"enum":["EmissionShape","Force","SortMode"],"struct":["Burst","BurstRuntime","EmitterConfig","EmitterState","LifeEmitter","SubEmitter"]};

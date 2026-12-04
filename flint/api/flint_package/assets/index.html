@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Assets a package makes by name (ADR 0137 section 4, #1557): the kernel’s registration point for whatever turns a `model.asset` or a `texture` name into something the renderer draws before the model loader looks for a file. The procgen package is its one client: a name with a `*.procgen.toml` spec is generated, and the rest stays the file loader’s (#32, catalog &#62; procgen &#62; file)."><title>flint_package::assets - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_package" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module assets</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_package/index.html">flint_<wbr>package</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module assets</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>package</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_package</a></div><h1>Module <span>assets</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_package/assets.rs.html#1-165">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Assets a package makes by name (ADR 0137 section 4, #1557): the kernel’s
+registration point for whatever turns a <code>model.asset</code> or a <code>texture</code>
+name into something the renderer draws before the model loader looks
+for a file. The procgen package is its one client: a name with a
+<code>*.procgen.toml</code> spec is generated, and the rest stays the file
+loader’s (#32, catalog &gt; procgen &gt; file).</p>
+<p>The kernel calls an <a href="trait.AssetMaker.html" title="trait flint_package::assets::AssetMaker"><code>AssetMaker</code></a> at five moments of a run, and lends
+it the parts each needs. It never names what a maker makes, or how: a
+player built without the package registers no maker, and every name is
+a file.</p>
+<div><table><thead><tr><th>Moment</th><th>Hook</th><th>What the kernel lends</th></tr></thead><tbody>
+<tr><td>the first scene’s start, once a run</td><td><a href="trait.AssetMaker.html#method.run_starts" title="method flint_package::assets::AssetMaker::run_starts"><code>AssetMaker::run_starts</code></a></td><td><a href="struct.RunStart.html" title="struct flint_package::assets::RunStart"><code>RunStart</code></a>: resources, project, scene folder, whether a disk tier is wanted</td></tr>
+<tr><td>a scene’s load, before its models</td><td><a href="trait.AssetMaker.html#tymethod.scene" title="method flint_package::assets::AssetMaker::scene"><code>AssetMaker::scene</code></a></td><td><a href="struct.MakeCtx.html" title="struct flint_package::assets::MakeCtx"><code>MakeCtx</code></a>: the world, the renderer, the colliders, the resources</td></tr>
+<tr><td>entities spawned since (#1107)</td><td><a href="trait.AssetMaker.html#method.spawned" title="method flint_package::assets::AssetMaker::spawned"><code>AssetMaker::spawned</code></a></td><td>the same, for those ids</td></tr>
+<tr><td>each frame, before <code>Stage::MadeAssets</code></td><td><a href="trait.AssetMaker.html#method.frame" title="method flint_package::assets::AssetMaker::frame"><code>AssetMaker::frame</code></a></td><td><a href="struct.FrameMake.html" title="struct flint_package::assets::FrameMake"><code>FrameMake</code></a>: the camera, the renderer when there is one</td></tr>
+<tr><td>a scene’s teardown</td><td><a href="trait.AssetMaker.html#method.scene_gone" title="method flint_package::assets::AssetMaker::scene_gone"><code>AssetMaker::scene_gone</code></a></td><td>the resources</td></tr>
+</tbody></table>
+</div>
+<p>And <a href="trait.AssetMaker.html#method.pending" title="method flint_package::assets::AssetMaker::pending"><code>AssetMaker::pending</code></a>, asked when physics wants a model’s
+triangles: a name still being made has none yet.</p>
+<p>A scene no renderer binds (<code>flint playtest</code> without <code>--render</code>, #1769)
+has none of the first three: nothing is drawn. It still stands on its
+made meshes, so the kernel calls <a href="trait.AssetMaker.html#method.colliders" title="method flint_package::assets::AssetMaker::colliders"><code>AssetMaker::colliders</code></a> there in
+their place, at the scene’s load and for entities spawned since,
+lending a <a href="struct.ColliderMake.html" title="struct flint_package::assets::ColliderMake"><code>ColliderMake</code></a>: the triangles a <code>mesh</code> or <code>convex</code> collider
+names, made with no GPU, as the terrain’s ground reader makes its
+ground (#1343).</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.ColliderMake.html" title="struct flint_package::assets::ColliderMake">Collider<wbr>Make</a></dt><dd>What a maker is lent where no renderer binds the scene (#1769): only
+the triangles the scene’s <code>mesh</code> and <code>convex</code> colliders name are wanted,
+and nothing is drawn.</dd><dt><a class="struct" href="struct.FrameMake.html" title="struct flint_package::assets::FrameMake">Frame<wbr>Make</a></dt><dd>What a maker is lent each frame.</dd><dt><a class="struct" href="struct.Gpu.html" title="struct flint_package::assets::Gpu">Gpu</a></dt><dd>The renderer and its device, lent to a maker that uploads.</dd><dt><a class="struct" href="struct.MakeCtx.html" title="struct flint_package::assets::MakeCtx">MakeCtx</a></dt><dd>What a maker is lent at a scene’s load and for spawned entities.</dd><dt><a class="struct" href="struct.RunStart.html" title="struct flint_package::assets::RunStart">RunStart</a></dt><dd>What a maker is lent once, before the first scene’s assets.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.MakeMode.html" title="enum flint_package::assets::MakeMode">Make<wbr>Mode</a></dt><dd>When a scene’s made assets are made (<code>LaunchOptions::procgen_mode</code>).</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.AssetMaker.html" title="trait flint_package::assets::AssetMaker">Asset<wbr>Maker</a></dt><dd>A package that makes assets by name. Registered with
+<a href="../struct.Registry.html#method.asset_maker" title="method flint_package::Registry::asset_maker"><code>Registry::asset_maker</code></a>; every hook but <a href="trait.AssetMaker.html#tymethod.scene" title="method flint_package::assets::AssetMaker::scene"><code>scene</code></a>
+defaults to nothing.</dd><dt><a class="trait" href="trait.MadeMeshes.html" title="trait flint_package::assets::MadeMeshes">Made<wbr>Meshes</a></dt><dd>Where a made mesh’s triangles go, for the colliders that name it
+(#1222): the kernel’s physics reads them in place of a file’s.</dd></dl></section></div></main></body></html>

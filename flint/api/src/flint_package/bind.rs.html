@@ -1,0 +1,217 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates\flint-package\src\bind.rs`."><title>bind.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_package" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_package/</div>bind.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! A package's share of a scene the renderer binds (#1623, ADR 0138
+<a href=#2 id=2 data-nosnippet>2</a>//! decision 5).
+<a href=#3 id=3 data-nosnippet>3</a>//!
+<a href=#4 id=4 data-nosnippet>4</a>//! `SceneRenderer::bind_scene` draws only the plain data it is handed. A
+<a href=#5 id=5 data-nosnippet>5</a>//! package whose component the renderer draws builds it here, right after
+<a href=#6 id=6 data-nosnippet>6</a>//! the bind and before the scene's models, in every host that binds a scene:
+<a href=#7 id=7 data-nosnippet>7</a>//! the player (`stage_scene`), the scene viewer and `flint render`. The
+<a href=#8 id=8 data-nosnippet>8</a>//! terrain package is the one so far: its chunks and material, and the
+<a href=#9 id=9 data-nosnippet>9</a>//! ground it hands back ([`SceneGround`]), which the player gives physics'
+<a href=#10 id=10 data-nosnippet>10</a>//! heightfield and the terrain's own `terrain_height`. What grows on that
+<a href=#11 id=11 data-nosnippet>11</a>//! ground is a [`GrowOnGround`], run after every binder with the ground
+<a href=#12 id=12 data-nosnippet>12</a>//! they made (#1742: the grass package's `[with.terrain]` part grows a
+<a href=#13 id=13 data-nosnippet>13</a>//! terrain's grass), so no package's binder need run before another's.
+<a href=#14 id=14 data-nosnippet>14</a>//!
+<a href=#15 id=15 data-nosnippet>15</a>//! Not an [`AssetMaker`](crate::assets::AssetMaker): a maker runs only where
+<a href=#16 id=16 data-nosnippet>16</a>//! a host makes assets (the player, and `flint render` only with living
+<a href=#17 id=17 data-nosnippet>17</a>//! props or `--procgen`), and it is lent no [`BoundScene`], whose grass a
+<a href=#18 id=18 data-nosnippet>18</a>//! terrain's yields to a `grass_ground`'s.
+<a href=#19 id=19 data-nosnippet>19</a>
+<a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">use </span><span class="kw">crate</span>::assets::Gpu;
+<a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>flint_core::package::InUse;
+<a href=#22 id=22 data-nosnippet>22</a><span class="kw">use </span>flint_ecs::FlintWorld;
+<a href=#23 id=23 data-nosnippet>23</a><span class="doccomment">/// The scene's ground, and what it is at a point (#1819): a package reads
+<a href=#24 id=24 data-nosnippet>24</a>/// it from its fixed step as `ctx.resources.get::&lt;SceneGround&gt;()` and asks
+<a href=#25 id=25 data-nosnippet>25</a>/// [`SceneGround::at`] for the height, normal and layer weights there.
+<a href=#26 id=26 data-nosnippet>26</a></span><span class="kw">pub use </span>flint_geometry::ground::{GroundPoint, GroundTile, SceneGround, SplatWeights};
+<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>flint_render::BoundScene;
+<a href=#28 id=28 data-nosnippet>28</a>
+<a href=#29 id=29 data-nosnippet>29</a><span class="doccomment">/// What a binder is lent: the renderer the scene was just bound into, the
+<a href=#30 id=30 data-nosnippet>30</a>/// world, and what the bind made of it. The world is lent to write (#1825): a binder may spawn
+<a href=#31 id=31 data-nosnippet>31</a>/// what its component makes (the terrain's scatter), after the scene's own
+<a href=#32 id=32 data-nosnippet>32</a>/// entities and before the host loads the models, so they draw and stand.
+<a href=#33 id=33 data-nosnippet>33</a></span><span class="kw">pub struct </span>BindCtx&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#34 id=34 data-nosnippet>34</a>    <span class="kw">pub </span>gpu: Gpu&lt;<span class="lifetime">'a</span>&gt;,
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">pub </span>world: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FlintWorld,
+<a href=#36 id=36 data-nosnippet>36</a>    <span class="kw">pub </span>bound: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>BoundScene,
+<a href=#37 id=37 data-nosnippet>37</a>    <span class="doccomment">/// Where the host's camera stands as the scene comes up (#1889), when it
+<a href=#38 id=38 data-nosnippet>38</a>    /// knows: a binder of what streams by distance (the terrain's tiles)
+<a href=#39 id=39 data-nosnippet>39</a>    /// builds only what is near it. `None` (the viewer): build everything.
+<a href=#40 id=40 data-nosnippet>40</a>    </span><span class="kw">pub </span>focus: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#41 id=41 data-nosnippet>41</a>}
+<a href=#42 id=42 data-nosnippet>42</a>
+<a href=#43 id=43 data-nosnippet>43</a><span class="doccomment">/// A package's share of the bind: what it built into the renderer, and the
+<a href=#44 id=44 data-nosnippet>44</a>/// scene's ground when it built one.
+<a href=#45 id=45 data-nosnippet>45</a></span><span class="kw">pub type </span>BindScene = <span class="kw">fn</span>(<span class="kw-2">&amp;mut </span>BindCtx) -&gt; <span class="prelude-ty">Option</span>&lt;SceneGround&gt;;
+<a href=#46 id=46 data-nosnippet>46</a>
+<a href=#47 id=47 data-nosnippet>47</a><span class="doccomment">/// What a package grows on the scene's ground (#1742): run after every
+<a href=#48 id=48 data-nosnippet>48</a>/// [`BindScene`], with the ground they made, in every host that binds. The
+<a href=#49 id=49 data-nosnippet>49</a>/// grass package's `[with.terrain]` part grows a terrain's grass so, from
+<a href=#50 id=50 data-nosnippet>50</a>/// the heights and splat weights the ground carries.
+<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">pub type </span>GrowOnGround = <span class="kw">fn</span>(<span class="kw-2">&amp;mut </span>BindCtx, <span class="kw-2">&amp;</span>SceneGround);
+<a href=#52 id=52 data-nosnippet>52</a>
+<a href=#53 id=53 data-nosnippet>53</a><span class="doccomment">/// What a ground reader is lent (#1343): the world, and where the scene's
+<a href=#54 id=54 data-nosnippet>54</a>/// files are found. No renderer: a host binds none (`flint playtest`
+<a href=#55 id=55 data-nosnippet>55</a>/// without `--render`, a headless test), so the scene is drawn nowhere but
+<a href=#56 id=56 data-nosnippet>56</a>/// still has the ground its package would have bound, and what the binder
+<a href=#57 id=57 data-nosnippet>57</a>/// would have spawned (#1825: the terrain's scatter, its trunks' colliders).
+<a href=#58 id=58 data-nosnippet>58</a></span><span class="kw">pub struct </span>GroundCtx&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">pub </span>world: <span class="kw-2">&amp;</span><span class="lifetime">'a </span><span class="kw-2">mut </span>FlintWorld,
+<a href=#60 id=60 data-nosnippet>60</a>    <span class="kw">pub </span>scope: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>flint_core::project::AssetScope,
+<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Where the host's camera stands, as [`BindCtx::focus`] (#1889).
+<a href=#62 id=62 data-nosnippet>62</a>    </span><span class="kw">pub </span>focus: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#63 id=63 data-nosnippet>63</a>}
+<a href=#64 id=64 data-nosnippet>64</a>
+<a href=#65 id=65 data-nosnippet>65</a><span class="doccomment">/// A package's ground for a scene no renderer binds: the same
+<a href=#66 id=66 data-nosnippet>66</a>/// [`SceneGround`] its [`BindScene`] hands back, made with no GPU, so
+<a href=#67 id=67 data-nosnippet>67</a>/// physics' heightfield and `terrain_height` are what the player's are.
+<a href=#68 id=68 data-nosnippet>68</a></span><span class="kw">pub type </span>ReadGround = <span class="kw">fn</span>(<span class="kw-2">&amp;mut </span>GroundCtx) -&gt; <span class="prelude-ty">Option</span>&lt;SceneGround&gt;;
+<a href=#69 id=69 data-nosnippet>69</a>
+<a href=#70 id=70 data-nosnippet>70</a><span class="doccomment">/// `readers` of the packages `packages` lets in (`None`: every one), each
+<a href=#71 id=71 data-nosnippet>71</a>/// asked in turn; the last ground one hands back, as [`bind_with`] keeps.
+<a href=#72 id=72 data-nosnippet>72</a></span><span class="kw">pub fn </span>read_with(
+<a href=#73 id=73 data-nosnippet>73</a>    readers: <span class="kw">impl </span>IntoIterator&lt;Item = (<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, ReadGround)&gt;,
+<a href=#74 id=74 data-nosnippet>74</a>    packages: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>InUse&gt;,
+<a href=#75 id=75 data-nosnippet>75</a>    ctx: <span class="kw-2">&amp;mut </span>GroundCtx,
+<a href=#76 id=76 data-nosnippet>76</a>) -&gt; <span class="prelude-ty">Option</span>&lt;SceneGround&gt; {
+<a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">let </span><span class="kw-2">mut </span>ground = <span class="prelude-val">None</span>;
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">for </span>(package, read) <span class="kw">in </span>readers {
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="kw">if </span>packages.is_some_and(|in_use| !in_use.is_on(package)) {
+<a href=#80 id=80 data-nosnippet>80</a>            <span class="kw">continue</span>;
+<a href=#81 id=81 data-nosnippet>81</a>        }
+<a href=#82 id=82 data-nosnippet>82</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(made) = read(ctx) {
+<a href=#83 id=83 data-nosnippet>83</a>            ground = <span class="prelude-val">Some</span>(made);
+<a href=#84 id=84 data-nosnippet>84</a>        }
+<a href=#85 id=85 data-nosnippet>85</a>    }
+<a href=#86 id=86 data-nosnippet>86</a>    ground
+<a href=#87 id=87 data-nosnippet>87</a>}
+<a href=#88 id=88 data-nosnippet>88</a>
+<a href=#89 id=89 data-nosnippet>89</a><span class="doccomment">/// The binders a host that has no player registry asks (the scene viewer,
+<a href=#90 id=90 data-nosnippet>90</a>/// through `flint_package::cli::points()`): each with its package's name,
+<a href=#91 id=91 data-nosnippet>91</a>/// in the order the packages registered, then what grows on the ground
+<a href=#92 id=92 data-nosnippet>92</a>/// (#1742). The CLI fills it from the player's registry.
+<a href=#93 id=93 data-nosnippet>93</a></span><span class="attr">#[derive(Default, Clone)]
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub struct </span>SceneBinders(
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">pub </span>Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, BindScene)&gt;,
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">pub </span>Vec&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, GrowOnGround)&gt;,
+<a href=#97 id=97 data-nosnippet>97</a>);
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="kw">impl </span>SceneBinders {
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// Every binder of a package `packages` lets in, run in turn on `ctx`,
+<a href=#101 id=101 data-nosnippet>101</a>    /// then every grower on the ground they made; the last ground one hands
+<a href=#102 id=102 data-nosnippet>102</a>    /// back.
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub fn </span>bind(<span class="kw-2">&amp;</span><span class="self">self</span>, packages: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>InUse&gt;, ctx: <span class="kw-2">&amp;mut </span>BindCtx) -&gt; <span class="prelude-ty">Option</span>&lt;SceneGround&gt; {
+<a href=#104 id=104 data-nosnippet>104</a>        bind_with(
+<a href=#105 id=105 data-nosnippet>105</a>            <span class="self">self</span>.<span class="number">0</span>.iter().copied(),
+<a href=#106 id=106 data-nosnippet>106</a>            <span class="self">self</span>.<span class="number">1</span>.iter().copied(),
+<a href=#107 id=107 data-nosnippet>107</a>            packages,
+<a href=#108 id=108 data-nosnippet>108</a>            ctx,
+<a href=#109 id=109 data-nosnippet>109</a>        )
+<a href=#110 id=110 data-nosnippet>110</a>    }
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// `binders` of the packages `packages` lets in (`None`: every one), run in
+<a href=#114 id=114 data-nosnippet>114</a>/// turn on `ctx`, then each of their `growers` on the ground they made; the
+<a href=#115 id=115 data-nosnippet>115</a>/// last ground one hands back.
+<a href=#116 id=116 data-nosnippet>116</a></span><span class="kw">pub fn </span>bind_with(
+<a href=#117 id=117 data-nosnippet>117</a>    binders: <span class="kw">impl </span>IntoIterator&lt;Item = (<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, BindScene)&gt;,
+<a href=#118 id=118 data-nosnippet>118</a>    growers: <span class="kw">impl </span>IntoIterator&lt;Item = (<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, GrowOnGround)&gt;,
+<a href=#119 id=119 data-nosnippet>119</a>    packages: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>InUse&gt;,
+<a href=#120 id=120 data-nosnippet>120</a>    ctx: <span class="kw-2">&amp;mut </span>BindCtx,
+<a href=#121 id=121 data-nosnippet>121</a>) -&gt; <span class="prelude-ty">Option</span>&lt;SceneGround&gt; {
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="kw">let </span><span class="kw-2">mut </span>ground = <span class="prelude-val">None</span>;
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">for </span>(package, bind) <span class="kw">in </span>binders {
+<a href=#124 id=124 data-nosnippet>124</a>        <span class="kw">if </span>packages.is_some_and(|in_use| !in_use.is_on(package)) {
+<a href=#125 id=125 data-nosnippet>125</a>            <span class="kw">continue</span>;
+<a href=#126 id=126 data-nosnippet>126</a>        }
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(made) = bind(ctx) {
+<a href=#128 id=128 data-nosnippet>128</a>            ground = <span class="prelude-val">Some</span>(made);
+<a href=#129 id=129 data-nosnippet>129</a>        }
+<a href=#130 id=130 data-nosnippet>130</a>    }
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(ground) = <span class="kw-2">&amp;</span>ground {
+<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">for </span>(package, grow) <span class="kw">in </span>growers {
+<a href=#133 id=133 data-nosnippet>133</a>            <span class="kw">if </span>packages.is_some_and(|in_use| !in_use.is_on(package)) {
+<a href=#134 id=134 data-nosnippet>134</a>                <span class="kw">continue</span>;
+<a href=#135 id=135 data-nosnippet>135</a>            }
+<a href=#136 id=136 data-nosnippet>136</a>            grow(ctx, ground);
+<a href=#137 id=137 data-nosnippet>137</a>        }
+<a href=#138 id=138 data-nosnippet>138</a>    }
+<a href=#139 id=139 data-nosnippet>139</a>    ground
+<a href=#140 id=140 data-nosnippet>140</a>}
+</code></pre></div></section></main></body></html>

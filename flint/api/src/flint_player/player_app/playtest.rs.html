@@ -74,7 +74,7 @@
     <span style="color: #999;">API Reference</span>
 </div>
 
-</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_player\player_app/</div>playtest.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! `flint playtest` (#714): the player's own frames with no window, no GPU
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_player\player_app/</div>playtest.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-4"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! `flint playtest` (#714): the player's own frames with no window, no GPU
 <a href=#2 id=2 data-nosnippet>2</a>//! and no sound, stepped on a fixed clock until the run says how it went.
 <a href=#3 id=3 data-nosnippet>3</a>//!
 <a href=#4 id=4 data-nosnippet>4</a>//! It is the player, not a capture: a [`PlayerApp`] brought up as
@@ -91,884 +91,992 @@
 <a href=#15 id=15 data-nosnippet>15</a>//! The run ends at the first of: a script's `test_pass()` or `test_fail()`,
 <a href=#16 id=16 data-nosnippet>16</a>//! `quit_game()`, a failed scene transition, `exit_after` (the end of a
 <a href=#17 id=17 data-nosnippet>17</a>//! run that passes if nothing failed) or `timeout` (the end of a run that
-<a href=#18 id=18 data-nosnippet>18</a>//! was meant to end itself first, a failure). It fails on a failed
-<a href=#19 id=19 data-nosnippet>19</a>//! assertion, `test_fail`, an input-script `expect` or `wait` that didn't
-<a href=#20 id=20 data-nosnippet>20</a>//! hold, any script error, a failed transition, a timeout, and under
-<a href=#21 id=21 data-nosnippet>21</a>//! `strict` any warning while the scene loaded. The [`PlaytestReport`] is
-<a href=#22 id=22 data-nosnippet>22</a>//! the same bytes for the same run: everything in it is on game time, and
-<a href=#23 id=23 data-nosnippet>23</a>//! the wall clock only with `timings`.
-<a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">use </span>std::collections::BTreeMap;
-<a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>std::path::{Path, PathBuf};
+<a href=#18 id=18 data-nosnippet>18</a>//! was meant to end itself first, a failure). With neither given the run
+<a href=#19 id=19 data-nosnippet>19</a>//! ends at [`DEFAULT_EXIT_AFTER`]: an `exit_after`, unless a test script
+<a href=#20 id=20 data-nosnippet>20</a>//! may call `test_pass()`, when it is a `timeout` (#1663): that script
+<a href=#21 id=21 data-nosnippet>21</a>//! decides the run, so reaching the end without its verdict fails. It fails on a failed
+<a href=#22 id=22 data-nosnippet>22</a>//! assertion, `test_fail`, an input-script `expect` or `wait` that didn't
+<a href=#23 id=23 data-nosnippet>23</a>//! hold, any script error, a failed transition, a timeout, and under
+<a href=#24 id=24 data-nosnippet>24</a>//! `strict` any warning while the scene loaded. The [`PlaytestReport`] is
+<a href=#25 id=25 data-nosnippet>25</a>//! the same bytes for the same run: everything in it is on game time, and
+<a href=#26 id=26 data-nosnippet>26</a>//! the wall clock only with `timings`.
 <a href=#27 id=27 data-nosnippet>27</a>
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span>anyhow::Context <span class="kw">as _</span>;
-<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>serde::Serialize;
-<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>serde_json::Value;
-<a href=#31 id=31 data-nosnippet>31</a>
-<a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span><span class="kw">super</span>::input_checks::CheckOutcome;
-<a href=#33 id=33 data-nosnippet>33</a><span class="kw">use </span><span class="kw">super</span>::playtest_warnings::{<span class="self">self </span><span class="kw">as </span>warnings, Phase, Warning};
-<a href=#34 id=34 data-nosnippet>34</a><span class="kw">use </span><span class="kw">super</span>::scene_entry::SceneEntry;
-<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span><span class="kw">super</span>::PlayerApp;
-<a href=#36 id=36 data-nosnippet>36</a>
-<a href=#37 id=37 data-nosnippet>37</a><span class="doccomment">/// The step when none is given: the player's fixed physics step.
-<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub const </span>DEFAULT_STEP: f64 = <span class="number">1.0 </span>/ <span class="number">60.0</span>;
-<a href=#39 id=39 data-nosnippet>39</a><span class="doccomment">/// How long a run lasts when it says neither `exit_after` nor `timeout`.
-<a href=#40 id=40 data-nosnippet>40</a></span><span class="kw">pub const </span>DEFAULT_EXIT_AFTER: f64 = <span class="number">10.0</span>;
-<a href=#41 id=41 data-nosnippet>41</a>
-<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// What to play and how.
-<a href=#43 id=43 data-nosnippet>43</a></span><span class="attr">#[derive(Debug, Clone)]
-<a href=#44 id=44 data-nosnippet>44</a></span><span class="kw">pub struct </span>PlaytestOptions {
-<a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// The scene, as a path.
-<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="kw">pub </span>scene: String,
-<a href=#47 id=47 data-nosnippet>47</a>    <span class="doccomment">/// `--schemas` (the whole list); empty: the scene's project's.
-<a href=#48 id=48 data-nosnippet>48</a>    </span><span class="kw">pub </span>schemas: Vec&lt;String&gt;,
-<a href=#49 id=49 data-nosnippet>49</a>    <span class="doccomment">/// An input script's path.
-<a href=#50 id=50 data-nosnippet>50</a>    </span><span class="kw">pub </span>input_script: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="doccomment">/// The playtest's own Rhai checks (#1192), each attached to an entity
-<a href=#52 id=52 data-nosnippet>52</a>    /// it spawns in every scene (`playtest`, `playtest_2` ...): the whole
-<a href=#53 id=53 data-nosnippet>53</a>    /// script API and the `test_*` functions, with nothing in the scene.
-<a href=#54 id=54 data-nosnippet>54</a>    </span><span class="kw">pub </span>test_scripts: Vec&lt;PathBuf&gt;,
-<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// Game seconds a frame.
-<a href=#56 id=56 data-nosnippet>56</a>    </span><span class="kw">pub </span>frame_step: f64,
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="doccomment">/// `random()`'s seed; `None` is the player's stepped-run seed.
-<a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">pub </span>seed: <span class="prelude-ty">Option</span>&lt;u64&gt;,
-<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// End here, passing if nothing failed.
-<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="kw">pub </span>exit_after: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// End here as a failure: the run should have ended itself by then
-<a href=#62 id=62 data-nosnippet>62</a>    /// (`test_pass()`, `quit_game()`).
-<a href=#63 id=63 data-nosnippet>63</a>    </span><span class="kw">pub </span>timeout: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#64 id=64 data-nosnippet>64</a>    <span class="doccomment">/// A warning while the scene loads fails the run.
-<a href=#65 id=65 data-nosnippet>65</a>    </span><span class="kw">pub </span>strict: bool,
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// Entities whose components the report holds at the end, by name.
-<a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub </span>dump: Vec&lt;String&gt;,
-<a href=#68 id=68 data-nosnippet>68</a>    <span class="doccomment">/// Put wall-clock times in the report (then no two runs are alike).
-<a href=#69 id=69 data-nosnippet>69</a>    </span><span class="kw">pub </span>timings: bool,
-<a href=#70 id=70 data-nosnippet>70</a>    <span class="doccomment">/// The screen scripts see, in points; with `render`, the frame's
-<a href=#71 id=71 data-nosnippet>71</a>    /// pixels too.
-<a href=#72 id=72 data-nosnippet>72</a>    </span><span class="kw">pub </span>screen: (f32, f32),
-<a href=#73 id=73 data-nosnippet>73</a>    <span class="doccomment">/// Draw every frame offscreen (#1191): models load, the HUD is painted,
-<a href=#74 id=74 data-nosnippet>74</a>    /// and screenshots and `frame` checks see what was drawn.
-<a href=#75 id=75 data-nosnippet>75</a>    </span><span class="kw">pub </span>render: bool,
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="doccomment">/// Write the frame at `screenshot_at` (or every `screenshot_every`
-<a href=#77 id=77 data-nosnippet>77</a>    /// from it, numbered) as a PNG here; needs `render`.
-<a href=#78 id=78 data-nosnippet>78</a>    </span><span class="kw">pub </span>screenshot: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">pub </span>screenshot_at: f64,
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">pub </span>screenshot_every: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="doccomment">/// Start from this save file (#1193): its text is the default slot's,
-<a href=#82 id=82 data-nosnippet>82</a>    /// loaded as the player loads a save (its version, the scripts'
-<a href=#83 id=83 data-nosnippet>83</a>    /// `on_persist_migrate`, a file that doesn't parse), and the file is
-<a href=#84 id=84 data-nosnippet>84</a>    /// never written.
-<a href=#85 id=85 data-nosnippet>85</a>    </span><span class="kw">pub </span>save_from: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
-<a href=#86 id=86 data-nosnippet>86</a>}
-<a href=#87 id=87 data-nosnippet>87</a>
-<a href=#88 id=88 data-nosnippet>88</a><span class="kw">impl </span>PlaytestOptions {
-<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">pub fn </span>new(scene: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
-<a href=#90 id=90 data-nosnippet>90</a>        <span class="self">Self </span>{
-<a href=#91 id=91 data-nosnippet>91</a>            scene: scene.into(),
-<a href=#92 id=92 data-nosnippet>92</a>            schemas: Vec::new(),
-<a href=#93 id=93 data-nosnippet>93</a>            input_script: <span class="prelude-val">None</span>,
-<a href=#94 id=94 data-nosnippet>94</a>            test_scripts: Vec::new(),
-<a href=#95 id=95 data-nosnippet>95</a>            frame_step: DEFAULT_STEP,
-<a href=#96 id=96 data-nosnippet>96</a>            seed: <span class="prelude-val">None</span>,
-<a href=#97 id=97 data-nosnippet>97</a>            exit_after: <span class="prelude-val">None</span>,
-<a href=#98 id=98 data-nosnippet>98</a>            timeout: <span class="prelude-val">None</span>,
-<a href=#99 id=99 data-nosnippet>99</a>            strict: <span class="bool-val">false</span>,
-<a href=#100 id=100 data-nosnippet>100</a>            dump: Vec::new(),
-<a href=#101 id=101 data-nosnippet>101</a>            timings: <span class="bool-val">false</span>,
-<a href=#102 id=102 data-nosnippet>102</a>            screen: (<span class="number">1280.0</span>, <span class="number">720.0</span>),
-<a href=#103 id=103 data-nosnippet>103</a>            render: <span class="bool-val">false</span>,
-<a href=#104 id=104 data-nosnippet>104</a>            screenshot: <span class="prelude-val">None</span>,
-<a href=#105 id=105 data-nosnippet>105</a>            screenshot_at: <span class="number">0.0</span>,
-<a href=#106 id=106 data-nosnippet>106</a>            screenshot_every: <span class="prelude-val">None</span>,
-<a href=#107 id=107 data-nosnippet>107</a>            save_from: <span class="prelude-val">None</span>,
-<a href=#108 id=108 data-nosnippet>108</a>        }
-<a href=#109 id=109 data-nosnippet>109</a>    }
-<a href=#110 id=110 data-nosnippet>110</a>}
-<a href=#111 id=111 data-nosnippet>111</a>
-<a href=#112 id=112 data-nosnippet>112</a><span class="doccomment">/// How the run ended.
-<a href=#113 id=113 data-nosnippet>113</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-<a href=#114 id=114 data-nosnippet>114</a>#[serde(rename_all = <span class="string">"snake_case"</span>)]
-<a href=#115 id=115 data-nosnippet>115</a></span><span class="kw">pub enum </span>Ended {
-<a href=#116 id=116 data-nosnippet>116</a>    <span class="doccomment">/// It reached `exit_after`.
-<a href=#117 id=117 data-nosnippet>117</a>    </span>ExitAfter,
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// A script called `test_pass()`.
-<a href=#119 id=119 data-nosnippet>119</a>    </span>TestPass,
-<a href=#120 id=120 data-nosnippet>120</a>    <span class="doccomment">/// A script called `test_fail()`.
-<a href=#121 id=121 data-nosnippet>121</a>    </span>TestFail,
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// A script called `quit_game()`.
-<a href=#123 id=123 data-nosnippet>123</a>    </span>QuitGame,
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="doccomment">/// It reached `timeout` without ending itself.
-<a href=#125 id=125 data-nosnippet>125</a>    </span>Timeout,
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="doccomment">/// A scene transition failed.
-<a href=#127 id=127 data-nosnippet>127</a>    </span>SceneFailed,
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// The scene didn't start.
-<a href=#129 id=129 data-nosnippet>129</a>    </span>StartFailed,
-<a href=#130 id=130 data-nosnippet>130</a>}
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a><span class="doccomment">/// One reason the run failed.
-<a href=#133 id=133 data-nosnippet>133</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#134 id=134 data-nosnippet>134</a></span><span class="kw">pub struct </span>Failure {
-<a href=#135 id=135 data-nosnippet>135</a>    <span class="doccomment">/// `assertion`, `test_fail`, `check`, `script_error`, `scene`,
-<a href=#136 id=136 data-nosnippet>136</a>    /// `timeout`, `start`, `load_warning`, `screenshot` or `save_from`; `preflight` for
-<a href=#137 id=137 data-nosnippet>137</a>    /// what `flint playtest --strict` adds from `flint check`.
-<a href=#138 id=138 data-nosnippet>138</a>    </span><span class="kw">pub </span>kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">pub </span>message: String,
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#141 id=141 data-nosnippet>141</a>    </span><span class="kw">pub </span>file: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#143 id=143 data-nosnippet>143</a>    </span><span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// The game time it happened at, when that's known.
-<a href=#145 id=145 data-nosnippet>145</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#146 id=146 data-nosnippet>146</a>    </span><span class="kw">pub </span>at: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#147 id=147 data-nosnippet>147</a>}
-<a href=#148 id=148 data-nosnippet>148</a>
-<a href=#149 id=149 data-nosnippet>149</a><span class="kw">impl </span>Failure {
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="doccomment">/// A failure a host adds of its own (`flint playtest --strict`'s
-<a href=#151 id=151 data-nosnippet>151</a>    /// pre-flight findings).
-<a href=#152 id=152 data-nosnippet>152</a>    </span><span class="kw">pub fn </span>new(
-<a href=#153 id=153 data-nosnippet>153</a>        kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#154 id=154 data-nosnippet>154</a>        message: <span class="kw">impl </span>Into&lt;String&gt;,
-<a href=#155 id=155 data-nosnippet>155</a>        file: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#156 id=156 data-nosnippet>156</a>        line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#157 id=157 data-nosnippet>157</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#158 id=158 data-nosnippet>158</a>        <span class="self">Self </span>{
-<a href=#159 id=159 data-nosnippet>159</a>            kind,
-<a href=#160 id=160 data-nosnippet>160</a>            message: message.into(),
-<a href=#161 id=161 data-nosnippet>161</a>            file,
-<a href=#162 id=162 data-nosnippet>162</a>            line,
-<a href=#163 id=163 data-nosnippet>163</a>            at: <span class="prelude-val">None</span>,
-<a href=#164 id=164 data-nosnippet>164</a>        }
-<a href=#165 id=165 data-nosnippet>165</a>    }
-<a href=#166 id=166 data-nosnippet>166</a>}
-<a href=#167 id=167 data-nosnippet>167</a>
-<a href=#168 id=168 data-nosnippet>168</a><span class="doccomment">/// A script's `test_pass()` or `test_fail()`.
-<a href=#169 id=169 data-nosnippet>169</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#170 id=170 data-nosnippet>170</a></span><span class="kw">pub struct </span>VerdictReport {
-<a href=#171 id=171 data-nosnippet>171</a>    <span class="kw">pub </span>passed: bool,
-<a href=#172 id=172 data-nosnippet>172</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"String::is_empty"</span>)]
-<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">pub </span>message: String,
-<a href=#174 id=174 data-nosnippet>174</a>    <span class="kw">pub </span>file: String,
-<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">pub </span>entity: String,
-<a href=#176 id=176 data-nosnippet>176</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">pub </span>at: f64,
-<a href=#178 id=178 data-nosnippet>178</a>}
-<a href=#179 id=179 data-nosnippet>179</a>
-<a href=#180 id=180 data-nosnippet>180</a><span class="doccomment">/// One `test_assert` place.
-<a href=#181 id=181 data-nosnippet>181</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#182 id=182 data-nosnippet>182</a></span><span class="kw">pub struct </span>AssertionReport {
-<a href=#183 id=183 data-nosnippet>183</a>    <span class="kw">pub </span>file: String,
-<a href=#184 id=184 data-nosnippet>184</a>    <span class="kw">pub </span>entity: String,
-<a href=#185 id=185 data-nosnippet>185</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">pub </span>message: String,
-<a href=#187 id=187 data-nosnippet>187</a>    <span class="kw">pub </span>passed: u64,
-<a href=#188 id=188 data-nosnippet>188</a>    <span class="kw">pub </span>failed: u64,
-<a href=#189 id=189 data-nosnippet>189</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub </span>first_failed_at: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#191 id=191 data-nosnippet>191</a>}
-<a href=#192 id=192 data-nosnippet>192</a>
-<a href=#193 id=193 data-nosnippet>193</a><span class="doccomment">/// One script error, as `flint render --report json` lists them.
-<a href=#194 id=194 data-nosnippet>194</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#195 id=195 data-nosnippet>195</a></span><span class="kw">pub struct </span>ScriptErrorReport {
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">pub </span>file: String,
-<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#198 id=198 data-nosnippet>198</a>    <span class="kw">pub </span>column: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">pub </span>entity: String,
-<a href=#200 id=200 data-nosnippet>200</a>    <span class="kw">pub </span>callback: String,
-<a href=#201 id=201 data-nosnippet>201</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#202 id=202 data-nosnippet>202</a>    </span><span class="kw">pub </span>function: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#203 id=203 data-nosnippet>203</a>    <span class="kw">pub </span>message: String,
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="kw">pub </span>count: u64,
-<a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">pub </span>first_frame: u64,
-<a href=#206 id=206 data-nosnippet>206</a>}
-<a href=#207 id=207 data-nosnippet>207</a>
-<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// The engine's warnings, if they were counted.
-<a href=#209 id=209 data-nosnippet>209</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#210 id=210 data-nosnippet>210</a></span><span class="kw">pub struct </span>WarningsReport {
-<a href=#211 id=211 data-nosnippet>211</a>    <span class="doccomment">/// False when the host installed no
-<a href=#212 id=212 data-nosnippet>212</a>    /// [`warning_layer`](super::playtest_warnings::warning_layer): nothing
-<a href=#213 id=213 data-nosnippet>213</a>    /// was counted.
-<a href=#214 id=214 data-nosnippet>214</a>    </span><span class="kw">pub </span>counted: bool,
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">pub </span>at_load: u64,
-<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">pub </span>while_running: u64,
-<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">pub </span>messages: Vec&lt;Warning&gt;,
-<a href=#218 id=218 data-nosnippet>218</a>}
-<a href=#219 id=219 data-nosnippet>219</a>
-<a href=#220 id=220 data-nosnippet>220</a><span class="doccomment">/// The run's figures, on game time; the wall clock only with `timings`.
-<a href=#221 id=221 data-nosnippet>221</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#222 id=222 data-nosnippet>222</a></span><span class="kw">pub struct </span>PerfReport {
-<a href=#223 id=223 data-nosnippet>223</a>    <span class="kw">pub </span>frames: u64,
-<a href=#224 id=224 data-nosnippet>224</a>    <span class="kw">pub </span>frame_step: f64,
-<a href=#225 id=225 data-nosnippet>225</a>    <span class="kw">pub </span>game_time: f64,
-<a href=#226 id=226 data-nosnippet>226</a>    <span class="doccomment">/// Fixed physics steps that ran.
-<a href=#227 id=227 data-nosnippet>227</a>    </span><span class="kw">pub </span>fixed_steps: u64,
-<a href=#228 id=228 data-nosnippet>228</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#229 id=229 data-nosnippet>229</a>    </span><span class="kw">pub </span>wall_ms: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#230 id=230 data-nosnippet>230</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#231 id=231 data-nosnippet>231</a>    </span><span class="kw">pub </span>wall_ms_per_frame: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#232 id=232 data-nosnippet>232</a>}
-<a href=#233 id=233 data-nosnippet>233</a>
-<a href=#234 id=234 data-nosnippet>234</a><span class="doccomment">/// What a rendered run drew (#1191), on game time: the target and the
-<a href=#235 id=235 data-nosnippet>235</a>/// draws summed over its frames.
-<a href=#236 id=236 data-nosnippet>236</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#237 id=237 data-nosnippet>237</a></span><span class="kw">pub struct </span>RenderReport {
-<a href=#238 id=238 data-nosnippet>238</a>    <span class="kw">pub </span>width: u32,
-<a href=#239 id=239 data-nosnippet>239</a>    <span class="kw">pub </span>height: u32,
-<a href=#240 id=240 data-nosnippet>240</a>    <span class="doccomment">/// Frames drawn: every frame the run stepped.
-<a href=#241 id=241 data-nosnippet>241</a>    </span><span class="kw">pub </span>frames: u64,
-<a href=#242 id=242 data-nosnippet>242</a>    <span class="doccomment">/// The renderer's draw calls summed over the frames (the F2 overlay's
-<a href=#243 id=243 data-nosnippet>243</a>    /// `Draw calls`), and the draws the culls left out.
-<a href=#244 id=244 data-nosnippet>244</a>    </span><span class="kw">pub </span>draw_calls: u64,
-<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">pub </span>culled_draws: u64,
-<a href=#246 id=246 data-nosnippet>246</a>}
-<a href=#247 id=247 data-nosnippet>247</a>
-<a href=#248 id=248 data-nosnippet>248</a><span class="doccomment">/// A screenshot the run wrote.
-<a href=#249 id=249 data-nosnippet>249</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#250 id=250 data-nosnippet>250</a></span><span class="kw">pub struct </span>ScreenshotReport {
-<a href=#251 id=251 data-nosnippet>251</a>    <span class="doccomment">/// As asked for, `/`-separated.
-<a href=#252 id=252 data-nosnippet>252</a>    </span><span class="kw">pub </span>file: String,
-<a href=#253 id=253 data-nosnippet>253</a>    <span class="doccomment">/// The game time of the frame it holds.
-<a href=#254 id=254 data-nosnippet>254</a>    </span><span class="kw">pub </span>at: f64,
-<a href=#255 id=255 data-nosnippet>255</a>    <span class="kw">pub </span>width: u32,
-<a href=#256 id=256 data-nosnippet>256</a>    <span class="kw">pub </span>height: u32,
-<a href=#257 id=257 data-nosnippet>257</a>}
-<a href=#258 id=258 data-nosnippet>258</a>
-<a href=#259 id=259 data-nosnippet>259</a><span class="doccomment">/// The save a run started from (`save_from`, #1193), and what the run left
-<a href=#260 id=260 data-nosnippet>260</a>/// of it.
-<a href=#261 id=261 data-nosnippet>261</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#262 id=262 data-nosnippet>262</a></span><span class="kw">pub struct </span>SaveReport {
-<a href=#263 id=263 data-nosnippet>263</a>    <span class="doccomment">/// The file, as given.
-<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">pub </span>file: String,
-<a href=#265 id=265 data-nosnippet>265</a>    <span class="doccomment">/// What the load found: `read`, or `corrupt` (the text didn't parse,
-<a href=#266 id=266 data-nosnippet>266</a>    /// the store began empty and scripts see `persist_corrupt()`).
-<a href=#267 id=267 data-nosnippet>267</a>    </span><span class="kw">pub </span>loaded: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#268 id=268 data-nosnippet>268</a>    <span class="doccomment">/// The keys read.
-<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="kw">pub </span>keys: usize,
-<a href=#270 id=270 data-nosnippet>270</a>    <span class="doccomment">/// The version the file was saved at (`[meta] version`, 0 with none).
-<a href=#271 id=271 data-nosnippet>271</a>    </span><span class="kw">pub </span>version: i64,
-<a href=#272 id=272 data-nosnippet>272</a>    <span class="doccomment">/// The game's version (`[project] save_version`): a file below it is
-<a href=#273 id=273 data-nosnippet>273</a>    /// migrated by the scripts' `on_persist_migrate(from)`.
-<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>game_version: i64,
-<a href=#275 id=275 data-nosnippet>275</a>    <span class="doccomment">/// The data's version at the end: the game's once migrated.
-<a href=#276 id=276 data-nosnippet>276</a>    </span><span class="kw">pub </span>version_at_end: i64,
-<a href=#277 id=277 data-nosnippet>277</a>    <span class="doccomment">/// Why it didn't parse, when it didn't.
-<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">pub </span>error: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#280 id=280 data-nosnippet>280</a>    <span class="doccomment">/// The file holds the bytes it held before the run.
-<a href=#281 id=281 data-nosnippet>281</a>    </span><span class="kw">pub </span>untouched: bool,
-<a href=#282 id=282 data-nosnippet>282</a>}
-<a href=#283 id=283 data-nosnippet>283</a>
-<a href=#284 id=284 data-nosnippet>284</a><span class="doccomment">/// Everything a playtest found, as `flint playtest` writes it.
-<a href=#285 id=285 data-nosnippet>285</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#286 id=286 data-nosnippet>286</a></span><span class="kw">pub struct </span>PlaytestReport {
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="kw">pub </span>scene: String,
-<a href=#288 id=288 data-nosnippet>288</a>    <span class="kw">pub </span>passed: bool,
-<a href=#289 id=289 data-nosnippet>289</a>    <span class="kw">pub </span>ended: Ended,
-<a href=#290 id=290 data-nosnippet>290</a>    <span class="kw">pub </span>game_time: f64,
-<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">pub </span>frames: u64,
-<a href=#292 id=292 data-nosnippet>292</a>    <span class="doccomment">/// Every reason it failed, in the order of the lists below.
-<a href=#293 id=293 data-nosnippet>293</a>    </span><span class="kw">pub </span>failures: Vec&lt;Failure&gt;,
-<a href=#294 id=294 data-nosnippet>294</a>    <span class="kw">pub </span>verdict: <span class="prelude-ty">Option</span>&lt;VerdictReport&gt;,
-<a href=#295 id=295 data-nosnippet>295</a>    <span class="kw">pub </span>assertions: Vec&lt;AssertionReport&gt;,
-<a href=#296 id=296 data-nosnippet>296</a>    <span class="doccomment">/// The input script's `expect` and `wait` lines.
-<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub </span>checks: Vec&lt;CheckOutcome&gt;,
-<a href=#298 id=298 data-nosnippet>298</a>    <span class="kw">pub </span>script_errors: Vec&lt;ScriptErrorReport&gt;,
-<a href=#299 id=299 data-nosnippet>299</a>    <span class="kw">pub </span>warnings: WarningsReport,
-<a href=#300 id=300 data-nosnippet>300</a>    <span class="doccomment">/// What scripts gave `test_log`, each key's last value.
-<a href=#301 id=301 data-nosnippet>301</a>    </span><span class="kw">pub </span>log: BTreeMap&lt;String, Value&gt;,
-<a href=#302 id=302 data-nosnippet>302</a>    <span class="doccomment">/// The `persist_*` store at the end.
-<a href=#303 id=303 data-nosnippet>303</a>    </span><span class="kw">pub </span>persist: BTreeMap&lt;String, Value&gt;,
-<a href=#304 id=304 data-nosnippet>304</a>    <span class="doccomment">/// The entities asked for by name, their components at the end; an
-<a href=#305 id=305 data-nosnippet>305</a>    /// entity that isn't there is `null`.
-<a href=#306 id=306 data-nosnippet>306</a>    </span><span class="kw">pub </span>entities: BTreeMap&lt;String, Value&gt;,
-<a href=#307 id=307 data-nosnippet>307</a>    <span class="kw">pub </span>perf: PerfReport,
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="doccomment">/// What was drawn, with `render`.
-<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">pub </span>render: <span class="prelude-ty">Option</span>&lt;RenderReport&gt;,
-<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// The screenshots written, in order.
-<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Vec::is_empty"</span>)]
-<a href=#313 id=313 data-nosnippet>313</a>    </span><span class="kw">pub </span>screenshots: Vec&lt;ScreenshotReport&gt;,
-<a href=#314 id=314 data-nosnippet>314</a>    <span class="doccomment">/// The save the run started from, with `save_from`.
-<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#316 id=316 data-nosnippet>316</a>    </span><span class="kw">pub </span>save: <span class="prelude-ty">Option</span>&lt;SaveReport&gt;,
+<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">use </span>std::collections::BTreeMap;
+<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>std::path::{Path, PathBuf};
+<a href=#30 id=30 data-nosnippet>30</a>
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>anyhow::Context <span class="kw">as _</span>;
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span>serde::Serialize;
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">use </span>serde_json::Value;
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span><span class="kw">super</span>::input_checks::CheckOutcome;
+<a href=#36 id=36 data-nosnippet>36</a><span class="kw">use </span><span class="kw">super</span>::playtest_warnings::{<span class="self">self </span><span class="kw">as </span>warnings, Phase, Warning};
+<a href=#37 id=37 data-nosnippet>37</a><span class="kw">use </span><span class="kw">super</span>::scene_entry::SceneEntry;
+<a href=#38 id=38 data-nosnippet>38</a><span class="kw">use </span><span class="kw">super</span>::PlayerApp;
+<a href=#39 id=39 data-nosnippet>39</a>
+<a href=#40 id=40 data-nosnippet>40</a><span class="doccomment">/// The step when none is given: the player's fixed physics step.
+<a href=#41 id=41 data-nosnippet>41</a></span><span class="kw">pub const </span>DEFAULT_STEP: f64 = <span class="number">1.0 </span>/ <span class="number">60.0</span>;
+<a href=#42 id=42 data-nosnippet>42</a><span class="doccomment">/// How long a run lasts when it says neither `exit_after` nor `timeout`:
+<a href=#43 id=43 data-nosnippet>43</a>/// its `exit_after`, or its `timeout` when a test script may call
+<a href=#44 id=44 data-nosnippet>44</a>/// `test_pass()` ([`EndRule`]).
+<a href=#45 id=45 data-nosnippet>45</a></span><span class="kw">pub const </span>DEFAULT_EXIT_AFTER: f64 = <span class="number">10.0</span>;
+<a href=#46 id=46 data-nosnippet>46</a>
+<a href=#47 id=47 data-nosnippet>47</a><span class="doccomment">/// When a run ends, from `exit_after`, `timeout` and its test scripts.
+<a href=#48 id=48 data-nosnippet>48</a></span><span class="attr">#[derive(Debug, Clone, PartialEq)]
+<a href=#49 id=49 data-nosnippet>49</a></span><span class="kw">struct </span>EndRule {
+<a href=#50 id=50 data-nosnippet>50</a>    exit_after: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#51 id=51 data-nosnippet>51</a>    timeout: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#52 id=52 data-nosnippet>52</a>    <span class="doccomment">/// The test scripts that may call `test_pass()`, as shown, when the
+<a href=#53 id=53 data-nosnippet>53</a>    /// run gave neither time: the default end is then a timeout (#1663).
+<a href=#54 id=54 data-nosnippet>54</a>    </span>awaits_verdict: Vec&lt;String&gt;,
+<a href=#55 id=55 data-nosnippet>55</a>}
+<a href=#56 id=56 data-nosnippet>56</a>
+<a href=#57 id=57 data-nosnippet>57</a><span class="kw">impl </span>EndRule {
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="doccomment">/// `exit_after` and `timeout` as given; with neither, the default end,
+<a href=#59 id=59 data-nosnippet>59</a>    /// a timeout when `awaits_verdict` names a script.
+<a href=#60 id=60 data-nosnippet>60</a>    </span><span class="kw">fn </span>of(options: <span class="kw-2">&amp;</span>PlaytestOptions, awaits_verdict: Vec&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="kw">match </span>(options.exit_after, options.timeout) {
+<a href=#62 id=62 data-nosnippet>62</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) <span class="kw">if </span>!awaits_verdict.is_empty() =&gt; <span class="self">Self </span>{
+<a href=#63 id=63 data-nosnippet>63</a>                exit_after: <span class="prelude-val">None</span>,
+<a href=#64 id=64 data-nosnippet>64</a>                timeout: <span class="prelude-val">Some</span>(DEFAULT_EXIT_AFTER),
+<a href=#65 id=65 data-nosnippet>65</a>                awaits_verdict,
+<a href=#66 id=66 data-nosnippet>66</a>            },
+<a href=#67 id=67 data-nosnippet>67</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="self">Self </span>{
+<a href=#68 id=68 data-nosnippet>68</a>                exit_after: <span class="prelude-val">Some</span>(DEFAULT_EXIT_AFTER),
+<a href=#69 id=69 data-nosnippet>69</a>                timeout: <span class="prelude-val">None</span>,
+<a href=#70 id=70 data-nosnippet>70</a>                awaits_verdict: Vec::new(),
+<a href=#71 id=71 data-nosnippet>71</a>            },
+<a href=#72 id=72 data-nosnippet>72</a>            (exit_after, timeout) =&gt; <span class="self">Self </span>{
+<a href=#73 id=73 data-nosnippet>73</a>                exit_after,
+<a href=#74 id=74 data-nosnippet>74</a>                timeout,
+<a href=#75 id=75 data-nosnippet>75</a>                awaits_verdict: Vec::new(),
+<a href=#76 id=76 data-nosnippet>76</a>            },
+<a href=#77 id=77 data-nosnippet>77</a>        }
+<a href=#78 id=78 data-nosnippet>78</a>    }
+<a href=#79 id=79 data-nosnippet>79</a>
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="doccomment">/// The timeout failure's words.
+<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">fn </span>timeout_message(<span class="kw-2">&amp;</span><span class="self">self</span>, now: f64) -&gt; String {
+<a href=#82 id=82 data-nosnippet>82</a>        <span class="kw">let </span>at = <span class="self">self</span>.timeout.unwrap_or(now);
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">if </span><span class="self">self</span>.awaits_verdict.is_empty() {
+<a href=#84 id=84 data-nosnippet>84</a>            <span class="macro">format!</span>(
+<a href=#85 id=85 data-nosnippet>85</a>                <span class="string">"the run did not end itself (test_pass(), test_fail() or quit_game()) by {at} s"
+<a href=#86 id=86 data-nosnippet>86</a>            </span>)
+<a href=#87 id=87 data-nosnippet>87</a>        } <span class="kw">else </span>{
+<a href=#88 id=88 data-nosnippet>88</a>            <span class="macro">format!</span>(
+<a href=#89 id=89 data-nosnippet>89</a>                <span class="string">"no verdict by the default end, {at} s: {} calls test_pass(), so the run waits for it; \
+<a href=#90 id=90 data-nosnippet>90</a>                 give --timeout for longer, or --exit-after to pass at the end without one"</span>,
+<a href=#91 id=91 data-nosnippet>91</a>                <span class="self">self</span>.awaits_verdict.join(<span class="string">", "</span>)
+<a href=#92 id=92 data-nosnippet>92</a>            )
+<a href=#93 id=93 data-nosnippet>93</a>        }
+<a href=#94 id=94 data-nosnippet>94</a>    }
+<a href=#95 id=95 data-nosnippet>95</a>}
+<a href=#96 id=96 data-nosnippet>96</a>
+<a href=#97 id=97 data-nosnippet>97</a><span class="doccomment">/// What to play and how.
+<a href=#98 id=98 data-nosnippet>98</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#99 id=99 data-nosnippet>99</a></span><span class="kw">pub struct </span>PlaytestOptions {
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// The scene, as a path.
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>scene: String,
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// `--schemas` (the whole list); empty: the scene's project's.
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub </span>schemas: Vec&lt;String&gt;,
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="doccomment">/// An input script's path.
+<a href=#105 id=105 data-nosnippet>105</a>    </span><span class="kw">pub </span>input_script: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="doccomment">/// The playtest's own Rhai checks (#1192), each attached to an entity
+<a href=#107 id=107 data-nosnippet>107</a>    /// it spawns in every scene (`playtest`, `playtest_2` ...): the whole
+<a href=#108 id=108 data-nosnippet>108</a>    /// script API and the `test_*` functions, with nothing in the scene.
+<a href=#109 id=109 data-nosnippet>109</a>    </span><span class="kw">pub </span>test_scripts: Vec&lt;PathBuf&gt;,
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="doccomment">/// An expression timeline (#1776): its states reach the scripts'
+<a href=#111 id=111 data-nosnippet>111</a>    /// `on_expression` at their game times, as `flint-player
+<a href=#112 id=112 data-nosnippet>112</a>    /// --expression-timeline` plays them, on the playtest's stepped clock.
+<a href=#113 id=113 data-nosnippet>113</a>    </span><span class="kw">pub </span>expression_timeline: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="doccomment">/// Game seconds a frame.
+<a href=#115 id=115 data-nosnippet>115</a>    </span><span class="kw">pub </span>frame_step: f64,
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="doccomment">/// `random()`'s seed; `None` is the player's stepped-run seed.
+<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub </span>seed: <span class="prelude-ty">Option</span>&lt;u64&gt;,
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// End here, passing if nothing failed.
+<a href=#119 id=119 data-nosnippet>119</a>    </span><span class="kw">pub </span>exit_after: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="doccomment">/// End here as a failure: the run should have ended itself by then
+<a href=#121 id=121 data-nosnippet>121</a>    /// (`test_pass()`, `quit_game()`).
+<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="kw">pub </span>timeout: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="doccomment">/// A warning while the scene loads fails the run.
+<a href=#124 id=124 data-nosnippet>124</a>    </span><span class="kw">pub </span>strict: bool,
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// Entities whose components the report holds at the end, by name.
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>dump: Vec&lt;String&gt;,
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="doccomment">/// Put wall-clock times in the report (then no two runs are alike).
+<a href=#128 id=128 data-nosnippet>128</a>    </span><span class="kw">pub </span>timings: bool,
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="doccomment">/// The screen scripts see, in points; with `render`, the frame's
+<a href=#130 id=130 data-nosnippet>130</a>    /// pixels too.
+<a href=#131 id=131 data-nosnippet>131</a>    </span><span class="kw">pub </span>screen: (f32, f32),
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Draw every frame offscreen (#1191): models load, the HUD is painted,
+<a href=#133 id=133 data-nosnippet>133</a>    /// and screenshots and `frame` checks see what was drawn.
+<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="kw">pub </span>render: bool,
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="doccomment">/// Write the frame at `screenshot_at` (or every `screenshot_every`
+<a href=#136 id=136 data-nosnippet>136</a>    /// from it, numbered) as a PNG here; needs `render`.
+<a href=#137 id=137 data-nosnippet>137</a>    </span><span class="kw">pub </span>screenshot: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">pub </span>screenshot_at: f64,
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">pub </span>screenshot_every: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// Start from this save file (#1193): its text is the default slot's,
+<a href=#141 id=141 data-nosnippet>141</a>    /// loaded as the player loads a save (its version, the scripts'
+<a href=#142 id=142 data-nosnippet>142</a>    /// `on_persist_migrate`, a file that doesn't parse), and the file is
+<a href=#143 id=143 data-nosnippet>143</a>    /// never written.
+<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="kw">pub </span>save_from: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#145 id=145 data-nosnippet>145</a>}
+<a href=#146 id=146 data-nosnippet>146</a>
+<a href=#147 id=147 data-nosnippet>147</a><span class="kw">impl </span>PlaytestOptions {
+<a href=#148 id=148 data-nosnippet>148</a>    <span class="kw">pub fn </span>new(scene: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="self">Self </span>{
+<a href=#150 id=150 data-nosnippet>150</a>            scene: scene.into(),
+<a href=#151 id=151 data-nosnippet>151</a>            schemas: Vec::new(),
+<a href=#152 id=152 data-nosnippet>152</a>            input_script: <span class="prelude-val">None</span>,
+<a href=#153 id=153 data-nosnippet>153</a>            test_scripts: Vec::new(),
+<a href=#154 id=154 data-nosnippet>154</a>            expression_timeline: <span class="prelude-val">None</span>,
+<a href=#155 id=155 data-nosnippet>155</a>            frame_step: DEFAULT_STEP,
+<a href=#156 id=156 data-nosnippet>156</a>            seed: <span class="prelude-val">None</span>,
+<a href=#157 id=157 data-nosnippet>157</a>            exit_after: <span class="prelude-val">None</span>,
+<a href=#158 id=158 data-nosnippet>158</a>            timeout: <span class="prelude-val">None</span>,
+<a href=#159 id=159 data-nosnippet>159</a>            strict: <span class="bool-val">false</span>,
+<a href=#160 id=160 data-nosnippet>160</a>            dump: Vec::new(),
+<a href=#161 id=161 data-nosnippet>161</a>            timings: <span class="bool-val">false</span>,
+<a href=#162 id=162 data-nosnippet>162</a>            screen: (<span class="number">1280.0</span>, <span class="number">720.0</span>),
+<a href=#163 id=163 data-nosnippet>163</a>            render: <span class="bool-val">false</span>,
+<a href=#164 id=164 data-nosnippet>164</a>            screenshot: <span class="prelude-val">None</span>,
+<a href=#165 id=165 data-nosnippet>165</a>            screenshot_at: <span class="number">0.0</span>,
+<a href=#166 id=166 data-nosnippet>166</a>            screenshot_every: <span class="prelude-val">None</span>,
+<a href=#167 id=167 data-nosnippet>167</a>            save_from: <span class="prelude-val">None</span>,
+<a href=#168 id=168 data-nosnippet>168</a>        }
+<a href=#169 id=169 data-nosnippet>169</a>    }
+<a href=#170 id=170 data-nosnippet>170</a>}
+<a href=#171 id=171 data-nosnippet>171</a>
+<a href=#172 id=172 data-nosnippet>172</a><span class="doccomment">/// How the run ended.
+<a href=#173 id=173 data-nosnippet>173</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+<a href=#174 id=174 data-nosnippet>174</a>#[serde(rename_all = <span class="string">"snake_case"</span>)]
+<a href=#175 id=175 data-nosnippet>175</a></span><span class="kw">pub enum </span>Ended {
+<a href=#176 id=176 data-nosnippet>176</a>    <span class="doccomment">/// It reached `exit_after`.
+<a href=#177 id=177 data-nosnippet>177</a>    </span>ExitAfter,
+<a href=#178 id=178 data-nosnippet>178</a>    <span class="doccomment">/// A script called `test_pass()`.
+<a href=#179 id=179 data-nosnippet>179</a>    </span>TestPass,
+<a href=#180 id=180 data-nosnippet>180</a>    <span class="doccomment">/// A script called `test_fail()`.
+<a href=#181 id=181 data-nosnippet>181</a>    </span>TestFail,
+<a href=#182 id=182 data-nosnippet>182</a>    <span class="doccomment">/// A script called `quit_game()`.
+<a href=#183 id=183 data-nosnippet>183</a>    </span>QuitGame,
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="doccomment">/// It reached `timeout` without ending itself.
+<a href=#185 id=185 data-nosnippet>185</a>    </span>Timeout,
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="doccomment">/// A scene transition failed.
+<a href=#187 id=187 data-nosnippet>187</a>    </span>SceneFailed,
+<a href=#188 id=188 data-nosnippet>188</a>    <span class="doccomment">/// The scene didn't start.
+<a href=#189 id=189 data-nosnippet>189</a>    </span>StartFailed,
+<a href=#190 id=190 data-nosnippet>190</a>}
+<a href=#191 id=191 data-nosnippet>191</a>
+<a href=#192 id=192 data-nosnippet>192</a><span class="doccomment">/// One reason the run failed.
+<a href=#193 id=193 data-nosnippet>193</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#194 id=194 data-nosnippet>194</a></span><span class="kw">pub struct </span>Failure {
+<a href=#195 id=195 data-nosnippet>195</a>    <span class="doccomment">/// `assertion`, `test_fail`, `check`, `script_error`, `scene`,
+<a href=#196 id=196 data-nosnippet>196</a>    /// `timeout`, `start`, `load_warning`, `screenshot` or `save_from`; `preflight` for
+<a href=#197 id=197 data-nosnippet>197</a>    /// what `flint playtest --strict` adds from `flint check`.
+<a href=#198 id=198 data-nosnippet>198</a>    </span><span class="kw">pub </span>kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">pub </span>message: String,
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="kw">pub </span>file: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#202 id=202 data-nosnippet>202</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#203 id=203 data-nosnippet>203</a>    </span><span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// The game time it happened at, when that's known.
+<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="kw">pub </span>at: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#207 id=207 data-nosnippet>207</a>}
+<a href=#208 id=208 data-nosnippet>208</a>
+<a href=#209 id=209 data-nosnippet>209</a><span class="kw">impl </span>Failure {
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="doccomment">/// A failure a host adds of its own (`flint playtest --strict`'s
+<a href=#211 id=211 data-nosnippet>211</a>    /// pre-flight findings).
+<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="kw">pub fn </span>new(
+<a href=#213 id=213 data-nosnippet>213</a>        kind: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#214 id=214 data-nosnippet>214</a>        message: <span class="kw">impl </span>Into&lt;String&gt;,
+<a href=#215 id=215 data-nosnippet>215</a>        file: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#216 id=216 data-nosnippet>216</a>        line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#217 id=217 data-nosnippet>217</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="self">Self </span>{
+<a href=#219 id=219 data-nosnippet>219</a>            kind,
+<a href=#220 id=220 data-nosnippet>220</a>            message: message.into(),
+<a href=#221 id=221 data-nosnippet>221</a>            file,
+<a href=#222 id=222 data-nosnippet>222</a>            line,
+<a href=#223 id=223 data-nosnippet>223</a>            at: <span class="prelude-val">None</span>,
+<a href=#224 id=224 data-nosnippet>224</a>        }
+<a href=#225 id=225 data-nosnippet>225</a>    }
+<a href=#226 id=226 data-nosnippet>226</a>}
+<a href=#227 id=227 data-nosnippet>227</a>
+<a href=#228 id=228 data-nosnippet>228</a><span class="doccomment">/// A script's `test_pass()` or `test_fail()`.
+<a href=#229 id=229 data-nosnippet>229</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#230 id=230 data-nosnippet>230</a></span><span class="kw">pub struct </span>VerdictReport {
+<a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">pub </span>passed: bool,
+<a href=#232 id=232 data-nosnippet>232</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"String::is_empty"</span>)]
+<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">pub </span>message: String,
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="kw">pub </span>file: String,
+<a href=#235 id=235 data-nosnippet>235</a>    <span class="kw">pub </span>entity: String,
+<a href=#236 id=236 data-nosnippet>236</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#237 id=237 data-nosnippet>237</a>    <span class="kw">pub </span>at: f64,
+<a href=#238 id=238 data-nosnippet>238</a>}
+<a href=#239 id=239 data-nosnippet>239</a>
+<a href=#240 id=240 data-nosnippet>240</a><span class="doccomment">/// One `test_assert` place.
+<a href=#241 id=241 data-nosnippet>241</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#242 id=242 data-nosnippet>242</a></span><span class="kw">pub struct </span>AssertionReport {
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="kw">pub </span>file: String,
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">pub </span>entity: String,
+<a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">pub </span>message: String,
+<a href=#247 id=247 data-nosnippet>247</a>    <span class="kw">pub </span>passed: u64,
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="kw">pub </span>failed: u64,
+<a href=#249 id=249 data-nosnippet>249</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#250 id=250 data-nosnippet>250</a>    </span><span class="kw">pub </span>first_failed_at: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#251 id=251 data-nosnippet>251</a>}
+<a href=#252 id=252 data-nosnippet>252</a>
+<a href=#253 id=253 data-nosnippet>253</a><span class="doccomment">/// One script error, as `flint render --report json` lists them.
+<a href=#254 id=254 data-nosnippet>254</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#255 id=255 data-nosnippet>255</a></span><span class="kw">pub struct </span>ScriptErrorReport {
+<a href=#256 id=256 data-nosnippet>256</a>    <span class="kw">pub </span>file: String,
+<a href=#257 id=257 data-nosnippet>257</a>    <span class="kw">pub </span>line: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">pub </span>column: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#259 id=259 data-nosnippet>259</a>    <span class="kw">pub </span>entity: String,
+<a href=#260 id=260 data-nosnippet>260</a>    <span class="kw">pub </span>callback: String,
+<a href=#261 id=261 data-nosnippet>261</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="kw">pub </span>function: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">pub </span>message: String,
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">pub </span>count: u64,
+<a href=#265 id=265 data-nosnippet>265</a>    <span class="kw">pub </span>first_frame: u64,
+<a href=#266 id=266 data-nosnippet>266</a>}
+<a href=#267 id=267 data-nosnippet>267</a>
+<a href=#268 id=268 data-nosnippet>268</a><span class="doccomment">/// The engine's warnings, if they were counted.
+<a href=#269 id=269 data-nosnippet>269</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#270 id=270 data-nosnippet>270</a></span><span class="kw">pub struct </span>WarningsReport {
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// False when the host installed no
+<a href=#272 id=272 data-nosnippet>272</a>    /// [`warning_layer`](super::playtest_warnings::warning_layer): nothing
+<a href=#273 id=273 data-nosnippet>273</a>    /// was counted.
+<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>counted: bool,
+<a href=#275 id=275 data-nosnippet>275</a>    <span class="kw">pub </span>at_load: u64,
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="kw">pub </span>while_running: u64,
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">pub </span>messages: Vec&lt;Warning&gt;,
+<a href=#278 id=278 data-nosnippet>278</a>}
+<a href=#279 id=279 data-nosnippet>279</a>
+<a href=#280 id=280 data-nosnippet>280</a><span class="doccomment">/// The run's figures, on game time; the wall clock only with `timings`.
+<a href=#281 id=281 data-nosnippet>281</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#282 id=282 data-nosnippet>282</a></span><span class="kw">pub struct </span>PerfReport {
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">pub </span>frames: u64,
+<a href=#284 id=284 data-nosnippet>284</a>    <span class="kw">pub </span>frame_step: f64,
+<a href=#285 id=285 data-nosnippet>285</a>    <span class="kw">pub </span>game_time: f64,
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="doccomment">/// Fixed physics steps that ran.
+<a href=#287 id=287 data-nosnippet>287</a>    </span><span class="kw">pub </span>fixed_steps: u64,
+<a href=#288 id=288 data-nosnippet>288</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#289 id=289 data-nosnippet>289</a>    </span><span class="kw">pub </span>wall_ms: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#290 id=290 data-nosnippet>290</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#291 id=291 data-nosnippet>291</a>    </span><span class="kw">pub </span>wall_ms_per_frame: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#292 id=292 data-nosnippet>292</a>}
+<a href=#293 id=293 data-nosnippet>293</a>
+<a href=#294 id=294 data-nosnippet>294</a><span class="doccomment">/// What a rendered run drew (#1191), on game time: the target and the
+<a href=#295 id=295 data-nosnippet>295</a>/// draws summed over its frames.
+<a href=#296 id=296 data-nosnippet>296</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#297 id=297 data-nosnippet>297</a></span><span class="kw">pub struct </span>RenderReport {
+<a href=#298 id=298 data-nosnippet>298</a>    <span class="kw">pub </span>width: u32,
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="kw">pub </span>height: u32,
+<a href=#300 id=300 data-nosnippet>300</a>    <span class="doccomment">/// Frames drawn: every frame the run stepped.
+<a href=#301 id=301 data-nosnippet>301</a>    </span><span class="kw">pub </span>frames: u64,
+<a href=#302 id=302 data-nosnippet>302</a>    <span class="doccomment">/// The renderer's draw calls summed over the frames (the F2 overlay's
+<a href=#303 id=303 data-nosnippet>303</a>    /// `Draw calls`), and the draws the culls left out.
+<a href=#304 id=304 data-nosnippet>304</a>    </span><span class="kw">pub </span>draw_calls: u64,
+<a href=#305 id=305 data-nosnippet>305</a>    <span class="kw">pub </span>culled_draws: u64,
+<a href=#306 id=306 data-nosnippet>306</a>}
+<a href=#307 id=307 data-nosnippet>307</a>
+<a href=#308 id=308 data-nosnippet>308</a><span class="doccomment">/// A screenshot the run wrote.
+<a href=#309 id=309 data-nosnippet>309</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#310 id=310 data-nosnippet>310</a></span><span class="kw">pub struct </span>ScreenshotReport {
+<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// As asked for, `/`-separated.
+<a href=#312 id=312 data-nosnippet>312</a>    </span><span class="kw">pub </span>file: String,
+<a href=#313 id=313 data-nosnippet>313</a>    <span class="doccomment">/// The game time of the frame it holds.
+<a href=#314 id=314 data-nosnippet>314</a>    </span><span class="kw">pub </span>at: f64,
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">pub </span>width: u32,
+<a href=#316 id=316 data-nosnippet>316</a>    <span class="kw">pub </span>height: u32,
 <a href=#317 id=317 data-nosnippet>317</a>}
 <a href=#318 id=318 data-nosnippet>318</a>
-<a href=#319 id=319 data-nosnippet>319</a><span class="kw">impl </span>PlaytestReport {
-<a href=#320 id=320 data-nosnippet>320</a>    <span class="doccomment">/// One line a failure, for a terminal.
-<a href=#321 id=321 data-nosnippet>321</a>    </span><span class="kw">pub fn </span>failure_lines(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;String&gt; {
-<a href=#322 id=322 data-nosnippet>322</a>        <span class="self">self</span>.failures
-<a href=#323 id=323 data-nosnippet>323</a>            .iter()
-<a href=#324 id=324 data-nosnippet>324</a>            .map(|f| {
-<a href=#325 id=325 data-nosnippet>325</a>                <span class="kw">let </span>place = <span class="kw">match </span>(<span class="kw-2">&amp;</span>f.file, f.line) {
-<a href=#326 id=326 data-nosnippet>326</a>                    (<span class="prelude-val">Some</span>(file), <span class="prelude-val">Some</span>(line)) =&gt; <span class="macro">format!</span>(<span class="string">"{file}:{line}: "</span>),
-<a href=#327 id=327 data-nosnippet>327</a>                    (<span class="prelude-val">Some</span>(file), <span class="prelude-val">None</span>) =&gt; <span class="macro">format!</span>(<span class="string">"{file}: "</span>),
-<a href=#328 id=328 data-nosnippet>328</a>                    <span class="kw">_ </span>=&gt; String::new(),
-<a href=#329 id=329 data-nosnippet>329</a>                };
-<a href=#330 id=330 data-nosnippet>330</a>                <span class="kw">let </span>at = f.at.map(|t| <span class="macro">format!</span>(<span class="string">" (t={t:.3} s)"</span>)).unwrap_or_default();
-<a href=#331 id=331 data-nosnippet>331</a>                <span class="macro">format!</span>(<span class="string">"{}: {place}{}{at}"</span>, f.kind, f.message)
-<a href=#332 id=332 data-nosnippet>332</a>            })
-<a href=#333 id=333 data-nosnippet>333</a>            .collect()
-<a href=#334 id=334 data-nosnippet>334</a>    }
-<a href=#335 id=335 data-nosnippet>335</a>}
-<a href=#336 id=336 data-nosnippet>336</a>
-<a href=#337 id=337 data-nosnippet>337</a><span class="doccomment">/// The report of a run that didn't start.
-<a href=#338 id=338 data-nosnippet>338</a></span><span class="kw">fn </span>not_started(options: <span class="kw-2">&amp;</span>PlaytestOptions, why: String) -&gt; PlaytestReport {
-<a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">let </span>messages = warnings::end();
-<a href=#340 id=340 data-nosnippet>340</a>    PlaytestReport {
-<a href=#341 id=341 data-nosnippet>341</a>        scene: options.scene.clone(),
-<a href=#342 id=342 data-nosnippet>342</a>        passed: <span class="bool-val">false</span>,
-<a href=#343 id=343 data-nosnippet>343</a>        ended: Ended::StartFailed,
-<a href=#344 id=344 data-nosnippet>344</a>        game_time: <span class="number">0.0</span>,
-<a href=#345 id=345 data-nosnippet>345</a>        frames: <span class="number">0</span>,
-<a href=#346 id=346 data-nosnippet>346</a>        failures: <span class="macro">vec!</span>[Failure {
-<a href=#347 id=347 data-nosnippet>347</a>            kind: <span class="string">"start"</span>,
-<a href=#348 id=348 data-nosnippet>348</a>            message: why,
-<a href=#349 id=349 data-nosnippet>349</a>            file: <span class="prelude-val">None</span>,
-<a href=#350 id=350 data-nosnippet>350</a>            line: <span class="prelude-val">None</span>,
-<a href=#351 id=351 data-nosnippet>351</a>            at: <span class="prelude-val">None</span>,
-<a href=#352 id=352 data-nosnippet>352</a>        }],
-<a href=#353 id=353 data-nosnippet>353</a>        verdict: <span class="prelude-val">None</span>,
-<a href=#354 id=354 data-nosnippet>354</a>        assertions: Vec::new(),
-<a href=#355 id=355 data-nosnippet>355</a>        checks: Vec::new(),
-<a href=#356 id=356 data-nosnippet>356</a>        script_errors: Vec::new(),
-<a href=#357 id=357 data-nosnippet>357</a>        warnings: warnings_report(messages),
-<a href=#358 id=358 data-nosnippet>358</a>        log: BTreeMap::new(),
-<a href=#359 id=359 data-nosnippet>359</a>        persist: BTreeMap::new(),
-<a href=#360 id=360 data-nosnippet>360</a>        entities: BTreeMap::new(),
-<a href=#361 id=361 data-nosnippet>361</a>        perf: PerfReport {
-<a href=#362 id=362 data-nosnippet>362</a>            frames: <span class="number">0</span>,
-<a href=#363 id=363 data-nosnippet>363</a>            frame_step: options.frame_step,
-<a href=#364 id=364 data-nosnippet>364</a>            game_time: <span class="number">0.0</span>,
-<a href=#365 id=365 data-nosnippet>365</a>            fixed_steps: <span class="number">0</span>,
-<a href=#366 id=366 data-nosnippet>366</a>            wall_ms: <span class="prelude-val">None</span>,
-<a href=#367 id=367 data-nosnippet>367</a>            wall_ms_per_frame: <span class="prelude-val">None</span>,
-<a href=#368 id=368 data-nosnippet>368</a>        },
-<a href=#369 id=369 data-nosnippet>369</a>        render: <span class="prelude-val">None</span>,
-<a href=#370 id=370 data-nosnippet>370</a>        screenshots: Vec::new(),
-<a href=#371 id=371 data-nosnippet>371</a>        save: <span class="prelude-val">None</span>,
-<a href=#372 id=372 data-nosnippet>372</a>    }
-<a href=#373 id=373 data-nosnippet>373</a>}
-<a href=#374 id=374 data-nosnippet>374</a>
-<a href=#375 id=375 data-nosnippet>375</a><span class="kw">fn </span>warnings_report(messages: Vec&lt;Warning&gt;) -&gt; WarningsReport {
-<a href=#376 id=376 data-nosnippet>376</a>    WarningsReport {
-<a href=#377 id=377 data-nosnippet>377</a>        counted: warnings::counting(),
-<a href=#378 id=378 data-nosnippet>378</a>        at_load: messages.iter().map(|w| w.at_load).sum(),
-<a href=#379 id=379 data-nosnippet>379</a>        while_running: messages.iter().map(|w| w.while_running).sum(),
-<a href=#380 id=380 data-nosnippet>380</a>        messages,
-<a href=#381 id=381 data-nosnippet>381</a>    }
-<a href=#382 id=382 data-nosnippet>382</a>}
-<a href=#383 id=383 data-nosnippet>383</a>
-<a href=#384 id=384 data-nosnippet>384</a><span class="doccomment">/// Bring the scene up as `flint-player` would, with no window or sound.
-<a href=#385 id=385 data-nosnippet>385</a></span><span class="kw">fn </span>start(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; anyhow::Result&lt;PlayerApp&gt; {
-<a href=#386 id=386 data-nosnippet>386</a>    <span class="kw">if </span>options.frame_step.is_nan() || options.frame_step &lt;= <span class="number">0.0 </span>{
-<a href=#387 id=387 data-nosnippet>387</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--frame-step must be over 0 (got {})"</span>, options.frame_step);
-<a href=#388 id=388 data-nosnippet>388</a>    }
-<a href=#389 id=389 data-nosnippet>389</a>    <span class="kw">if </span>options.screenshot.is_some() &amp;&amp; !options.render {
-<a href=#390 id=390 data-nosnippet>390</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--screenshot needs --render: a playtest without it draws no frame"</span>);
-<a href=#391 id=391 data-nosnippet>391</a>    }
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(every) = options.screenshot_every {
-<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">if </span>every.is_nan() || every &lt;= <span class="number">0.0 </span>{
-<a href=#394 id=394 data-nosnippet>394</a>            <span class="macro">anyhow::bail!</span>(<span class="string">"--screenshot-every must be over 0 (got {every})"</span>);
-<a href=#395 id=395 data-nosnippet>395</a>        }
-<a href=#396 id=396 data-nosnippet>396</a>    }
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="kw">let </span>scene = options.scene.clone();
-<a href=#398 id=398 data-nosnippet>398</a>    <span class="kw">let </span>scene_path = Path::new(<span class="kw-2">&amp;</span>scene);
-<a href=#399 id=399 data-nosnippet>399</a>    <span class="kw">let </span>(registry, schema_dirs) =
-<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">match </span>flint_schema::SchemaRegistry::resolve(<span class="prelude-val">Some</span>(scene_path), <span class="kw-2">&amp;</span>options.schemas) {
-<a href=#401 id=401 data-nosnippet>401</a>            <span class="prelude-val">Ok</span>(loaded) =&gt; loaded,
-<a href=#402 id=402 data-nosnippet>402</a>            <span class="prelude-val">Err</span>(flint_core::FlintError::SchemaDirs(e)) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(e.into()),
-<a href=#403 id=403 data-nosnippet>403</a>            <span class="prelude-val">Err</span>(e) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(e).context(<span class="string">"Failed to load schemas"</span>),
-<a href=#404 id=404 data-nosnippet>404</a>        };
-<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">for </span>script <span class="kw">in </span><span class="kw-2">&amp;</span>options.test_scripts {
-<a href=#406 id=406 data-nosnippet>406</a>        <span class="kw">if </span>!flint_core::vfs::exists(script) {
-<a href=#407 id=407 data-nosnippet>407</a>            <span class="macro">anyhow::bail!</span>(
-<a href=#408 id=408 data-nosnippet>408</a>                <span class="string">"--test-script: no file at {}"</span>,
-<a href=#409 id=409 data-nosnippet>409</a>                flint_core::project::shown(script)
-<a href=#410 id=410 data-nosnippet>410</a>            );
-<a href=#411 id=411 data-nosnippet>411</a>        }
-<a href=#412 id=412 data-nosnippet>412</a>    }
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="kw">let </span>input_script = options
-<a href=#414 id=414 data-nosnippet>414</a>        .input_script
-<a href=#415 id=415 data-nosnippet>415</a>        .as_deref()
-<a href=#416 id=416 data-nosnippet>416</a>        .map(<span class="kw">crate</span>::InputScript::load)
-<a href=#417 id=417 data-nosnippet>417</a>        .transpose()<span class="question-mark">?</span>;
-<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">let </span>save_seed = options
-<a href=#419 id=419 data-nosnippet>419</a>        .save_from
-<a href=#420 id=420 data-nosnippet>420</a>        .as_deref()
-<a href=#421 id=421 data-nosnippet>421</a>        .map(|file| {
-<a href=#422 id=422 data-nosnippet>422</a>            <span class="kw">let </span>text = flint_core::vfs::read_to_string(file)
-<a href=#423 id=423 data-nosnippet>423</a>                .with_context(|| <span class="macro">format!</span>(<span class="string">"--save-from: cannot read {}"</span>, file.display()))<span class="question-mark">?</span>;
-<a href=#424 id=424 data-nosnippet>424</a>            anyhow::Ok(flint_runtime::SaveText {
-<a href=#425 id=425 data-nosnippet>425</a>                text,
-<a href=#426 id=426 data-nosnippet>426</a>                from: shown(file),
-<a href=#427 id=427 data-nosnippet>427</a>                old_place: <span class="bool-val">false</span>,
-<a href=#428 id=428 data-nosnippet>428</a>            })
-<a href=#429 id=429 data-nosnippet>429</a>        })
-<a href=#430 id=430 data-nosnippet>430</a>        .transpose()<span class="question-mark">?</span>;
-<a href=#431 id=431 data-nosnippet>431</a>    <span class="attr">#[cfg_attr(not(feature = <span class="string">"living"</span>), allow(unused_mut))]
-<a href=#432 id=432 data-nosnippet>432</a>    </span><span class="kw">let </span>(world, <span class="kw-2">mut </span>scene_file) = flint_scene::load_scene(<span class="kw-2">&amp;</span>scene, <span class="kw-2">&amp;</span>registry)
-<a href=#433 id=433 data-nosnippet>433</a>        .with_context(|| flint_scene::load_failed(<span class="kw-2">&amp;</span>scene))<span class="question-mark">?</span>;
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="attr">#[cfg(feature = <span class="string">"living"</span>)]
-<a href=#435 id=435 data-nosnippet>435</a>    </span>flint_procgen::settle_scene(<span class="kw-2">&amp;mut </span>scene_file, scene_path)
-<a href=#436 id=436 data-nosnippet>436</a>        .with_context(|| flint_scene::load_failed(scene_path))<span class="question-mark">?</span>;
-<a href=#437 id=437 data-nosnippet>437</a>
-<a href=#438 id=438 data-nosnippet>438</a>    <span class="kw">let </span><span class="kw-2">mut </span>app = PlayerApp::with_audio(
-<a href=#439 id=439 data-nosnippet>439</a>        world,
-<a href=#440 id=440 data-nosnippet>440</a>        scene,
-<a href=#441 id=441 data-nosnippet>441</a>        <span class="bool-val">false</span>,
-<a href=#442 id=442 data-nosnippet>442</a>        <span class="prelude-val">None</span>,
-<a href=#443 id=443 data-nosnippet>443</a>        scene_file.scene.input_config.clone(),
-<a href=#444 id=444 data-nosnippet>444</a>        flint_audio::AudioSystem::silent(),
-<a href=#445 id=445 data-nosnippet>445</a>    );
-<a href=#446 id=446 data-nosnippet>446</a>    <span class="kw">let </span>launch = <span class="kw-2">&amp;mut </span>app.launch;
-<a href=#447 id=447 data-nosnippet>447</a>    launch.saves_in_memory = <span class="bool-val">true</span>;
-<a href=#448 id=448 data-nosnippet>448</a>    launch.save_seed = save_seed;
-<a href=#449 id=449 data-nosnippet>449</a>    launch.headless_screen = <span class="prelude-val">Some</span>(options.screen);
-<a href=#450 id=450 data-nosnippet>450</a>    launch.window_size = (options.screen.<span class="number">0 </span><span class="kw">as </span>u32, options.screen.<span class="number">1 </span><span class="kw">as </span>u32);
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="comment">// An unattended run writes nothing beside the game
-<a href=#452 id=452 data-nosnippet>452</a>    </span>launch.procgen_disk_cache = <span class="bool-val">false</span>;
-<a href=#453 id=453 data-nosnippet>453</a>    launch.scene_file_writable = <span class="bool-val">false</span>;
-<a href=#454 id=454 data-nosnippet>454</a>    app.apply_scene_settings(<span class="kw-2">&amp;</span>scene_file);
-<a href=#455 id=455 data-nosnippet>455</a>    app.capture.input_script = input_script;
-<a href=#456 id=456 data-nosnippet>456</a>    app.launch.test_scripts = options.test_scripts.clone();
-<a href=#457 id=457 data-nosnippet>457</a>    app.capture.path = options.screenshot.clone();
-<a href=#458 id=458 data-nosnippet>458</a>    app.capture.at = options.screenshot_at;
-<a href=#459 id=459 data-nosnippet>459</a>    app.capture.every = options.screenshot_every;
-<a href=#460 id=460 data-nosnippet>460</a>    app.step_frames(<span class="prelude-val">Some</span>(options.frame_step), options.seed);
-<a href=#461 id=461 data-nosnippet>461</a>    app.set_schemas(registry, schema_dirs);
-<a href=#462 id=462 data-nosnippet>462</a>    <span class="comment">// Every named event, for the input script's `event` lines
-<a href=#463 id=463 data-nosnippet>463</a>    </span>app.core.event_log = <span class="prelude-val">Some</span>(Vec::new());
-<a href=#464 id=464 data-nosnippet>464</a>    <span class="comment">// A rendered run (#1191): a renderer on an offscreen target before the
-<a href=#465 id=465 data-nosnippet>465</a>    // scene enters, so its models, styles and fonts load onto it
-<a href=#466 id=466 data-nosnippet>466</a>    </span><span class="kw">if </span>options.render {
-<a href=#467 id=467 data-nosnippet>467</a>        <span class="kw">let </span>(w, h) = target_size(options);
-<a href=#468 id=468 data-nosnippet>468</a>        app.use_offscreen(<span class="kw">super</span>::offscreen::lend(w, h).context(<span class="string">"--render"</span>)<span class="question-mark">?</span>);
-<a href=#469 id=469 data-nosnippet>469</a>    }
-<a href=#470 id=470 data-nosnippet>470</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(e) = app.enter_scene(SceneEntry::Start) {
-<a href=#471 id=471 data-nosnippet>471</a>        finish(app);
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(e).context(<span class="string">"the scene did not start"</span>);
-<a href=#473 id=473 data-nosnippet>473</a>    }
-<a href=#474 id=474 data-nosnippet>474</a>    <span class="prelude-val">Ok</span>(app)
-<a href=#475 id=475 data-nosnippet>475</a>}
-<a href=#476 id=476 data-nosnippet>476</a>
-<a href=#477 id=477 data-nosnippet>477</a><span class="doccomment">/// A path as a report says it, the same on every platform.
-<a href=#478 id=478 data-nosnippet>478</a></span><span class="kw">fn </span>shown(path: <span class="kw-2">&amp;</span>Path) -&gt; String {
-<a href=#479 id=479 data-nosnippet>479</a>    path.to_string_lossy().replace(<span class="string">'\\'</span>, <span class="string">"/"</span>)
-<a href=#480 id=480 data-nosnippet>480</a>}
-<a href=#481 id=481 data-nosnippet>481</a>
-<a href=#482 id=482 data-nosnippet>482</a><span class="doccomment">/// What became of the `save_from` file: what loading it found, the data's
-<a href=#483 id=483 data-nosnippet>483</a>/// version now, and whether the file still holds what it held.
-<a href=#484 id=484 data-nosnippet>484</a></span><span class="kw">fn </span>save_report(app: <span class="kw-2">&amp;</span>PlayerApp, options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; <span class="prelude-ty">Option</span>&lt;SaveReport&gt; {
-<a href=#485 id=485 data-nosnippet>485</a>    <span class="kw">let </span>file = options.save_from.as_deref()<span class="question-mark">?</span>;
-<a href=#486 id=486 data-nosnippet>486</a>    <span class="kw">let </span>before = app.launch.save_seed.as_ref()<span class="question-mark">?</span>;
-<a href=#487 id=487 data-nosnippet>487</a>    <span class="kw">let </span>store = <span class="kw-2">&amp;</span>app.core.store;
-<a href=#488 id=488 data-nosnippet>488</a>    <span class="kw">let </span><span class="kw-2">mut </span>report = SaveReport {
-<a href=#489 id=489 data-nosnippet>489</a>        file: shown(file),
-<a href=#490 id=490 data-nosnippet>490</a>        loaded: <span class="string">"read"</span>,
-<a href=#491 id=491 data-nosnippet>491</a>        keys: <span class="number">0</span>,
-<a href=#492 id=492 data-nosnippet>492</a>        version: <span class="number">0</span>,
-<a href=#493 id=493 data-nosnippet>493</a>        game_version: store.game_version(),
-<a href=#494 id=494 data-nosnippet>494</a>        version_at_end: store.version(),
-<a href=#495 id=495 data-nosnippet>495</a>        error: <span class="prelude-val">None</span>,
-<a href=#496 id=496 data-nosnippet>496</a>        untouched: flint_core::vfs::read_to_string(file).ok().as_deref()
-<a href=#497 id=497 data-nosnippet>497</a>            == <span class="prelude-val">Some</span>(before.text.as_str()),
-<a href=#498 id=498 data-nosnippet>498</a>    };
-<a href=#499 id=499 data-nosnippet>499</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>app.saves.loaded {
-<a href=#500 id=500 data-nosnippet>500</a>        <span class="prelude-val">Some</span>(flint_runtime::Loaded::Read { keys, version, .. }) =&gt; {
-<a href=#501 id=501 data-nosnippet>501</a>            report.keys = <span class="kw-2">*</span>keys;
-<a href=#502 id=502 data-nosnippet>502</a>            report.version = <span class="kw-2">*</span>version;
-<a href=#503 id=503 data-nosnippet>503</a>        }
-<a href=#504 id=504 data-nosnippet>504</a>        <span class="prelude-val">Some</span>(flint_runtime::Loaded::Corrupt(c)) =&gt; {
-<a href=#505 id=505 data-nosnippet>505</a>            report.loaded = <span class="string">"corrupt"</span>;
-<a href=#506 id=506 data-nosnippet>506</a>            report.error = <span class="prelude-val">Some</span>(c.error.clone());
-<a href=#507 id=507 data-nosnippet>507</a>        }
-<a href=#508 id=508 data-nosnippet>508</a>        <span class="comment">// A seed is always there to read
-<a href=#509 id=509 data-nosnippet>509</a>        </span><span class="kw">_ </span>=&gt; {}
-<a href=#510 id=510 data-nosnippet>510</a>    }
-<a href=#511 id=511 data-nosnippet>511</a>    <span class="prelude-val">Some</span>(report)
-<a href=#512 id=512 data-nosnippet>512</a>}
-<a href=#513 id=513 data-nosnippet>513</a>
-<a href=#514 id=514 data-nosnippet>514</a><span class="doccomment">/// The name of the entity the `n`th `--test-script` (from 0) is attached
-<a href=#515 id=515 data-nosnippet>515</a>/// to: `playtest`, then `playtest_2`, `playtest_3` ...
-<a href=#516 id=516 data-nosnippet>516</a></span><span class="kw">pub fn </span>test_entity_name(n: usize) -&gt; String {
-<a href=#517 id=517 data-nosnippet>517</a>    <span class="kw">match </span>n {
-<a href=#518 id=518 data-nosnippet>518</a>        <span class="number">0 </span>=&gt; TEST_ENTITY.to_string(),
-<a href=#519 id=519 data-nosnippet>519</a>        n =&gt; <span class="macro">format!</span>(<span class="string">"{TEST_ENTITY}_{}"</span>, n + <span class="number">1</span>),
-<a href=#520 id=520 data-nosnippet>520</a>    }
-<a href=#521 id=521 data-nosnippet>521</a>}
-<a href=#522 id=522 data-nosnippet>522</a>
-<a href=#523 id=523 data-nosnippet>523</a><span class="doccomment">/// What the first `--test-script`'s entity is called.
-<a href=#524 id=524 data-nosnippet>524</a></span><span class="kw">pub const </span>TEST_ENTITY: <span class="kw-2">&amp;</span>str = <span class="string">"playtest"</span>;
-<a href=#525 id=525 data-nosnippet>525</a>
-<a href=#526 id=526 data-nosnippet>526</a><span class="kw">impl </span>PlayerApp {
-<a href=#527 id=527 data-nosnippet>527</a>    <span class="doccomment">/// Spawn an entity for each of `launch.test_scripts` (#1192) and attach
-<a href=#528 id=528 data-nosnippet>528</a>    /// the script to it, as given (not searched for), after the scene's
-<a href=#529 id=529 data-nosnippet>529</a>    /// scripts are pointed at and before they initialize, so its top level
-<a href=#530 id=530 data-nosnippet>530</a>    /// and `on_init` run with theirs. Each scene the run enters gets them
-<a href=#531 id=531 data-nosnippet>531</a>    /// afresh (a transition drops the old world's): a script's variables
-<a href=#532 id=532 data-nosnippet>532</a>    /// start over there, its `test_*` records don't. The entity has a
-<a href=#533 id=533 data-nosnippet>533</a>    /// `script` component naming the file and nothing else; a scene that
-<a href=#534 id=534 data-nosnippet>534</a>    /// already has an entity of the name gets a `load` script error.
-<a href=#535 id=535 data-nosnippet>535</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>attach_test_scripts(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#536 id=536 data-nosnippet>536</a>        <span class="kw">for </span>(n, path) <span class="kw">in </span><span class="self">self</span>.launch.test_scripts.clone().iter().enumerate() {
-<a href=#537 id=537 data-nosnippet>537</a>            <span class="kw">let </span>name = test_entity_name(n);
-<a href=#538 id=538 data-nosnippet>538</a>            <span class="kw">let </span>shown = flint_core::project::shown(path);
-<a href=#539 id=539 data-nosnippet>539</a>            <span class="kw">let </span>id = <span class="kw">match </span><span class="self">self</span>.core.world.spawn(name.clone()) {
-<a href=#540 id=540 data-nosnippet>540</a>                <span class="prelude-val">Ok</span>(id) =&gt; id,
-<a href=#541 id=541 data-nosnippet>541</a>                <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; {
-<a href=#542 id=542 data-nosnippet>542</a>                    <span class="self">self</span>.core
-<a href=#543 id=543 data-nosnippet>543</a>                        .script
-<a href=#544 id=544 data-nosnippet>544</a>                        .record_error(flint_script::errors::Failure::load(
-<a href=#545 id=545 data-nosnippet>545</a>                            <span class="kw-2">&amp;</span>shown,
-<a href=#546 id=546 data-nosnippet>546</a>                            <span class="kw-2">&amp;</span>name,
-<a href=#547 id=547 data-nosnippet>547</a>                            <span class="kw-2">&amp;</span><span class="macro">format!</span>(
-<a href=#548 id=548 data-nosnippet>548</a>                                <span class="string">"--test-script: the scene already has an entity named `{name}`"
-<a href=#549 id=549 data-nosnippet>549</a>                            </span>),
-<a href=#550 id=550 data-nosnippet>550</a>                        ));
-<a href=#551 id=551 data-nosnippet>551</a>                    <span class="kw">continue</span>;
-<a href=#552 id=552 data-nosnippet>552</a>                }
-<a href=#553 id=553 data-nosnippet>553</a>            };
-<a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">let </span><span class="kw-2">mut </span>script = toml::map::Map::new();
-<a href=#555 id=555 data-nosnippet>555</a>            script.insert(<span class="string">"source"</span>.into(), toml::Value::String(shown));
-<a href=#556 id=556 data-nosnippet>556</a>            <span class="kw">let _ </span>=
-<a href=#557 id=557 data-nosnippet>557</a>                <span class="self">self</span>.core
-<a href=#558 id=558 data-nosnippet>558</a>                    .world
-<a href=#559 id=559 data-nosnippet>559</a>                    .set_component(id, flint_core::components::SCRIPT, script.into());
-<a href=#560 id=560 data-nosnippet>560</a>            <span class="self">self</span>.core.script.attach_script_file(id, <span class="kw-2">&amp;</span>name, path);
-<a href=#561 id=561 data-nosnippet>561</a>        }
-<a href=#562 id=562 data-nosnippet>562</a>    }
-<a href=#563 id=563 data-nosnippet>563</a>}
-<a href=#564 id=564 data-nosnippet>564</a>
-<a href=#565 id=565 data-nosnippet>565</a><span class="doccomment">/// A rendered run's target in pixels: the screen scripts see, one pixel a
-<a href=#566 id=566 data-nosnippet>566</a>/// point.
-<a href=#567 id=567 data-nosnippet>567</a></span><span class="kw">fn </span>target_size(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; (u32, u32) {
-<a href=#568 id=568 data-nosnippet>568</a>    (
-<a href=#569 id=569 data-nosnippet>569</a>        options.screen.<span class="number">0</span>.round().max(<span class="number">1.0</span>) <span class="kw">as </span>u32,
-<a href=#570 id=570 data-nosnippet>570</a>        options.screen.<span class="number">1</span>.round().max(<span class="number">1.0</span>) <span class="kw">as </span>u32,
-<a href=#571 id=571 data-nosnippet>571</a>    )
-<a href=#572 id=572 data-nosnippet>572</a>}
-<a href=#573 id=573 data-nosnippet>573</a>
-<a href=#574 id=574 data-nosnippet>574</a><span class="doccomment">/// The run is over: its offscreen target, if it drew on one, goes back for
-<a href=#575 id=575 data-nosnippet>575</a>/// the next run once the player that drew into it is gone.
-<a href=#576 id=576 data-nosnippet>576</a></span><span class="kw">fn </span>finish(app: PlayerApp) {
-<a href=#577 id=577 data-nosnippet>577</a>    <span class="kw">let </span>gpu = app.offscreen();
-<a href=#578 id=578 data-nosnippet>578</a>    drop(app);
-<a href=#579 id=579 data-nosnippet>579</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(gpu) = gpu {
-<a href=#580 id=580 data-nosnippet>580</a>        <span class="kw">super</span>::offscreen::give_back(gpu);
-<a href=#581 id=581 data-nosnippet>581</a>    }
-<a href=#582 id=582 data-nosnippet>582</a>}
-<a href=#583 id=583 data-nosnippet>583</a>
-<a href=#584 id=584 data-nosnippet>584</a><span class="doccomment">/// Play `options.scene` headless until it ends, and say how it went.
-<a href=#585 id=585 data-nosnippet>585</a>/// A run that can't start (a frame step of 0, a scene that doesn't load)
-<a href=#586 id=586 data-nosnippet>586</a>/// is a report too, `ended: start_failed`.
-<a href=#587 id=587 data-nosnippet>587</a></span><span class="kw">pub fn </span>run(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; PlaytestReport {
-<a href=#588 id=588 data-nosnippet>588</a>    <span class="comment">// One playtest at a time counts warnings (tests run several)
-<a href=#589 id=589 data-nosnippet>589</a>    </span><span class="kw">let </span>_one = warnings::exclusive();
-<a href=#590 id=590 data-nosnippet>590</a>    <span class="comment">// A script's file changing mid-run is not part of the run
-<a href=#591 id=591 data-nosnippet>591</a>    </span>flint_core::file_watch::disable();
-<a href=#592 id=592 data-nosnippet>592</a>    warnings::begin(Phase::Load);
-<a href=#593 id=593 data-nosnippet>593</a>    <span class="kw">let </span>wall = web_time::Instant::now();
-<a href=#594 id=594 data-nosnippet>594</a>    <span class="kw">let </span><span class="kw-2">mut </span>app = <span class="kw">match </span>start(options) {
-<a href=#595 id=595 data-nosnippet>595</a>        <span class="prelude-val">Ok</span>(app) =&gt; app,
-<a href=#596 id=596 data-nosnippet>596</a>        <span class="prelude-val">Err</span>(e) =&gt; <span class="kw">return </span>not_started(options, <span class="macro">format!</span>(<span class="string">"{e:#}"</span>)),
-<a href=#597 id=597 data-nosnippet>597</a>    };
-<a href=#598 id=598 data-nosnippet>598</a>    warnings::set_phase(Phase::Run);
-<a href=#599 id=599 data-nosnippet>599</a>
-<a href=#600 id=600 data-nosnippet>600</a>    <span class="kw">let </span>exit_after = <span class="kw">match </span>(options.exit_after, options.timeout) {
-<a href=#601 id=601 data-nosnippet>601</a>        (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="prelude-val">Some</span>(DEFAULT_EXIT_AFTER),
-<a href=#602 id=602 data-nosnippet>602</a>        (e, <span class="kw">_</span>) =&gt; e,
-<a href=#603 id=603 data-nosnippet>603</a>    };
-<a href=#604 id=604 data-nosnippet>604</a>    <span class="kw">let </span><span class="kw-2">mut </span>frames = <span class="number">0u64</span>;
-<a href=#605 id=605 data-nosnippet>605</a>    <span class="kw">let </span><span class="kw-2">mut </span>fixed_steps = <span class="number">0u64</span>;
-<a href=#606 id=606 data-nosnippet>606</a>    <span class="kw">let </span><span class="kw-2">mut </span>drawn = options.render.then(|| {
-<a href=#607 id=607 data-nosnippet>607</a>        <span class="kw">let </span>(width, height) = target_size(options);
-<a href=#608 id=608 data-nosnippet>608</a>        RenderReport {
-<a href=#609 id=609 data-nosnippet>609</a>            width,
-<a href=#610 id=610 data-nosnippet>610</a>            height,
-<a href=#611 id=611 data-nosnippet>611</a>            frames: <span class="number">0</span>,
-<a href=#612 id=612 data-nosnippet>612</a>            draw_calls: <span class="number">0</span>,
-<a href=#613 id=613 data-nosnippet>613</a>            culled_draws: <span class="number">0</span>,
-<a href=#614 id=614 data-nosnippet>614</a>        }
-<a href=#615 id=615 data-nosnippet>615</a>    });
-<a href=#616 id=616 data-nosnippet>616</a>    <span class="kw">let </span>ended = <span class="kw">loop </span>{
-<a href=#617 id=617 data-nosnippet>617</a>        <span class="kw">let </span>now = app.core.clock.total_time;
-<a href=#618 id=618 data-nosnippet>618</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(t) = exit_after {
-<a href=#619 id=619 data-nosnippet>619</a>            <span class="kw">if </span>now + <span class="number">1e-9 </span>&gt;= t {
-<a href=#620 id=620 data-nosnippet>620</a>                <span class="kw">break </span>Ended::ExitAfter;
-<a href=#621 id=621 data-nosnippet>621</a>            }
-<a href=#622 id=622 data-nosnippet>622</a>        }
-<a href=#623 id=623 data-nosnippet>623</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(t) = options.timeout {
-<a href=#624 id=624 data-nosnippet>624</a>            <span class="kw">if </span>now + <span class="number">1e-9 </span>&gt;= t {
-<a href=#625 id=625 data-nosnippet>625</a>                <span class="kw">break </span>Ended::Timeout;
-<a href=#626 id=626 data-nosnippet>626</a>            }
-<a href=#627 id=627 data-nosnippet>627</a>        }
-<a href=#628 id=628 data-nosnippet>628</a>        app.tick();
-<a href=#629 id=629 data-nosnippet>629</a>        frames += <span class="number">1</span>;
-<a href=#630 id=630 data-nosnippet>630</a>        fixed_steps += app.core.fixed_steps <span class="kw">as </span>u64;
-<a href=#631 id=631 data-nosnippet>631</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(drawn) = <span class="kw-2">&amp;mut </span>drawn {
-<a href=#632 id=632 data-nosnippet>632</a>            app.render_offscreen();
-<a href=#633 id=633 data-nosnippet>633</a>            drawn.frames += <span class="number">1</span>;
-<a href=#634 id=634 data-nosnippet>634</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(renderer) = <span class="kw-2">&amp;</span>app.scene_renderer {
-<a href=#635 id=635 data-nosnippet>635</a>                <span class="kw">let </span>stats = renderer.collect_stats();
-<a href=#636 id=636 data-nosnippet>636</a>                drawn.draw_calls += stats.draw_calls <span class="kw">as </span>u64;
-<a href=#637 id=637 data-nosnippet>637</a>                drawn.culled_draws += stats.culled_draws <span class="kw">as </span>u64;
-<a href=#638 id=638 data-nosnippet>638</a>            }
-<a href=#639 id=639 data-nosnippet>639</a>        }
-<a href=#640 id=640 data-nosnippet>640</a>        <span class="kw">if </span>app.core.script.test_decided() {
-<a href=#641 id=641 data-nosnippet>641</a>            <span class="kw">let </span>passed = app
-<a href=#642 id=642 data-nosnippet>642</a>                .core
-<a href=#643 id=643 data-nosnippet>643</a>                .script
-<a href=#644 id=644 data-nosnippet>644</a>                .test_record()
-<a href=#645 id=645 data-nosnippet>645</a>                .verdict
-<a href=#646 id=646 data-nosnippet>646</a>                .is_some_and(|v| v.passed);
-<a href=#647 id=647 data-nosnippet>647</a>            <span class="kw">break if </span>passed {
-<a href=#648 id=648 data-nosnippet>648</a>                Ended::TestPass
-<a href=#649 id=649 data-nosnippet>649</a>            } <span class="kw">else </span>{
-<a href=#650 id=650 data-nosnippet>650</a>                Ended::TestFail
-<a href=#651 id=651 data-nosnippet>651</a>            };
-<a href=#652 id=652 data-nosnippet>652</a>        }
-<a href=#653 id=653 data-nosnippet>653</a>        <span class="kw">if </span>app.outcome.scene_failure.is_some() {
-<a href=#654 id=654 data-nosnippet>654</a>            <span class="kw">break </span>Ended::SceneFailed;
-<a href=#655 id=655 data-nosnippet>655</a>        }
-<a href=#656 id=656 data-nosnippet>656</a>        <span class="kw">if </span>app.outcome.exit_requested {
-<a href=#657 id=657 data-nosnippet>657</a>            <span class="kw">break </span>Ended::QuitGame;
-<a href=#658 id=658 data-nosnippet>658</a>        }
-<a href=#659 id=659 data-nosnippet>659</a>    };
-<a href=#660 id=660 data-nosnippet>660</a>    <span class="kw">let </span>now = app.core.clock.total_time;
-<a href=#661 id=661 data-nosnippet>661</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(script) = <span class="kw-2">&amp;mut </span>app.capture.input_script {
-<a href=#662 id=662 data-nosnippet>662</a>        script.finish(now);
-<a href=#663 id=663 data-nosnippet>663</a>    }
-<a href=#664 id=664 data-nosnippet>664</a>    <span class="kw">let </span>wall_ms = wall.elapsed().as_secs_f64() * <span class="number">1000.0</span>;
-<a href=#665 id=665 data-nosnippet>665</a>    <span class="kw">let </span>messages = warnings::end();
-<a href=#666 id=666 data-nosnippet>666</a>    <span class="kw">let </span><span class="kw-2">mut </span>report = report(<span class="kw-2">&amp;</span>app, options, ended, frames, fixed_steps, messages, wall_ms);
-<a href=#667 id=667 data-nosnippet>667</a>    report.render = drawn;
-<a href=#668 id=668 data-nosnippet>668</a>    report.save = save_report(<span class="kw-2">&amp;</span>app, options);
-<a href=#669 id=669 data-nosnippet>669</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(save) = report.save.as_ref().filter(|s| !s.untouched) {
-<a href=#670 id=670 data-nosnippet>670</a>        report.failures.push(Failure::new(
-<a href=#671 id=671 data-nosnippet>671</a>            <span class="string">"save_from"</span>,
-<a href=#672 id=672 data-nosnippet>672</a>            <span class="string">"the save file the run started from changed during it"</span>.to_string(),
-<a href=#673 id=673 data-nosnippet>673</a>            <span class="prelude-val">Some</span>(save.file.clone()),
-<a href=#674 id=674 data-nosnippet>674</a>            <span class="prelude-val">None</span>,
-<a href=#675 id=675 data-nosnippet>675</a>        ));
-<a href=#676 id=676 data-nosnippet>676</a>        report.passed = <span class="bool-val">false</span>;
-<a href=#677 id=677 data-nosnippet>677</a>    }
-<a href=#678 id=678 data-nosnippet>678</a>    finish(app);
-<a href=#679 id=679 data-nosnippet>679</a>    report
-<a href=#680 id=680 data-nosnippet>680</a>}
-<a href=#681 id=681 data-nosnippet>681</a>
-<a href=#682 id=682 data-nosnippet>682</a><span class="kw">fn </span>report(
-<a href=#683 id=683 data-nosnippet>683</a>    app: <span class="kw-2">&amp;</span>PlayerApp,
-<a href=#684 id=684 data-nosnippet>684</a>    options: <span class="kw-2">&amp;</span>PlaytestOptions,
-<a href=#685 id=685 data-nosnippet>685</a>    ended: Ended,
-<a href=#686 id=686 data-nosnippet>686</a>    frames: u64,
-<a href=#687 id=687 data-nosnippet>687</a>    fixed_steps: u64,
-<a href=#688 id=688 data-nosnippet>688</a>    messages: Vec&lt;Warning&gt;,
-<a href=#689 id=689 data-nosnippet>689</a>    wall_ms: f64,
-<a href=#690 id=690 data-nosnippet>690</a>) -&gt; PlaytestReport {
-<a href=#691 id=691 data-nosnippet>691</a>    <span class="kw">let </span>now = app.core.clock.total_time;
-<a href=#692 id=692 data-nosnippet>692</a>    <span class="kw">let </span>record = app.core.script.test_record();
-<a href=#693 id=693 data-nosnippet>693</a>    <span class="kw">let </span><span class="kw-2">mut </span>failures = Vec::new();
-<a href=#694 id=694 data-nosnippet>694</a>
-<a href=#695 id=695 data-nosnippet>695</a>    <span class="kw">for </span>a <span class="kw">in </span>record.failed_assertions() {
-<a href=#696 id=696 data-nosnippet>696</a>        failures.push(Failure {
-<a href=#697 id=697 data-nosnippet>697</a>            kind: <span class="string">"assertion"</span>,
-<a href=#698 id=698 data-nosnippet>698</a>            message: <span class="macro">format!</span>(
-<a href=#699 id=699 data-nosnippet>699</a>                <span class="string">"{} (failed {} of {} times)"</span>,
-<a href=#700 id=700 data-nosnippet>700</a>                a.message,
-<a href=#701 id=701 data-nosnippet>701</a>                a.failed,
-<a href=#702 id=702 data-nosnippet>702</a>                a.failed + a.passed
-<a href=#703 id=703 data-nosnippet>703</a>            ),
-<a href=#704 id=704 data-nosnippet>704</a>            file: <span class="prelude-val">Some</span>(a.file.clone()),
-<a href=#705 id=705 data-nosnippet>705</a>            line: a.line,
-<a href=#706 id=706 data-nosnippet>706</a>            at: a.first_failed_at,
-<a href=#707 id=707 data-nosnippet>707</a>        });
-<a href=#708 id=708 data-nosnippet>708</a>    }
-<a href=#709 id=709 data-nosnippet>709</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(v) = record.verdict.as_ref().filter(|v| !v.passed) {
-<a href=#710 id=710 data-nosnippet>710</a>        failures.push(Failure {
-<a href=#711 id=711 data-nosnippet>711</a>            kind: <span class="string">"test_fail"</span>,
-<a href=#712 id=712 data-nosnippet>712</a>            message: v.message.clone(),
-<a href=#713 id=713 data-nosnippet>713</a>            file: <span class="prelude-val">Some</span>(v.file.clone()),
-<a href=#714 id=714 data-nosnippet>714</a>            line: v.line,
-<a href=#715 id=715 data-nosnippet>715</a>            at: <span class="prelude-val">Some</span>(v.at),
-<a href=#716 id=716 data-nosnippet>716</a>        });
-<a href=#717 id=717 data-nosnippet>717</a>    }
-<a href=#718 id=718 data-nosnippet>718</a>    <span class="kw">let </span>checks: Vec&lt;CheckOutcome&gt; = app
-<a href=#719 id=719 data-nosnippet>719</a>        .capture
-<a href=#720 id=720 data-nosnippet>720</a>        .input_script
-<a href=#721 id=721 data-nosnippet>721</a>        .as_ref()
-<a href=#722 id=722 data-nosnippet>722</a>        .map(|s| s.outcomes().to_vec())
-<a href=#723 id=723 data-nosnippet>723</a>        .unwrap_or_default();
-<a href=#724 id=724 data-nosnippet>724</a>    <span class="kw">for </span>c <span class="kw">in </span>checks.iter().filter(|c| !c.passed) {
-<a href=#725 id=725 data-nosnippet>725</a>        failures.push(Failure {
-<a href=#726 id=726 data-nosnippet>726</a>            kind: <span class="string">"check"</span>,
-<a href=#727 id=727 data-nosnippet>727</a>            message: <span class="kw">super</span>::input_checks::describe(c),
-<a href=#728 id=728 data-nosnippet>728</a>            file: options.input_script.clone(),
-<a href=#729 id=729 data-nosnippet>729</a>            line: <span class="prelude-val">Some</span>(c.line),
-<a href=#730 id=730 data-nosnippet>730</a>            at: <span class="prelude-val">Some</span>(c.at),
-<a href=#731 id=731 data-nosnippet>731</a>        });
-<a href=#732 id=732 data-nosnippet>732</a>    }
-<a href=#733 id=733 data-nosnippet>733</a>    <span class="kw">let </span>errors = app.core.script.errors();
-<a href=#734 id=734 data-nosnippet>734</a>    <span class="kw">let </span>script_errors: Vec&lt;ScriptErrorReport&gt; = errors
-<a href=#735 id=735 data-nosnippet>735</a>        .all()
-<a href=#736 id=736 data-nosnippet>736</a>        .iter()
-<a href=#737 id=737 data-nosnippet>737</a>        .map(|e| ScriptErrorReport {
-<a href=#738 id=738 data-nosnippet>738</a>            file: e.file.clone(),
-<a href=#739 id=739 data-nosnippet>739</a>            line: e.line,
-<a href=#740 id=740 data-nosnippet>740</a>            column: e.column,
-<a href=#741 id=741 data-nosnippet>741</a>            entity: e.entity_name.clone(),
-<a href=#742 id=742 data-nosnippet>742</a>            callback: e.callback.clone(),
-<a href=#743 id=743 data-nosnippet>743</a>            function: e.function.clone(),
-<a href=#744 id=744 data-nosnippet>744</a>            message: e.message.clone(),
-<a href=#745 id=745 data-nosnippet>745</a>            count: e.count,
-<a href=#746 id=746 data-nosnippet>746</a>            first_frame: e.first_frame,
-<a href=#747 id=747 data-nosnippet>747</a>        })
-<a href=#748 id=748 data-nosnippet>748</a>        .collect();
-<a href=#749 id=749 data-nosnippet>749</a>    <span class="kw">for </span>e <span class="kw">in </span><span class="kw-2">&amp;</span>script_errors {
-<a href=#750 id=750 data-nosnippet>750</a>        failures.push(Failure {
-<a href=#751 id=751 data-nosnippet>751</a>            kind: <span class="string">"script_error"</span>,
-<a href=#752 id=752 data-nosnippet>752</a>            message: <span class="macro">format!</span>(<span class="string">"{} in {}: {}"</span>, e.entity, e.callback, e.message),
-<a href=#753 id=753 data-nosnippet>753</a>            file: <span class="prelude-val">Some</span>(e.file.clone()),
-<a href=#754 id=754 data-nosnippet>754</a>            line: e.line,
-<a href=#755 id=755 data-nosnippet>755</a>            at: <span class="prelude-val">None</span>,
-<a href=#756 id=756 data-nosnippet>756</a>        });
-<a href=#757 id=757 data-nosnippet>757</a>    }
-<a href=#758 id=758 data-nosnippet>758</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(why) = <span class="kw-2">&amp;</span>app.outcome.scene_failure {
-<a href=#759 id=759 data-nosnippet>759</a>        failures.push(Failure {
-<a href=#760 id=760 data-nosnippet>760</a>            kind: <span class="string">"scene"</span>,
-<a href=#761 id=761 data-nosnippet>761</a>            message: why.clone(),
-<a href=#762 id=762 data-nosnippet>762</a>            file: <span class="prelude-val">None</span>,
-<a href=#763 id=763 data-nosnippet>763</a>            line: <span class="prelude-val">None</span>,
-<a href=#764 id=764 data-nosnippet>764</a>            at: <span class="prelude-val">Some</span>(now),
-<a href=#765 id=765 data-nosnippet>765</a>        });
-<a href=#766 id=766 data-nosnippet>766</a>    }
-<a href=#767 id=767 data-nosnippet>767</a>    <span class="kw">if </span>ended == Ended::Timeout {
-<a href=#768 id=768 data-nosnippet>768</a>        failures.push(Failure {
-<a href=#769 id=769 data-nosnippet>769</a>            kind: <span class="string">"timeout"</span>,
-<a href=#770 id=770 data-nosnippet>770</a>            message: <span class="macro">format!</span>(
-<a href=#771 id=771 data-nosnippet>771</a>                <span class="string">"the run did not end itself (test_pass(), test_fail() or quit_game()) by {} s"</span>,
-<a href=#772 id=772 data-nosnippet>772</a>                options.timeout.unwrap_or(now)
-<a href=#773 id=773 data-nosnippet>773</a>            ),
-<a href=#774 id=774 data-nosnippet>774</a>            file: <span class="prelude-val">None</span>,
-<a href=#775 id=775 data-nosnippet>775</a>            line: <span class="prelude-val">None</span>,
-<a href=#776 id=776 data-nosnippet>776</a>            at: <span class="prelude-val">Some</span>(now),
-<a href=#777 id=777 data-nosnippet>777</a>        });
-<a href=#778 id=778 data-nosnippet>778</a>    }
-<a href=#779 id=779 data-nosnippet>779</a>    <span class="comment">// The screenshots asked for that aren't on disk (#1191)
-<a href=#780 id=780 data-nosnippet>780</a>    </span><span class="kw">for </span>why <span class="kw">in </span>app
-<a href=#781 id=781 data-nosnippet>781</a>        .capture
-<a href=#782 id=782 data-nosnippet>782</a>        .scripted_missing()
-<a href=#783 id=783 data-nosnippet>783</a>        .into_iter()
-<a href=#784 id=784 data-nosnippet>784</a>        .chain(app.capture.flag_missing())
-<a href=#785 id=785 data-nosnippet>785</a>    {
-<a href=#786 id=786 data-nosnippet>786</a>        failures.push(Failure {
-<a href=#787 id=787 data-nosnippet>787</a>            kind: <span class="string">"screenshot"</span>,
-<a href=#788 id=788 data-nosnippet>788</a>            message: why,
-<a href=#789 id=789 data-nosnippet>789</a>            file: <span class="prelude-val">None</span>,
-<a href=#790 id=790 data-nosnippet>790</a>            line: <span class="prelude-val">None</span>,
-<a href=#791 id=791 data-nosnippet>791</a>            at: <span class="prelude-val">None</span>,
-<a href=#792 id=792 data-nosnippet>792</a>        });
-<a href=#793 id=793 data-nosnippet>793</a>    }
-<a href=#794 id=794 data-nosnippet>794</a>    <span class="kw">if </span>options.strict {
-<a href=#795 id=795 data-nosnippet>795</a>        <span class="kw">for </span>w <span class="kw">in </span>messages.iter().filter(|w| w.at_load &gt; <span class="number">0</span>) {
-<a href=#796 id=796 data-nosnippet>796</a>            failures.push(Failure {
-<a href=#797 id=797 data-nosnippet>797</a>                kind: <span class="string">"load_warning"</span>,
-<a href=#798 id=798 data-nosnippet>798</a>                message: w.message.clone(),
-<a href=#799 id=799 data-nosnippet>799</a>                file: <span class="prelude-val">None</span>,
-<a href=#800 id=800 data-nosnippet>800</a>                line: <span class="prelude-val">None</span>,
-<a href=#801 id=801 data-nosnippet>801</a>                at: <span class="prelude-val">None</span>,
-<a href=#802 id=802 data-nosnippet>802</a>            });
-<a href=#803 id=803 data-nosnippet>803</a>        }
-<a href=#804 id=804 data-nosnippet>804</a>    }
-<a href=#805 id=805 data-nosnippet>805</a>
-<a href=#806 id=806 data-nosnippet>806</a>    <span class="kw">let </span>entities = options
-<a href=#807 id=807 data-nosnippet>807</a>        .dump
-<a href=#808 id=808 data-nosnippet>808</a>        .iter()
-<a href=#809 id=809 data-nosnippet>809</a>        .map(|name| {
-<a href=#810 id=810 data-nosnippet>810</a>            <span class="kw">let </span>value = app
-<a href=#811 id=811 data-nosnippet>811</a>                .core
-<a href=#812 id=812 data-nosnippet>812</a>                .world
-<a href=#813 id=813 data-nosnippet>813</a>                .get_id(name)
-<a href=#814 id=814 data-nosnippet>814</a>                .and_then(|id| app.core.world.get_components(id))
-<a href=#815 id=815 data-nosnippet>815</a>                .map(|c| {
-<a href=#816 id=816 data-nosnippet>816</a>                    <span class="kw">let </span>table: BTreeMap&lt;<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>toml::Value&gt; = c
-<a href=#817 id=817 data-nosnippet>817</a>                        .component_names()
-<a href=#818 id=818 data-nosnippet>818</a>                        .into_iter()
-<a href=#819 id=819 data-nosnippet>819</a>                        .filter_map(|n| c.get(n).map(|v| (n, v)))
-<a href=#820 id=820 data-nosnippet>820</a>                        .collect();
-<a href=#821 id=821 data-nosnippet>821</a>                    serde_json::to_value(table).unwrap_or(Value::Null)
-<a href=#822 id=822 data-nosnippet>822</a>                })
-<a href=#823 id=823 data-nosnippet>823</a>                .unwrap_or(Value::Null);
-<a href=#824 id=824 data-nosnippet>824</a>            (name.clone(), value)
-<a href=#825 id=825 data-nosnippet>825</a>        })
-<a href=#826 id=826 data-nosnippet>826</a>        .collect();
-<a href=#827 id=827 data-nosnippet>827</a>    <span class="kw">let </span>persist = app
-<a href=#828 id=828 data-nosnippet>828</a>        .core
-<a href=#829 id=829 data-nosnippet>829</a>        .store
-<a href=#830 id=830 data-nosnippet>830</a>        .keys()
-<a href=#831 id=831 data-nosnippet>831</a>        .into_iter()
-<a href=#832 id=832 data-nosnippet>832</a>        .filter_map(|k| {
-<a href=#833 id=833 data-nosnippet>833</a>            <span class="kw">let </span>v = app.core.store.get(k)<span class="question-mark">?</span>;
-<a href=#834 id=834 data-nosnippet>834</a>            <span class="prelude-val">Some</span>((
-<a href=#835 id=835 data-nosnippet>835</a>                k.to_string(),
-<a href=#836 id=836 data-nosnippet>836</a>                serde_json::to_value(v).unwrap_or(Value::Null),
-<a href=#837 id=837 data-nosnippet>837</a>            ))
-<a href=#838 id=838 data-nosnippet>838</a>        })
-<a href=#839 id=839 data-nosnippet>839</a>        .collect();
-<a href=#840 id=840 data-nosnippet>840</a>
-<a href=#841 id=841 data-nosnippet>841</a>    PlaytestReport {
-<a href=#842 id=842 data-nosnippet>842</a>        scene: options.scene.clone(),
-<a href=#843 id=843 data-nosnippet>843</a>        passed: failures.is_empty(),
-<a href=#844 id=844 data-nosnippet>844</a>        ended,
-<a href=#845 id=845 data-nosnippet>845</a>        game_time: now,
-<a href=#846 id=846 data-nosnippet>846</a>        frames,
-<a href=#847 id=847 data-nosnippet>847</a>        failures,
-<a href=#848 id=848 data-nosnippet>848</a>        verdict: record.verdict.as_ref().map(|v| VerdictReport {
-<a href=#849 id=849 data-nosnippet>849</a>            passed: v.passed,
-<a href=#850 id=850 data-nosnippet>850</a>            message: v.message.clone(),
-<a href=#851 id=851 data-nosnippet>851</a>            file: v.file.clone(),
-<a href=#852 id=852 data-nosnippet>852</a>            entity: v.entity.clone(),
-<a href=#853 id=853 data-nosnippet>853</a>            line: v.line,
-<a href=#854 id=854 data-nosnippet>854</a>            at: v.at,
-<a href=#855 id=855 data-nosnippet>855</a>        }),
-<a href=#856 id=856 data-nosnippet>856</a>        assertions: record
-<a href=#857 id=857 data-nosnippet>857</a>            .assertions
-<a href=#858 id=858 data-nosnippet>858</a>            .iter()
-<a href=#859 id=859 data-nosnippet>859</a>            .map(|a| AssertionReport {
-<a href=#860 id=860 data-nosnippet>860</a>                file: a.file.clone(),
-<a href=#861 id=861 data-nosnippet>861</a>                entity: a.entity.clone(),
-<a href=#862 id=862 data-nosnippet>862</a>                line: a.line,
-<a href=#863 id=863 data-nosnippet>863</a>                message: a.message.clone(),
-<a href=#864 id=864 data-nosnippet>864</a>                passed: a.passed,
-<a href=#865 id=865 data-nosnippet>865</a>                failed: a.failed,
-<a href=#866 id=866 data-nosnippet>866</a>                first_failed_at: a.first_failed_at,
-<a href=#867 id=867 data-nosnippet>867</a>            })
-<a href=#868 id=868 data-nosnippet>868</a>            .collect(),
-<a href=#869 id=869 data-nosnippet>869</a>        checks,
-<a href=#870 id=870 data-nosnippet>870</a>        script_errors,
-<a href=#871 id=871 data-nosnippet>871</a>        warnings: warnings_report(messages),
-<a href=#872 id=872 data-nosnippet>872</a>        log: record.logged.clone(),
-<a href=#873 id=873 data-nosnippet>873</a>        persist,
-<a href=#874 id=874 data-nosnippet>874</a>        entities,
-<a href=#875 id=875 data-nosnippet>875</a>        perf: PerfReport {
-<a href=#876 id=876 data-nosnippet>876</a>            frames,
-<a href=#877 id=877 data-nosnippet>877</a>            frame_step: options.frame_step,
-<a href=#878 id=878 data-nosnippet>878</a>            game_time: now,
-<a href=#879 id=879 data-nosnippet>879</a>            fixed_steps,
-<a href=#880 id=880 data-nosnippet>880</a>            wall_ms: options.timings.then_some(wall_ms),
-<a href=#881 id=881 data-nosnippet>881</a>            wall_ms_per_frame: options.timings.then(|| wall_ms / (frames.max(<span class="number">1</span>) <span class="kw">as </span>f64)),
-<a href=#882 id=882 data-nosnippet>882</a>        },
-<a href=#883 id=883 data-nosnippet>883</a>        render: <span class="prelude-val">None</span>,
-<a href=#884 id=884 data-nosnippet>884</a>        save: <span class="prelude-val">None</span>,
-<a href=#885 id=885 data-nosnippet>885</a>        screenshots: app
-<a href=#886 id=886 data-nosnippet>886</a>            .capture
-<a href=#887 id=887 data-nosnippet>887</a>            .shots
-<a href=#888 id=888 data-nosnippet>888</a>            .iter()
-<a href=#889 id=889 data-nosnippet>889</a>            .map(|s| ScreenshotReport {
-<a href=#890 id=890 data-nosnippet>890</a>                file: s.path.to_string_lossy().replace(<span class="string">'\\'</span>, <span class="string">"/"</span>),
-<a href=#891 id=891 data-nosnippet>891</a>                at: s.at,
-<a href=#892 id=892 data-nosnippet>892</a>                width: s.width,
-<a href=#893 id=893 data-nosnippet>893</a>                height: s.height,
-<a href=#894 id=894 data-nosnippet>894</a>            })
-<a href=#895 id=895 data-nosnippet>895</a>            .collect(),
-<a href=#896 id=896 data-nosnippet>896</a>    }
-<a href=#897 id=897 data-nosnippet>897</a>}
+<a href=#319 id=319 data-nosnippet>319</a><span class="doccomment">/// The save a run started from (`save_from`, #1193), and what the run left
+<a href=#320 id=320 data-nosnippet>320</a>/// of it.
+<a href=#321 id=321 data-nosnippet>321</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#322 id=322 data-nosnippet>322</a></span><span class="kw">pub struct </span>SaveReport {
+<a href=#323 id=323 data-nosnippet>323</a>    <span class="doccomment">/// The file, as given.
+<a href=#324 id=324 data-nosnippet>324</a>    </span><span class="kw">pub </span>file: String,
+<a href=#325 id=325 data-nosnippet>325</a>    <span class="doccomment">/// What the load found: `read`, or `corrupt` (the text didn't parse,
+<a href=#326 id=326 data-nosnippet>326</a>    /// the store began empty and scripts see `persist_corrupt()`).
+<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="kw">pub </span>loaded: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#328 id=328 data-nosnippet>328</a>    <span class="doccomment">/// The keys read.
+<a href=#329 id=329 data-nosnippet>329</a>    </span><span class="kw">pub </span>keys: usize,
+<a href=#330 id=330 data-nosnippet>330</a>    <span class="doccomment">/// The version the file was saved at (`[meta] version`, 0 with none).
+<a href=#331 id=331 data-nosnippet>331</a>    </span><span class="kw">pub </span>version: i64,
+<a href=#332 id=332 data-nosnippet>332</a>    <span class="doccomment">/// The game's version (`[project] save_version`): a file below it is
+<a href=#333 id=333 data-nosnippet>333</a>    /// migrated by the scripts' `on_persist_migrate(from)`.
+<a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">pub </span>game_version: i64,
+<a href=#335 id=335 data-nosnippet>335</a>    <span class="doccomment">/// The data's version at the end: the game's once migrated.
+<a href=#336 id=336 data-nosnippet>336</a>    </span><span class="kw">pub </span>version_at_end: i64,
+<a href=#337 id=337 data-nosnippet>337</a>    <span class="doccomment">/// Why it didn't parse, when it didn't.
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#339 id=339 data-nosnippet>339</a>    </span><span class="kw">pub </span>error: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="doccomment">/// The file holds the bytes it held before the run.
+<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="kw">pub </span>untouched: bool,
+<a href=#342 id=342 data-nosnippet>342</a>}
+<a href=#343 id=343 data-nosnippet>343</a>
+<a href=#344 id=344 data-nosnippet>344</a><span class="doccomment">/// Everything a playtest found, as `flint playtest` writes it.
+<a href=#345 id=345 data-nosnippet>345</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#346 id=346 data-nosnippet>346</a></span><span class="kw">pub struct </span>PlaytestReport {
+<a href=#347 id=347 data-nosnippet>347</a>    <span class="kw">pub </span>scene: String,
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="kw">pub </span>passed: bool,
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">pub </span>ended: Ended,
+<a href=#350 id=350 data-nosnippet>350</a>    <span class="kw">pub </span>game_time: f64,
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="kw">pub </span>frames: u64,
+<a href=#352 id=352 data-nosnippet>352</a>    <span class="doccomment">/// Every reason it failed, in the order of the lists below.
+<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="kw">pub </span>failures: Vec&lt;Failure&gt;,
+<a href=#354 id=354 data-nosnippet>354</a>    <span class="kw">pub </span>verdict: <span class="prelude-ty">Option</span>&lt;VerdictReport&gt;,
+<a href=#355 id=355 data-nosnippet>355</a>    <span class="kw">pub </span>assertions: Vec&lt;AssertionReport&gt;,
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// The input script's `expect` and `wait` lines.
+<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">pub </span>checks: Vec&lt;CheckOutcome&gt;,
+<a href=#358 id=358 data-nosnippet>358</a>    <span class="kw">pub </span>script_errors: Vec&lt;ScriptErrorReport&gt;,
+<a href=#359 id=359 data-nosnippet>359</a>    <span class="kw">pub </span>warnings: WarningsReport,
+<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// The test scripts whose verdict the run waited for (#1663): with
+<a href=#361 id=361 data-nosnippet>361</a>    /// neither `exit_after` nor `timeout` given, a test script that may
+<a href=#362 id=362 data-nosnippet>362</a>    /// call `test_pass()` makes the default end a timeout, and this names
+<a href=#363 id=363 data-nosnippet>363</a>    /// it. Empty (and left out) otherwise.
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Vec::is_empty"</span>)]
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>awaits_verdict: Vec&lt;String&gt;,
+<a href=#366 id=366 data-nosnippet>366</a>    <span class="doccomment">/// What scripts gave `test_log`, each key's last value.
+<a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">pub </span>log: BTreeMap&lt;String, Value&gt;,
+<a href=#368 id=368 data-nosnippet>368</a>    <span class="doccomment">/// The `persist_*` store at the end.
+<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub </span>persist: BTreeMap&lt;String, Value&gt;,
+<a href=#370 id=370 data-nosnippet>370</a>    <span class="doccomment">/// The entities asked for by name, their components at the end; an
+<a href=#371 id=371 data-nosnippet>371</a>    /// entity that isn't there is `null`.
+<a href=#372 id=372 data-nosnippet>372</a>    </span><span class="kw">pub </span>entities: BTreeMap&lt;String, Value&gt;,
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">pub </span>perf: PerfReport,
+<a href=#374 id=374 data-nosnippet>374</a>    <span class="doccomment">/// What was drawn, with `render`.
+<a href=#375 id=375 data-nosnippet>375</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#376 id=376 data-nosnippet>376</a>    </span><span class="kw">pub </span>render: <span class="prelude-ty">Option</span>&lt;RenderReport&gt;,
+<a href=#377 id=377 data-nosnippet>377</a>    <span class="doccomment">/// The screenshots written, in order.
+<a href=#378 id=378 data-nosnippet>378</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Vec::is_empty"</span>)]
+<a href=#379 id=379 data-nosnippet>379</a>    </span><span class="kw">pub </span>screenshots: Vec&lt;ScreenshotReport&gt;,
+<a href=#380 id=380 data-nosnippet>380</a>    <span class="doccomment">/// The save the run started from, with `save_from`.
+<a href=#381 id=381 data-nosnippet>381</a>    </span><span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">pub </span>save: <span class="prelude-ty">Option</span>&lt;SaveReport&gt;,
+<a href=#383 id=383 data-nosnippet>383</a>}
+<a href=#384 id=384 data-nosnippet>384</a>
+<a href=#385 id=385 data-nosnippet>385</a><span class="kw">impl </span>PlaytestReport {
+<a href=#386 id=386 data-nosnippet>386</a>    <span class="doccomment">/// One line a failure, for a terminal.
+<a href=#387 id=387 data-nosnippet>387</a>    </span><span class="kw">pub fn </span>failure_lines(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;String&gt; {
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="self">self</span>.failures
+<a href=#389 id=389 data-nosnippet>389</a>            .iter()
+<a href=#390 id=390 data-nosnippet>390</a>            .map(|f| {
+<a href=#391 id=391 data-nosnippet>391</a>                <span class="kw">let </span>place = <span class="kw">match </span>(<span class="kw-2">&amp;</span>f.file, f.line) {
+<a href=#392 id=392 data-nosnippet>392</a>                    (<span class="prelude-val">Some</span>(file), <span class="prelude-val">Some</span>(line)) =&gt; <span class="macro">format!</span>(<span class="string">"{file}:{line}: "</span>),
+<a href=#393 id=393 data-nosnippet>393</a>                    (<span class="prelude-val">Some</span>(file), <span class="prelude-val">None</span>) =&gt; <span class="macro">format!</span>(<span class="string">"{file}: "</span>),
+<a href=#394 id=394 data-nosnippet>394</a>                    <span class="kw">_ </span>=&gt; String::new(),
+<a href=#395 id=395 data-nosnippet>395</a>                };
+<a href=#396 id=396 data-nosnippet>396</a>                <span class="kw">let </span>at = f.at.map(|t| <span class="macro">format!</span>(<span class="string">" (t={t:.3} s)"</span>)).unwrap_or_default();
+<a href=#397 id=397 data-nosnippet>397</a>                <span class="macro">format!</span>(<span class="string">"{}: {place}{}{at}"</span>, f.kind, f.message)
+<a href=#398 id=398 data-nosnippet>398</a>            })
+<a href=#399 id=399 data-nosnippet>399</a>            .collect()
+<a href=#400 id=400 data-nosnippet>400</a>    }
+<a href=#401 id=401 data-nosnippet>401</a>}
+<a href=#402 id=402 data-nosnippet>402</a>
+<a href=#403 id=403 data-nosnippet>403</a><span class="doccomment">/// The report of a run that didn't start.
+<a href=#404 id=404 data-nosnippet>404</a></span><span class="kw">fn </span>not_started(options: <span class="kw-2">&amp;</span>PlaytestOptions, why: String) -&gt; PlaytestReport {
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">let </span>messages = warnings::end();
+<a href=#406 id=406 data-nosnippet>406</a>    PlaytestReport {
+<a href=#407 id=407 data-nosnippet>407</a>        scene: options.scene.clone(),
+<a href=#408 id=408 data-nosnippet>408</a>        passed: <span class="bool-val">false</span>,
+<a href=#409 id=409 data-nosnippet>409</a>        ended: Ended::StartFailed,
+<a href=#410 id=410 data-nosnippet>410</a>        game_time: <span class="number">0.0</span>,
+<a href=#411 id=411 data-nosnippet>411</a>        frames: <span class="number">0</span>,
+<a href=#412 id=412 data-nosnippet>412</a>        failures: <span class="macro">vec!</span>[Failure {
+<a href=#413 id=413 data-nosnippet>413</a>            kind: <span class="string">"start"</span>,
+<a href=#414 id=414 data-nosnippet>414</a>            message: why,
+<a href=#415 id=415 data-nosnippet>415</a>            file: <span class="prelude-val">None</span>,
+<a href=#416 id=416 data-nosnippet>416</a>            line: <span class="prelude-val">None</span>,
+<a href=#417 id=417 data-nosnippet>417</a>            at: <span class="prelude-val">None</span>,
+<a href=#418 id=418 data-nosnippet>418</a>        }],
+<a href=#419 id=419 data-nosnippet>419</a>        verdict: <span class="prelude-val">None</span>,
+<a href=#420 id=420 data-nosnippet>420</a>        assertions: Vec::new(),
+<a href=#421 id=421 data-nosnippet>421</a>        checks: Vec::new(),
+<a href=#422 id=422 data-nosnippet>422</a>        script_errors: Vec::new(),
+<a href=#423 id=423 data-nosnippet>423</a>        warnings: warnings_report(messages),
+<a href=#424 id=424 data-nosnippet>424</a>        awaits_verdict: Vec::new(),
+<a href=#425 id=425 data-nosnippet>425</a>        log: BTreeMap::new(),
+<a href=#426 id=426 data-nosnippet>426</a>        persist: BTreeMap::new(),
+<a href=#427 id=427 data-nosnippet>427</a>        entities: BTreeMap::new(),
+<a href=#428 id=428 data-nosnippet>428</a>        perf: PerfReport {
+<a href=#429 id=429 data-nosnippet>429</a>            frames: <span class="number">0</span>,
+<a href=#430 id=430 data-nosnippet>430</a>            frame_step: options.frame_step,
+<a href=#431 id=431 data-nosnippet>431</a>            game_time: <span class="number">0.0</span>,
+<a href=#432 id=432 data-nosnippet>432</a>            fixed_steps: <span class="number">0</span>,
+<a href=#433 id=433 data-nosnippet>433</a>            wall_ms: <span class="prelude-val">None</span>,
+<a href=#434 id=434 data-nosnippet>434</a>            wall_ms_per_frame: <span class="prelude-val">None</span>,
+<a href=#435 id=435 data-nosnippet>435</a>        },
+<a href=#436 id=436 data-nosnippet>436</a>        render: <span class="prelude-val">None</span>,
+<a href=#437 id=437 data-nosnippet>437</a>        screenshots: Vec::new(),
+<a href=#438 id=438 data-nosnippet>438</a>        save: <span class="prelude-val">None</span>,
+<a href=#439 id=439 data-nosnippet>439</a>    }
+<a href=#440 id=440 data-nosnippet>440</a>}
+<a href=#441 id=441 data-nosnippet>441</a>
+<a href=#442 id=442 data-nosnippet>442</a><span class="kw">fn </span>warnings_report(messages: Vec&lt;Warning&gt;) -&gt; WarningsReport {
+<a href=#443 id=443 data-nosnippet>443</a>    WarningsReport {
+<a href=#444 id=444 data-nosnippet>444</a>        counted: warnings::counting(),
+<a href=#445 id=445 data-nosnippet>445</a>        at_load: messages.iter().map(|w| w.at_load).sum(),
+<a href=#446 id=446 data-nosnippet>446</a>        while_running: messages.iter().map(|w| w.while_running).sum(),
+<a href=#447 id=447 data-nosnippet>447</a>        messages,
+<a href=#448 id=448 data-nosnippet>448</a>    }
+<a href=#449 id=449 data-nosnippet>449</a>}
+<a href=#450 id=450 data-nosnippet>450</a>
+<a href=#451 id=451 data-nosnippet>451</a><span class="doccomment">/// Bring the scene up as `flint-player` would, with no window or sound.
+<a href=#452 id=452 data-nosnippet>452</a></span><span class="kw">fn </span>start(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; anyhow::Result&lt;PlayerApp&gt; {
+<a href=#453 id=453 data-nosnippet>453</a>    <span class="kw">if </span>options.frame_step.is_nan() || options.frame_step &lt;= <span class="number">0.0 </span>{
+<a href=#454 id=454 data-nosnippet>454</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--frame-step must be over 0 (got {})"</span>, options.frame_step);
+<a href=#455 id=455 data-nosnippet>455</a>    }
+<a href=#456 id=456 data-nosnippet>456</a>    <span class="kw">if </span>options.screenshot.is_some() &amp;&amp; !options.render {
+<a href=#457 id=457 data-nosnippet>457</a>        <span class="macro">anyhow::bail!</span>(<span class="string">"--screenshot needs --render: a playtest without it draws no frame"</span>);
+<a href=#458 id=458 data-nosnippet>458</a>    }
+<a href=#459 id=459 data-nosnippet>459</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(every) = options.screenshot_every {
+<a href=#460 id=460 data-nosnippet>460</a>        <span class="kw">if </span>every.is_nan() || every &lt;= <span class="number">0.0 </span>{
+<a href=#461 id=461 data-nosnippet>461</a>            <span class="macro">anyhow::bail!</span>(<span class="string">"--screenshot-every must be over 0 (got {every})"</span>);
+<a href=#462 id=462 data-nosnippet>462</a>        }
+<a href=#463 id=463 data-nosnippet>463</a>    }
+<a href=#464 id=464 data-nosnippet>464</a>    <span class="comment">// Cleaned, as `flint play` cleans it (#1703): `../x.scene.toml` from a
+<a href=#465 id=465 data-nosnippet>465</a>    // subfolder is the project's scene, seen from where it really is
+<a href=#466 id=466 data-nosnippet>466</a>    </span><span class="kw">let </span>scene = flint_core::project::clean_path(Path::new(<span class="kw-2">&amp;</span>options.scene))
+<a href=#467 id=467 data-nosnippet>467</a>        .to_string_lossy()
+<a href=#468 id=468 data-nosnippet>468</a>        .into_owned();
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="kw">let </span>scene_path = Path::new(<span class="kw-2">&amp;</span>scene);
+<a href=#470 id=470 data-nosnippet>470</a>    <span class="comment">// Only the packages this player has bring their schemas (#1529)
+<a href=#471 id=471 data-nosnippet>471</a>    </span><span class="kw">let </span>schema_dirs = <span class="kw">crate</span>::packages::built_schema_dirs(flint_core::project::schema_dirs(
+<a href=#472 id=472 data-nosnippet>472</a>        <span class="prelude-val">Some</span>(scene_path),
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="kw-2">&amp;</span>options.schemas,
+<a href=#474 id=474 data-nosnippet>474</a>    )<span class="question-mark">?</span>);
+<a href=#475 id=475 data-nosnippet>475</a>    <span class="kw">let </span><span class="kw-2">mut </span>registry = flint_schema::SchemaRegistry::load_from_directories(<span class="kw-2">&amp;</span>schema_dirs.dirs)
+<a href=#476 id=476 data-nosnippet>476</a>        .context(<span class="string">"Failed to load schemas"</span>)<span class="question-mark">?</span>;
+<a href=#477 id=477 data-nosnippet>477</a>    registry.set_packages(schema_dirs.packages.clone());
+<a href=#478 id=478 data-nosnippet>478</a>    <span class="kw">crate</span>::packages::mark_built_without(<span class="kw-2">&amp;mut </span>registry);
+<a href=#479 id=479 data-nosnippet>479</a>    <span class="kw">for </span>script <span class="kw">in </span><span class="kw-2">&amp;</span>options.test_scripts {
+<a href=#480 id=480 data-nosnippet>480</a>        <span class="kw">if </span>!flint_core::vfs::exists(script) {
+<a href=#481 id=481 data-nosnippet>481</a>            <span class="macro">anyhow::bail!</span>(
+<a href=#482 id=482 data-nosnippet>482</a>                <span class="string">"--test-script: no file at {}"</span>,
+<a href=#483 id=483 data-nosnippet>483</a>                flint_core::project::shown(script)
+<a href=#484 id=484 data-nosnippet>484</a>            );
+<a href=#485 id=485 data-nosnippet>485</a>        }
+<a href=#486 id=486 data-nosnippet>486</a>    }
+<a href=#487 id=487 data-nosnippet>487</a>    <span class="kw">let </span>input_script = options
+<a href=#488 id=488 data-nosnippet>488</a>        .input_script
+<a href=#489 id=489 data-nosnippet>489</a>        .as_deref()
+<a href=#490 id=490 data-nosnippet>490</a>        .map(<span class="kw">crate</span>::InputScript::load)
+<a href=#491 id=491 data-nosnippet>491</a>        .transpose()<span class="question-mark">?</span>;
+<a href=#492 id=492 data-nosnippet>492</a>    <span class="comment">// Read before the scene, as the player reads it, so a bad timeline
+<a href=#493 id=493 data-nosnippet>493</a>    // fails the start before anything loads. No socket: a playtest steps
+<a href=#494 id=494 data-nosnippet>494</a>    // as fast as it can, so nothing outside could time a state to it
+<a href=#495 id=495 data-nosnippet>495</a>    </span><span class="kw">let </span>expression_feed =
+<a href=#496 id=496 data-nosnippet>496</a>        <span class="kw">crate</span>::ExpressionFeed::open(options.expression_timeline.as_deref(), <span class="prelude-val">None</span>)<span class="question-mark">?</span>;
+<a href=#497 id=497 data-nosnippet>497</a>    <span class="kw">let </span>save_seed = options
+<a href=#498 id=498 data-nosnippet>498</a>        .save_from
+<a href=#499 id=499 data-nosnippet>499</a>        .as_deref()
+<a href=#500 id=500 data-nosnippet>500</a>        .map(|file| {
+<a href=#501 id=501 data-nosnippet>501</a>            <span class="kw">let </span>text = flint_core::vfs::read_to_string(file)
+<a href=#502 id=502 data-nosnippet>502</a>                .with_context(|| <span class="macro">format!</span>(<span class="string">"--save-from: cannot read {}"</span>, file.display()))<span class="question-mark">?</span>;
+<a href=#503 id=503 data-nosnippet>503</a>            anyhow::Ok(flint_runtime::SaveText {
+<a href=#504 id=504 data-nosnippet>504</a>                text,
+<a href=#505 id=505 data-nosnippet>505</a>                from: shown(file),
+<a href=#506 id=506 data-nosnippet>506</a>                old_place: <span class="bool-val">false</span>,
+<a href=#507 id=507 data-nosnippet>507</a>            })
+<a href=#508 id=508 data-nosnippet>508</a>        })
+<a href=#509 id=509 data-nosnippet>509</a>        .transpose()<span class="question-mark">?</span>;
+<a href=#510 id=510 data-nosnippet>510</a>    <span class="kw">let </span>(world, <span class="kw-2">mut </span>scene_file) = flint_scene::load_scene(<span class="kw-2">&amp;</span>scene, <span class="kw-2">&amp;</span>registry)
+<a href=#511 id=511 data-nosnippet>511</a>        .with_context(|| flint_scene::load_failed(<span class="kw-2">&amp;</span>scene))<span class="question-mark">?</span>;
+<a href=#512 id=512 data-nosnippet>512</a>    <span class="kw">crate</span>::settle_scene(<span class="kw-2">&amp;mut </span>scene_file, scene_path)
+<a href=#513 id=513 data-nosnippet>513</a>        .with_context(|| flint_scene::load_failed(scene_path))<span class="question-mark">?</span>;
+<a href=#514 id=514 data-nosnippet>514</a>
+<a href=#515 id=515 data-nosnippet>515</a>    <span class="kw">let </span>scene_at = scene_path.to_path_buf();
+<a href=#516 id=516 data-nosnippet>516</a>    <span class="kw">let </span><span class="kw-2">mut </span>app = PlayerApp::with_audio(
+<a href=#517 id=517 data-nosnippet>517</a>        world,
+<a href=#518 id=518 data-nosnippet>518</a>        scene,
+<a href=#519 id=519 data-nosnippet>519</a>        <span class="bool-val">false</span>,
+<a href=#520 id=520 data-nosnippet>520</a>        <span class="prelude-val">None</span>,
+<a href=#521 id=521 data-nosnippet>521</a>        scene_file.scene.input_config.clone(),
+<a href=#522 id=522 data-nosnippet>522</a>        flint_package::sound::Output::Silent,
+<a href=#523 id=523 data-nosnippet>523</a>    );
+<a href=#524 id=524 data-nosnippet>524</a>    <span class="kw">let </span>launch = <span class="kw-2">&amp;mut </span>app.launch;
+<a href=#525 id=525 data-nosnippet>525</a>    launch.saves_in_memory = <span class="bool-val">true</span>;
+<a href=#526 id=526 data-nosnippet>526</a>    launch.save_seed = save_seed;
+<a href=#527 id=527 data-nosnippet>527</a>    launch.headless_screen = <span class="prelude-val">Some</span>(options.screen);
+<a href=#528 id=528 data-nosnippet>528</a>    launch.window_size = (options.screen.<span class="number">0 </span><span class="kw">as </span>u32, options.screen.<span class="number">1 </span><span class="kw">as </span>u32);
+<a href=#529 id=529 data-nosnippet>529</a>    <span class="comment">// An unattended run writes nothing beside the game
+<a href=#530 id=530 data-nosnippet>530</a>    </span>launch.procgen_disk_cache = <span class="bool-val">false</span>;
+<a href=#531 id=531 data-nosnippet>531</a>    launch.scene_file_writable = <span class="bool-val">false</span>;
+<a href=#532 id=532 data-nosnippet>532</a>    <span class="comment">// The scene's own `look` of a left-out package names it (#2017)
+<a href=#533 id=533 data-nosnippet>533</a>    </span><span class="kw">crate</span>::packages::leave_out_looks(<span class="kw-2">&amp;</span>scene_at, <span class="kw-2">&amp;</span>schema_dirs);
+<a href=#534 id=534 data-nosnippet>534</a>    app.apply_scene_settings(<span class="kw-2">&amp;</span>scene_file);
+<a href=#535 id=535 data-nosnippet>535</a>    app.capture.input_script = input_script;
+<a href=#536 id=536 data-nosnippet>536</a>    app.launch.test_scripts = options.test_scripts.clone();
+<a href=#537 id=537 data-nosnippet>537</a>    <span class="comment">// The run's, as the player's: a subsystem from the first scene on
+<a href=#538 id=538 data-nosnippet>538</a>    </span>app.launch.expression_feed = expression_feed;
+<a href=#539 id=539 data-nosnippet>539</a>    app.capture.path = options.screenshot.clone();
+<a href=#540 id=540 data-nosnippet>540</a>    app.capture.at = options.screenshot_at;
+<a href=#541 id=541 data-nosnippet>541</a>    app.capture.every = options.screenshot_every;
+<a href=#542 id=542 data-nosnippet>542</a>    app.step_frames(<span class="prelude-val">Some</span>(options.frame_step), options.seed);
+<a href=#543 id=543 data-nosnippet>543</a>    app.set_schemas(registry, schema_dirs);
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="comment">// Every named event, for the input script's `event` lines
+<a href=#545 id=545 data-nosnippet>545</a>    </span>app.core.event_log = <span class="prelude-val">Some</span>(Vec::new());
+<a href=#546 id=546 data-nosnippet>546</a>    <span class="comment">// A rendered run (#1191): a renderer on an offscreen target before the
+<a href=#547 id=547 data-nosnippet>547</a>    // scene enters, so its models, styles and fonts load onto it
+<a href=#548 id=548 data-nosnippet>548</a>    </span><span class="kw">if </span>options.render {
+<a href=#549 id=549 data-nosnippet>549</a>        <span class="kw">let </span>(w, h) = target_size(options);
+<a href=#550 id=550 data-nosnippet>550</a>        app.use_offscreen(<span class="kw">super</span>::offscreen::lend(w, h).context(<span class="string">"--render"</span>)<span class="question-mark">?</span>);
+<a href=#551 id=551 data-nosnippet>551</a>    }
+<a href=#552 id=552 data-nosnippet>552</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(e) = app.enter_scene(SceneEntry::Start) {
+<a href=#553 id=553 data-nosnippet>553</a>        finish(app);
+<a href=#554 id=554 data-nosnippet>554</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(e).context(<span class="string">"the scene did not start"</span>);
+<a href=#555 id=555 data-nosnippet>555</a>    }
+<a href=#556 id=556 data-nosnippet>556</a>    <span class="prelude-val">Ok</span>(app)
+<a href=#557 id=557 data-nosnippet>557</a>}
+<a href=#558 id=558 data-nosnippet>558</a>
+<a href=#559 id=559 data-nosnippet>559</a><span class="doccomment">/// A path as a report says it, the same on every platform.
+<a href=#560 id=560 data-nosnippet>560</a></span><span class="kw">fn </span>shown(path: <span class="kw-2">&amp;</span>Path) -&gt; String {
+<a href=#561 id=561 data-nosnippet>561</a>    path.to_string_lossy().replace(<span class="string">'\\'</span>, <span class="string">"/"</span>)
+<a href=#562 id=562 data-nosnippet>562</a>}
+<a href=#563 id=563 data-nosnippet>563</a>
+<a href=#564 id=564 data-nosnippet>564</a><span class="doccomment">/// What became of the `save_from` file: what loading it found, the data's
+<a href=#565 id=565 data-nosnippet>565</a>/// version now, and whether the file still holds what it held.
+<a href=#566 id=566 data-nosnippet>566</a></span><span class="kw">fn </span>save_report(app: <span class="kw-2">&amp;</span>PlayerApp, options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; <span class="prelude-ty">Option</span>&lt;SaveReport&gt; {
+<a href=#567 id=567 data-nosnippet>567</a>    <span class="kw">let </span>file = options.save_from.as_deref()<span class="question-mark">?</span>;
+<a href=#568 id=568 data-nosnippet>568</a>    <span class="kw">let </span>before = app.launch.save_seed.as_ref()<span class="question-mark">?</span>;
+<a href=#569 id=569 data-nosnippet>569</a>    <span class="kw">let </span>store = <span class="kw-2">&amp;</span>app.core.store;
+<a href=#570 id=570 data-nosnippet>570</a>    <span class="kw">let </span><span class="kw-2">mut </span>report = SaveReport {
+<a href=#571 id=571 data-nosnippet>571</a>        file: shown(file),
+<a href=#572 id=572 data-nosnippet>572</a>        loaded: <span class="string">"read"</span>,
+<a href=#573 id=573 data-nosnippet>573</a>        keys: <span class="number">0</span>,
+<a href=#574 id=574 data-nosnippet>574</a>        version: <span class="number">0</span>,
+<a href=#575 id=575 data-nosnippet>575</a>        game_version: store.game_version(),
+<a href=#576 id=576 data-nosnippet>576</a>        version_at_end: store.version(),
+<a href=#577 id=577 data-nosnippet>577</a>        error: <span class="prelude-val">None</span>,
+<a href=#578 id=578 data-nosnippet>578</a>        untouched: flint_core::vfs::read_to_string(file).ok().as_deref()
+<a href=#579 id=579 data-nosnippet>579</a>            == <span class="prelude-val">Some</span>(before.text.as_str()),
+<a href=#580 id=580 data-nosnippet>580</a>    };
+<a href=#581 id=581 data-nosnippet>581</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>app.saves.loaded {
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="prelude-val">Some</span>(flint_runtime::Loaded::Read { keys, version, .. }) =&gt; {
+<a href=#583 id=583 data-nosnippet>583</a>            report.keys = <span class="kw-2">*</span>keys;
+<a href=#584 id=584 data-nosnippet>584</a>            report.version = <span class="kw-2">*</span>version;
+<a href=#585 id=585 data-nosnippet>585</a>        }
+<a href=#586 id=586 data-nosnippet>586</a>        <span class="prelude-val">Some</span>(flint_runtime::Loaded::Corrupt(c)) =&gt; {
+<a href=#587 id=587 data-nosnippet>587</a>            report.loaded = <span class="string">"corrupt"</span>;
+<a href=#588 id=588 data-nosnippet>588</a>            report.error = <span class="prelude-val">Some</span>(c.error.clone());
+<a href=#589 id=589 data-nosnippet>589</a>        }
+<a href=#590 id=590 data-nosnippet>590</a>        <span class="comment">// A seed is always there to read
+<a href=#591 id=591 data-nosnippet>591</a>        </span><span class="kw">_ </span>=&gt; {}
+<a href=#592 id=592 data-nosnippet>592</a>    }
+<a href=#593 id=593 data-nosnippet>593</a>    <span class="prelude-val">Some</span>(report)
+<a href=#594 id=594 data-nosnippet>594</a>}
+<a href=#595 id=595 data-nosnippet>595</a>
+<a href=#596 id=596 data-nosnippet>596</a><span class="doccomment">/// The name of the entity the `n`th `--test-script` (from 0) is attached
+<a href=#597 id=597 data-nosnippet>597</a>/// to: `playtest`, then `playtest_2`, `playtest_3` ...
+<a href=#598 id=598 data-nosnippet>598</a></span><span class="kw">pub fn </span>test_entity_name(n: usize) -&gt; String {
+<a href=#599 id=599 data-nosnippet>599</a>    <span class="kw">match </span>n {
+<a href=#600 id=600 data-nosnippet>600</a>        <span class="number">0 </span>=&gt; TEST_ENTITY.to_string(),
+<a href=#601 id=601 data-nosnippet>601</a>        n =&gt; <span class="macro">format!</span>(<span class="string">"{TEST_ENTITY}_{}"</span>, n + <span class="number">1</span>),
+<a href=#602 id=602 data-nosnippet>602</a>    }
+<a href=#603 id=603 data-nosnippet>603</a>}
+<a href=#604 id=604 data-nosnippet>604</a>
+<a href=#605 id=605 data-nosnippet>605</a><span class="doccomment">/// What the first `--test-script`'s entity is called.
+<a href=#606 id=606 data-nosnippet>606</a></span><span class="kw">pub const </span>TEST_ENTITY: <span class="kw-2">&amp;</span>str = <span class="string">"playtest"</span>;
+<a href=#607 id=607 data-nosnippet>607</a>
+<a href=#608 id=608 data-nosnippet>608</a><span class="kw">impl </span>PlayerApp {
+<a href=#609 id=609 data-nosnippet>609</a>    <span class="doccomment">/// The `--test-script`s that may call `test_pass()` (#1663), as shown:
+<a href=#610 id=610 data-nosnippet>610</a>    /// a call or the name as a string anywhere in the file, read from the
+<a href=#611 id=611 data-nosnippet>611</a>    /// AST each attached script loaded with. Asked once, after the start.
+<a href=#612 id=612 data-nosnippet>612</a>    </span><span class="kw">fn </span>test_scripts_awaited(<span class="kw-2">&amp;</span><span class="self">self</span>, options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; Vec&lt;String&gt; {
+<a href=#613 id=613 data-nosnippet>613</a>        options
+<a href=#614 id=614 data-nosnippet>614</a>            .test_scripts
+<a href=#615 id=615 data-nosnippet>615</a>            .iter()
+<a href=#616 id=616 data-nosnippet>616</a>            .enumerate()
+<a href=#617 id=617 data-nosnippet>617</a>            .filter(|(n, <span class="kw">_</span>)| {
+<a href=#618 id=618 data-nosnippet>618</a>                <span class="self">self</span>.core
+<a href=#619 id=619 data-nosnippet>619</a>                    .world
+<a href=#620 id=620 data-nosnippet>620</a>                    .get_id(<span class="kw-2">&amp;</span>test_entity_name(<span class="kw-2">*</span>n))
+<a href=#621 id=621 data-nosnippet>621</a>                    .is_some_and(|id| <span class="self">self</span>.core.script.may_call(id, <span class="string">"test_pass"</span>))
+<a href=#622 id=622 data-nosnippet>622</a>            })
+<a href=#623 id=623 data-nosnippet>623</a>            .map(|(<span class="kw">_</span>, path)| flint_core::project::shown(path))
+<a href=#624 id=624 data-nosnippet>624</a>            .collect()
+<a href=#625 id=625 data-nosnippet>625</a>    }
+<a href=#626 id=626 data-nosnippet>626</a>
+<a href=#627 id=627 data-nosnippet>627</a>    <span class="doccomment">/// Spawn an entity for each of `launch.test_scripts` (#1192) and attach
+<a href=#628 id=628 data-nosnippet>628</a>    /// the script to it, as given (not searched for), after the scene's
+<a href=#629 id=629 data-nosnippet>629</a>    /// scripts are pointed at and before they initialize, so its top level
+<a href=#630 id=630 data-nosnippet>630</a>    /// and `on_init` run with theirs. Each scene the run enters gets them
+<a href=#631 id=631 data-nosnippet>631</a>    /// afresh (a transition drops the old world's): a script's variables
+<a href=#632 id=632 data-nosnippet>632</a>    /// start over there, its `test_*` records don't. The entity has a
+<a href=#633 id=633 data-nosnippet>633</a>    /// `script` component naming the file and nothing else; a scene that
+<a href=#634 id=634 data-nosnippet>634</a>    /// already has an entity of the name gets a `load` script error.
+<a href=#635 id=635 data-nosnippet>635</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>attach_test_scripts(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#636 id=636 data-nosnippet>636</a>        <span class="kw">for </span>(n, path) <span class="kw">in </span><span class="self">self</span>.launch.test_scripts.clone().iter().enumerate() {
+<a href=#637 id=637 data-nosnippet>637</a>            <span class="kw">let </span>name = test_entity_name(n);
+<a href=#638 id=638 data-nosnippet>638</a>            <span class="kw">let </span>shown = flint_core::project::shown(path);
+<a href=#639 id=639 data-nosnippet>639</a>            <span class="kw">let </span>id = <span class="kw">match </span><span class="self">self</span>.core.world.spawn(name.clone()) {
+<a href=#640 id=640 data-nosnippet>640</a>                <span class="prelude-val">Ok</span>(id) =&gt; id,
+<a href=#641 id=641 data-nosnippet>641</a>                <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; {
+<a href=#642 id=642 data-nosnippet>642</a>                    <span class="self">self</span>.core
+<a href=#643 id=643 data-nosnippet>643</a>                        .script
+<a href=#644 id=644 data-nosnippet>644</a>                        .record_error(flint_script::errors::Failure::load(
+<a href=#645 id=645 data-nosnippet>645</a>                            <span class="kw-2">&amp;</span>shown,
+<a href=#646 id=646 data-nosnippet>646</a>                            <span class="kw-2">&amp;</span>name,
+<a href=#647 id=647 data-nosnippet>647</a>                            <span class="kw-2">&amp;</span><span class="macro">format!</span>(
+<a href=#648 id=648 data-nosnippet>648</a>                                <span class="string">"--test-script: the scene already has an entity named `{name}`"
+<a href=#649 id=649 data-nosnippet>649</a>                            </span>),
+<a href=#650 id=650 data-nosnippet>650</a>                        ));
+<a href=#651 id=651 data-nosnippet>651</a>                    <span class="kw">continue</span>;
+<a href=#652 id=652 data-nosnippet>652</a>                }
+<a href=#653 id=653 data-nosnippet>653</a>            };
+<a href=#654 id=654 data-nosnippet>654</a>            <span class="kw">let </span><span class="kw-2">mut </span>script = toml::map::Map::new();
+<a href=#655 id=655 data-nosnippet>655</a>            script.insert(<span class="string">"source"</span>.into(), toml::Value::String(shown));
+<a href=#656 id=656 data-nosnippet>656</a>            <span class="kw">let _ </span>=
+<a href=#657 id=657 data-nosnippet>657</a>                <span class="self">self</span>.core
+<a href=#658 id=658 data-nosnippet>658</a>                    .world
+<a href=#659 id=659 data-nosnippet>659</a>                    .set_component(id, flint_core::components::SCRIPT, script.into());
+<a href=#660 id=660 data-nosnippet>660</a>            <span class="self">self</span>.core.script.attach_script_file(id, <span class="kw-2">&amp;</span>name, path);
+<a href=#661 id=661 data-nosnippet>661</a>        }
+<a href=#662 id=662 data-nosnippet>662</a>    }
+<a href=#663 id=663 data-nosnippet>663</a>}
+<a href=#664 id=664 data-nosnippet>664</a>
+<a href=#665 id=665 data-nosnippet>665</a><span class="doccomment">/// A rendered run's target in pixels: the screen scripts see, one pixel a
+<a href=#666 id=666 data-nosnippet>666</a>/// point.
+<a href=#667 id=667 data-nosnippet>667</a></span><span class="kw">fn </span>target_size(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; (u32, u32) {
+<a href=#668 id=668 data-nosnippet>668</a>    (
+<a href=#669 id=669 data-nosnippet>669</a>        options.screen.<span class="number">0</span>.round().max(<span class="number">1.0</span>) <span class="kw">as </span>u32,
+<a href=#670 id=670 data-nosnippet>670</a>        options.screen.<span class="number">1</span>.round().max(<span class="number">1.0</span>) <span class="kw">as </span>u32,
+<a href=#671 id=671 data-nosnippet>671</a>    )
+<a href=#672 id=672 data-nosnippet>672</a>}
+<a href=#673 id=673 data-nosnippet>673</a>
+<a href=#674 id=674 data-nosnippet>674</a><span class="doccomment">/// The run is over: its offscreen target, if it drew on one, goes back for
+<a href=#675 id=675 data-nosnippet>675</a>/// the next run once the player that drew into it is gone.
+<a href=#676 id=676 data-nosnippet>676</a></span><span class="kw">fn </span>finish(app: PlayerApp) {
+<a href=#677 id=677 data-nosnippet>677</a>    <span class="kw">let </span>gpu = app.offscreen();
+<a href=#678 id=678 data-nosnippet>678</a>    drop(app);
+<a href=#679 id=679 data-nosnippet>679</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(gpu) = gpu {
+<a href=#680 id=680 data-nosnippet>680</a>        <span class="kw">super</span>::offscreen::give_back(gpu);
+<a href=#681 id=681 data-nosnippet>681</a>    }
+<a href=#682 id=682 data-nosnippet>682</a>}
+<a href=#683 id=683 data-nosnippet>683</a>
+<a href=#684 id=684 data-nosnippet>684</a><span class="doccomment">/// Play `options.scene` headless until it ends, and say how it went.
+<a href=#685 id=685 data-nosnippet>685</a>/// A run that can't start (a frame step of 0, a scene that doesn't load)
+<a href=#686 id=686 data-nosnippet>686</a>/// is a report too, `ended: start_failed`.
+<a href=#687 id=687 data-nosnippet>687</a></span><span class="kw">pub fn </span>run(options: <span class="kw-2">&amp;</span>PlaytestOptions) -&gt; PlaytestReport {
+<a href=#688 id=688 data-nosnippet>688</a>    <span class="comment">// One playtest at a time counts warnings (tests run several)
+<a href=#689 id=689 data-nosnippet>689</a>    </span><span class="kw">let </span>_one = warnings::exclusive();
+<a href=#690 id=690 data-nosnippet>690</a>    <span class="comment">// A script's file changing mid-run is not part of the run
+<a href=#691 id=691 data-nosnippet>691</a>    </span>flint_core::file_watch::disable();
+<a href=#692 id=692 data-nosnippet>692</a>    warnings::begin(Phase::Load);
+<a href=#693 id=693 data-nosnippet>693</a>    <span class="kw">let </span>wall = web_time::Instant::now();
+<a href=#694 id=694 data-nosnippet>694</a>    <span class="kw">let </span><span class="kw-2">mut </span>app = <span class="kw">match </span>start(options) {
+<a href=#695 id=695 data-nosnippet>695</a>        <span class="prelude-val">Ok</span>(app) =&gt; app,
+<a href=#696 id=696 data-nosnippet>696</a>        <span class="prelude-val">Err</span>(e) =&gt; <span class="kw">return </span>not_started(options, <span class="macro">format!</span>(<span class="string">"{e:#}"</span>)),
+<a href=#697 id=697 data-nosnippet>697</a>    };
+<a href=#698 id=698 data-nosnippet>698</a>    warnings::set_phase(Phase::Run);
+<a href=#699 id=699 data-nosnippet>699</a>
+<a href=#700 id=700 data-nosnippet>700</a>    <span class="kw">let </span>end = EndRule::of(options, app.test_scripts_awaited(options));
+<a href=#701 id=701 data-nosnippet>701</a>    <span class="kw">let </span><span class="kw-2">mut </span>frames = <span class="number">0u64</span>;
+<a href=#702 id=702 data-nosnippet>702</a>    <span class="kw">let </span><span class="kw-2">mut </span>fixed_steps = <span class="number">0u64</span>;
+<a href=#703 id=703 data-nosnippet>703</a>    <span class="kw">let </span><span class="kw-2">mut </span>drawn = options.render.then(|| {
+<a href=#704 id=704 data-nosnippet>704</a>        <span class="kw">let </span>(width, height) = target_size(options);
+<a href=#705 id=705 data-nosnippet>705</a>        RenderReport {
+<a href=#706 id=706 data-nosnippet>706</a>            width,
+<a href=#707 id=707 data-nosnippet>707</a>            height,
+<a href=#708 id=708 data-nosnippet>708</a>            frames: <span class="number">0</span>,
+<a href=#709 id=709 data-nosnippet>709</a>            draw_calls: <span class="number">0</span>,
+<a href=#710 id=710 data-nosnippet>710</a>            culled_draws: <span class="number">0</span>,
+<a href=#711 id=711 data-nosnippet>711</a>        }
+<a href=#712 id=712 data-nosnippet>712</a>    });
+<a href=#713 id=713 data-nosnippet>713</a>    <span class="kw">let </span>ended = <span class="kw">loop </span>{
+<a href=#714 id=714 data-nosnippet>714</a>        <span class="comment">// The run's clock (#1760): --exit-after and --timeout count from
+<a href=#715 id=715 data-nosnippet>715</a>        // the first frame, as a take's do
+<a href=#716 id=716 data-nosnippet>716</a>        </span><span class="kw">let </span>now = app.core.run_time();
+<a href=#717 id=717 data-nosnippet>717</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(t) = end.exit_after {
+<a href=#718 id=718 data-nosnippet>718</a>            <span class="kw">if </span>now + <span class="number">1e-9 </span>&gt;= t {
+<a href=#719 id=719 data-nosnippet>719</a>                <span class="kw">break </span>Ended::ExitAfter;
+<a href=#720 id=720 data-nosnippet>720</a>            }
+<a href=#721 id=721 data-nosnippet>721</a>        }
+<a href=#722 id=722 data-nosnippet>722</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(t) = end.timeout {
+<a href=#723 id=723 data-nosnippet>723</a>            <span class="kw">if </span>now + <span class="number">1e-9 </span>&gt;= t {
+<a href=#724 id=724 data-nosnippet>724</a>                <span class="kw">break </span>Ended::Timeout;
+<a href=#725 id=725 data-nosnippet>725</a>            }
+<a href=#726 id=726 data-nosnippet>726</a>        }
+<a href=#727 id=727 data-nosnippet>727</a>        app.tick();
+<a href=#728 id=728 data-nosnippet>728</a>        frames += <span class="number">1</span>;
+<a href=#729 id=729 data-nosnippet>729</a>        fixed_steps += app.core.fixed_steps <span class="kw">as </span>u64;
+<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(drawn) = <span class="kw-2">&amp;mut </span>drawn {
+<a href=#731 id=731 data-nosnippet>731</a>            app.render_offscreen();
+<a href=#732 id=732 data-nosnippet>732</a>            drawn.frames += <span class="number">1</span>;
+<a href=#733 id=733 data-nosnippet>733</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(renderer) = <span class="kw-2">&amp;</span>app.scene_renderer {
+<a href=#734 id=734 data-nosnippet>734</a>                <span class="kw">let </span>stats = renderer.collect_stats();
+<a href=#735 id=735 data-nosnippet>735</a>                drawn.draw_calls += stats.draw_calls <span class="kw">as </span>u64;
+<a href=#736 id=736 data-nosnippet>736</a>                drawn.culled_draws += stats.culled_draws <span class="kw">as </span>u64;
+<a href=#737 id=737 data-nosnippet>737</a>            }
+<a href=#738 id=738 data-nosnippet>738</a>        }
+<a href=#739 id=739 data-nosnippet>739</a>        <span class="kw">if </span>app.core.script.test_decided() {
+<a href=#740 id=740 data-nosnippet>740</a>            <span class="kw">let </span>passed = app
+<a href=#741 id=741 data-nosnippet>741</a>                .core
+<a href=#742 id=742 data-nosnippet>742</a>                .script
+<a href=#743 id=743 data-nosnippet>743</a>                .test_record()
+<a href=#744 id=744 data-nosnippet>744</a>                .verdict
+<a href=#745 id=745 data-nosnippet>745</a>                .is_some_and(|v| v.passed);
+<a href=#746 id=746 data-nosnippet>746</a>            <span class="kw">break if </span>passed {
+<a href=#747 id=747 data-nosnippet>747</a>                Ended::TestPass
+<a href=#748 id=748 data-nosnippet>748</a>            } <span class="kw">else </span>{
+<a href=#749 id=749 data-nosnippet>749</a>                Ended::TestFail
+<a href=#750 id=750 data-nosnippet>750</a>            };
+<a href=#751 id=751 data-nosnippet>751</a>        }
+<a href=#752 id=752 data-nosnippet>752</a>        <span class="kw">if </span>app.outcome.scene_failure.is_some() {
+<a href=#753 id=753 data-nosnippet>753</a>            <span class="kw">break </span>Ended::SceneFailed;
+<a href=#754 id=754 data-nosnippet>754</a>        }
+<a href=#755 id=755 data-nosnippet>755</a>        <span class="kw">if </span>app.outcome.exit_requested {
+<a href=#756 id=756 data-nosnippet>756</a>            <span class="kw">break </span>Ended::QuitGame;
+<a href=#757 id=757 data-nosnippet>757</a>        }
+<a href=#758 id=758 data-nosnippet>758</a>    };
+<a href=#759 id=759 data-nosnippet>759</a>    <span class="kw">let </span>now = app.core.run_time();
+<a href=#760 id=760 data-nosnippet>760</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(script) = <span class="kw-2">&amp;mut </span>app.capture.input_script {
+<a href=#761 id=761 data-nosnippet>761</a>        script.finish(now);
+<a href=#762 id=762 data-nosnippet>762</a>    }
+<a href=#763 id=763 data-nosnippet>763</a>    <span class="kw">let </span>wall_ms = wall.elapsed().as_secs_f64() * <span class="number">1000.0</span>;
+<a href=#764 id=764 data-nosnippet>764</a>    <span class="kw">let </span>messages = warnings::end();
+<a href=#765 id=765 data-nosnippet>765</a>    <span class="kw">let </span><span class="kw-2">mut </span>report = report(
+<a href=#766 id=766 data-nosnippet>766</a>        <span class="kw-2">&amp;</span>app,
+<a href=#767 id=767 data-nosnippet>767</a>        options,
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="kw-2">&amp;</span>end,
+<a href=#769 id=769 data-nosnippet>769</a>        ended,
+<a href=#770 id=770 data-nosnippet>770</a>        frames,
+<a href=#771 id=771 data-nosnippet>771</a>        fixed_steps,
+<a href=#772 id=772 data-nosnippet>772</a>        messages,
+<a href=#773 id=773 data-nosnippet>773</a>        wall_ms,
+<a href=#774 id=774 data-nosnippet>774</a>    );
+<a href=#775 id=775 data-nosnippet>775</a>    report.render = drawn;
+<a href=#776 id=776 data-nosnippet>776</a>    report.save = save_report(<span class="kw-2">&amp;</span>app, options);
+<a href=#777 id=777 data-nosnippet>777</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(save) = report.save.as_ref().filter(|s| !s.untouched) {
+<a href=#778 id=778 data-nosnippet>778</a>        report.failures.push(Failure::new(
+<a href=#779 id=779 data-nosnippet>779</a>            <span class="string">"save_from"</span>,
+<a href=#780 id=780 data-nosnippet>780</a>            <span class="string">"the save file the run started from changed during it"</span>.to_string(),
+<a href=#781 id=781 data-nosnippet>781</a>            <span class="prelude-val">Some</span>(save.file.clone()),
+<a href=#782 id=782 data-nosnippet>782</a>            <span class="prelude-val">None</span>,
+<a href=#783 id=783 data-nosnippet>783</a>        ));
+<a href=#784 id=784 data-nosnippet>784</a>        report.passed = <span class="bool-val">false</span>;
+<a href=#785 id=785 data-nosnippet>785</a>    }
+<a href=#786 id=786 data-nosnippet>786</a>    finish(app);
+<a href=#787 id=787 data-nosnippet>787</a>    report
+<a href=#788 id=788 data-nosnippet>788</a>}
+<a href=#789 id=789 data-nosnippet>789</a>
+<a href=#790 id=790 data-nosnippet>790</a><span class="attr">#[allow(clippy::too_many_arguments)]
+<a href=#791 id=791 data-nosnippet>791</a></span><span class="kw">fn </span>report(
+<a href=#792 id=792 data-nosnippet>792</a>    app: <span class="kw-2">&amp;</span>PlayerApp,
+<a href=#793 id=793 data-nosnippet>793</a>    options: <span class="kw-2">&amp;</span>PlaytestOptions,
+<a href=#794 id=794 data-nosnippet>794</a>    end: <span class="kw-2">&amp;</span>EndRule,
+<a href=#795 id=795 data-nosnippet>795</a>    ended: Ended,
+<a href=#796 id=796 data-nosnippet>796</a>    frames: u64,
+<a href=#797 id=797 data-nosnippet>797</a>    fixed_steps: u64,
+<a href=#798 id=798 data-nosnippet>798</a>    messages: Vec&lt;Warning&gt;,
+<a href=#799 id=799 data-nosnippet>799</a>    wall_ms: f64,
+<a href=#800 id=800 data-nosnippet>800</a>) -&gt; PlaytestReport {
+<a href=#801 id=801 data-nosnippet>801</a>    <span class="kw">let </span>now = app.core.clock.total_time;
+<a href=#802 id=802 data-nosnippet>802</a>    <span class="kw">let </span>record = app.core.script.test_record();
+<a href=#803 id=803 data-nosnippet>803</a>    <span class="kw">let </span><span class="kw-2">mut </span>failures = Vec::new();
+<a href=#804 id=804 data-nosnippet>804</a>
+<a href=#805 id=805 data-nosnippet>805</a>    <span class="kw">for </span>a <span class="kw">in </span>record.failed_assertions() {
+<a href=#806 id=806 data-nosnippet>806</a>        failures.push(Failure {
+<a href=#807 id=807 data-nosnippet>807</a>            kind: <span class="string">"assertion"</span>,
+<a href=#808 id=808 data-nosnippet>808</a>            message: <span class="macro">format!</span>(
+<a href=#809 id=809 data-nosnippet>809</a>                <span class="string">"{} (failed {} of {} times)"</span>,
+<a href=#810 id=810 data-nosnippet>810</a>                a.message,
+<a href=#811 id=811 data-nosnippet>811</a>                a.failed,
+<a href=#812 id=812 data-nosnippet>812</a>                a.failed + a.passed
+<a href=#813 id=813 data-nosnippet>813</a>            ),
+<a href=#814 id=814 data-nosnippet>814</a>            file: <span class="prelude-val">Some</span>(a.file.clone()),
+<a href=#815 id=815 data-nosnippet>815</a>            line: a.line,
+<a href=#816 id=816 data-nosnippet>816</a>            at: a.first_failed_at,
+<a href=#817 id=817 data-nosnippet>817</a>        });
+<a href=#818 id=818 data-nosnippet>818</a>    }
+<a href=#819 id=819 data-nosnippet>819</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(v) = record.verdict.as_ref().filter(|v| !v.passed) {
+<a href=#820 id=820 data-nosnippet>820</a>        failures.push(Failure {
+<a href=#821 id=821 data-nosnippet>821</a>            kind: <span class="string">"test_fail"</span>,
+<a href=#822 id=822 data-nosnippet>822</a>            message: v.message.clone(),
+<a href=#823 id=823 data-nosnippet>823</a>            file: <span class="prelude-val">Some</span>(v.file.clone()),
+<a href=#824 id=824 data-nosnippet>824</a>            line: v.line,
+<a href=#825 id=825 data-nosnippet>825</a>            at: <span class="prelude-val">Some</span>(v.at),
+<a href=#826 id=826 data-nosnippet>826</a>        });
+<a href=#827 id=827 data-nosnippet>827</a>    }
+<a href=#828 id=828 data-nosnippet>828</a>    <span class="kw">let </span>checks: Vec&lt;CheckOutcome&gt; = app
+<a href=#829 id=829 data-nosnippet>829</a>        .capture
+<a href=#830 id=830 data-nosnippet>830</a>        .input_script
+<a href=#831 id=831 data-nosnippet>831</a>        .as_ref()
+<a href=#832 id=832 data-nosnippet>832</a>        .map(|s| s.outcomes().to_vec())
+<a href=#833 id=833 data-nosnippet>833</a>        .unwrap_or_default();
+<a href=#834 id=834 data-nosnippet>834</a>    <span class="kw">for </span>c <span class="kw">in </span>checks.iter().filter(|c| !c.passed) {
+<a href=#835 id=835 data-nosnippet>835</a>        failures.push(Failure {
+<a href=#836 id=836 data-nosnippet>836</a>            kind: <span class="string">"check"</span>,
+<a href=#837 id=837 data-nosnippet>837</a>            message: <span class="kw">super</span>::input_checks::describe(c),
+<a href=#838 id=838 data-nosnippet>838</a>            file: options.input_script.clone(),
+<a href=#839 id=839 data-nosnippet>839</a>            line: <span class="prelude-val">Some</span>(c.line),
+<a href=#840 id=840 data-nosnippet>840</a>            at: <span class="prelude-val">Some</span>(c.at),
+<a href=#841 id=841 data-nosnippet>841</a>        });
+<a href=#842 id=842 data-nosnippet>842</a>    }
+<a href=#843 id=843 data-nosnippet>843</a>    <span class="kw">let </span>errors = app.core.script.errors();
+<a href=#844 id=844 data-nosnippet>844</a>    <span class="kw">let </span>script_errors: Vec&lt;ScriptErrorReport&gt; = errors
+<a href=#845 id=845 data-nosnippet>845</a>        .all()
+<a href=#846 id=846 data-nosnippet>846</a>        .iter()
+<a href=#847 id=847 data-nosnippet>847</a>        .map(|e| ScriptErrorReport {
+<a href=#848 id=848 data-nosnippet>848</a>            file: e.file.clone(),
+<a href=#849 id=849 data-nosnippet>849</a>            line: e.line,
+<a href=#850 id=850 data-nosnippet>850</a>            column: e.column,
+<a href=#851 id=851 data-nosnippet>851</a>            entity: e.entity_name.clone(),
+<a href=#852 id=852 data-nosnippet>852</a>            callback: e.callback.clone(),
+<a href=#853 id=853 data-nosnippet>853</a>            function: e.function.clone(),
+<a href=#854 id=854 data-nosnippet>854</a>            message: e.message.clone(),
+<a href=#855 id=855 data-nosnippet>855</a>            count: e.count,
+<a href=#856 id=856 data-nosnippet>856</a>            first_frame: e.first_frame,
+<a href=#857 id=857 data-nosnippet>857</a>        })
+<a href=#858 id=858 data-nosnippet>858</a>        .collect();
+<a href=#859 id=859 data-nosnippet>859</a>    <span class="kw">for </span>e <span class="kw">in </span><span class="kw-2">&amp;</span>script_errors {
+<a href=#860 id=860 data-nosnippet>860</a>        failures.push(Failure {
+<a href=#861 id=861 data-nosnippet>861</a>            kind: <span class="string">"script_error"</span>,
+<a href=#862 id=862 data-nosnippet>862</a>            message: <span class="macro">format!</span>(<span class="string">"{} in {}: {}"</span>, e.entity, e.callback, e.message),
+<a href=#863 id=863 data-nosnippet>863</a>            file: <span class="prelude-val">Some</span>(e.file.clone()),
+<a href=#864 id=864 data-nosnippet>864</a>            line: e.line,
+<a href=#865 id=865 data-nosnippet>865</a>            at: <span class="prelude-val">None</span>,
+<a href=#866 id=866 data-nosnippet>866</a>        });
+<a href=#867 id=867 data-nosnippet>867</a>    }
+<a href=#868 id=868 data-nosnippet>868</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(why) = <span class="kw-2">&amp;</span>app.outcome.scene_failure {
+<a href=#869 id=869 data-nosnippet>869</a>        failures.push(Failure {
+<a href=#870 id=870 data-nosnippet>870</a>            kind: <span class="string">"scene"</span>,
+<a href=#871 id=871 data-nosnippet>871</a>            message: why.clone(),
+<a href=#872 id=872 data-nosnippet>872</a>            file: <span class="prelude-val">None</span>,
+<a href=#873 id=873 data-nosnippet>873</a>            line: <span class="prelude-val">None</span>,
+<a href=#874 id=874 data-nosnippet>874</a>            at: <span class="prelude-val">Some</span>(now),
+<a href=#875 id=875 data-nosnippet>875</a>        });
+<a href=#876 id=876 data-nosnippet>876</a>    }
+<a href=#877 id=877 data-nosnippet>877</a>    <span class="kw">if </span>ended == Ended::Timeout {
+<a href=#878 id=878 data-nosnippet>878</a>        failures.push(Failure {
+<a href=#879 id=879 data-nosnippet>879</a>            kind: <span class="string">"timeout"</span>,
+<a href=#880 id=880 data-nosnippet>880</a>            message: end.timeout_message(now),
+<a href=#881 id=881 data-nosnippet>881</a>            file: <span class="prelude-val">None</span>,
+<a href=#882 id=882 data-nosnippet>882</a>            line: <span class="prelude-val">None</span>,
+<a href=#883 id=883 data-nosnippet>883</a>            at: <span class="prelude-val">Some</span>(now),
+<a href=#884 id=884 data-nosnippet>884</a>        });
+<a href=#885 id=885 data-nosnippet>885</a>    }
+<a href=#886 id=886 data-nosnippet>886</a>    <span class="comment">// The screenshots asked for that aren't on disk (#1191)
+<a href=#887 id=887 data-nosnippet>887</a>    </span><span class="kw">for </span>why <span class="kw">in </span>app
+<a href=#888 id=888 data-nosnippet>888</a>        .capture
+<a href=#889 id=889 data-nosnippet>889</a>        .scripted_missing()
+<a href=#890 id=890 data-nosnippet>890</a>        .into_iter()
+<a href=#891 id=891 data-nosnippet>891</a>        .chain(app.capture.flag_missing())
+<a href=#892 id=892 data-nosnippet>892</a>    {
+<a href=#893 id=893 data-nosnippet>893</a>        failures.push(Failure {
+<a href=#894 id=894 data-nosnippet>894</a>            kind: <span class="string">"screenshot"</span>,
+<a href=#895 id=895 data-nosnippet>895</a>            message: why,
+<a href=#896 id=896 data-nosnippet>896</a>            file: <span class="prelude-val">None</span>,
+<a href=#897 id=897 data-nosnippet>897</a>            line: <span class="prelude-val">None</span>,
+<a href=#898 id=898 data-nosnippet>898</a>            at: <span class="prelude-val">None</span>,
+<a href=#899 id=899 data-nosnippet>899</a>        });
+<a href=#900 id=900 data-nosnippet>900</a>    }
+<a href=#901 id=901 data-nosnippet>901</a>    <span class="kw">if </span>options.strict {
+<a href=#902 id=902 data-nosnippet>902</a>        <span class="kw">for </span>w <span class="kw">in </span>messages.iter().filter(|w| w.at_load &gt; <span class="number">0</span>) {
+<a href=#903 id=903 data-nosnippet>903</a>            failures.push(Failure {
+<a href=#904 id=904 data-nosnippet>904</a>                kind: <span class="string">"load_warning"</span>,
+<a href=#905 id=905 data-nosnippet>905</a>                message: w.message.clone(),
+<a href=#906 id=906 data-nosnippet>906</a>                file: <span class="prelude-val">None</span>,
+<a href=#907 id=907 data-nosnippet>907</a>                line: <span class="prelude-val">None</span>,
+<a href=#908 id=908 data-nosnippet>908</a>                at: <span class="prelude-val">None</span>,
+<a href=#909 id=909 data-nosnippet>909</a>            });
+<a href=#910 id=910 data-nosnippet>910</a>        }
+<a href=#911 id=911 data-nosnippet>911</a>    }
+<a href=#912 id=912 data-nosnippet>912</a>
+<a href=#913 id=913 data-nosnippet>913</a>    <span class="kw">let </span>entities = options
+<a href=#914 id=914 data-nosnippet>914</a>        .dump
+<a href=#915 id=915 data-nosnippet>915</a>        .iter()
+<a href=#916 id=916 data-nosnippet>916</a>        .map(|name| {
+<a href=#917 id=917 data-nosnippet>917</a>            <span class="kw">let </span>value = app
+<a href=#918 id=918 data-nosnippet>918</a>                .core
+<a href=#919 id=919 data-nosnippet>919</a>                .world
+<a href=#920 id=920 data-nosnippet>920</a>                .get_id(name)
+<a href=#921 id=921 data-nosnippet>921</a>                .and_then(|id| app.core.world.get_components(id))
+<a href=#922 id=922 data-nosnippet>922</a>                .map(|c| {
+<a href=#923 id=923 data-nosnippet>923</a>                    <span class="kw">let </span>table: BTreeMap&lt;<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>toml::Value&gt; = c
+<a href=#924 id=924 data-nosnippet>924</a>                        .component_names()
+<a href=#925 id=925 data-nosnippet>925</a>                        .into_iter()
+<a href=#926 id=926 data-nosnippet>926</a>                        .filter_map(|n| c.get(n).map(|v| (n, v)))
+<a href=#927 id=927 data-nosnippet>927</a>                        .collect();
+<a href=#928 id=928 data-nosnippet>928</a>                    serde_json::to_value(table).unwrap_or(Value::Null)
+<a href=#929 id=929 data-nosnippet>929</a>                })
+<a href=#930 id=930 data-nosnippet>930</a>                .unwrap_or(Value::Null);
+<a href=#931 id=931 data-nosnippet>931</a>            (name.clone(), value)
+<a href=#932 id=932 data-nosnippet>932</a>        })
+<a href=#933 id=933 data-nosnippet>933</a>        .collect();
+<a href=#934 id=934 data-nosnippet>934</a>    <span class="kw">let </span>persist = app
+<a href=#935 id=935 data-nosnippet>935</a>        .core
+<a href=#936 id=936 data-nosnippet>936</a>        .store
+<a href=#937 id=937 data-nosnippet>937</a>        .keys()
+<a href=#938 id=938 data-nosnippet>938</a>        .into_iter()
+<a href=#939 id=939 data-nosnippet>939</a>        .filter_map(|k| {
+<a href=#940 id=940 data-nosnippet>940</a>            <span class="kw">let </span>v = app.core.store.get(k)<span class="question-mark">?</span>;
+<a href=#941 id=941 data-nosnippet>941</a>            <span class="prelude-val">Some</span>((
+<a href=#942 id=942 data-nosnippet>942</a>                k.to_string(),
+<a href=#943 id=943 data-nosnippet>943</a>                serde_json::to_value(v).unwrap_or(Value::Null),
+<a href=#944 id=944 data-nosnippet>944</a>            ))
+<a href=#945 id=945 data-nosnippet>945</a>        })
+<a href=#946 id=946 data-nosnippet>946</a>        .collect();
+<a href=#947 id=947 data-nosnippet>947</a>
+<a href=#948 id=948 data-nosnippet>948</a>    PlaytestReport {
+<a href=#949 id=949 data-nosnippet>949</a>        scene: options.scene.clone(),
+<a href=#950 id=950 data-nosnippet>950</a>        passed: failures.is_empty(),
+<a href=#951 id=951 data-nosnippet>951</a>        ended,
+<a href=#952 id=952 data-nosnippet>952</a>        game_time: now,
+<a href=#953 id=953 data-nosnippet>953</a>        frames,
+<a href=#954 id=954 data-nosnippet>954</a>        failures,
+<a href=#955 id=955 data-nosnippet>955</a>        verdict: record.verdict.as_ref().map(|v| VerdictReport {
+<a href=#956 id=956 data-nosnippet>956</a>            passed: v.passed,
+<a href=#957 id=957 data-nosnippet>957</a>            message: v.message.clone(),
+<a href=#958 id=958 data-nosnippet>958</a>            file: v.file.clone(),
+<a href=#959 id=959 data-nosnippet>959</a>            entity: v.entity.clone(),
+<a href=#960 id=960 data-nosnippet>960</a>            line: v.line,
+<a href=#961 id=961 data-nosnippet>961</a>            at: v.at,
+<a href=#962 id=962 data-nosnippet>962</a>        }),
+<a href=#963 id=963 data-nosnippet>963</a>        assertions: record
+<a href=#964 id=964 data-nosnippet>964</a>            .assertions
+<a href=#965 id=965 data-nosnippet>965</a>            .iter()
+<a href=#966 id=966 data-nosnippet>966</a>            .map(|a| AssertionReport {
+<a href=#967 id=967 data-nosnippet>967</a>                file: a.file.clone(),
+<a href=#968 id=968 data-nosnippet>968</a>                entity: a.entity.clone(),
+<a href=#969 id=969 data-nosnippet>969</a>                line: a.line,
+<a href=#970 id=970 data-nosnippet>970</a>                message: a.message.clone(),
+<a href=#971 id=971 data-nosnippet>971</a>                passed: a.passed,
+<a href=#972 id=972 data-nosnippet>972</a>                failed: a.failed,
+<a href=#973 id=973 data-nosnippet>973</a>                first_failed_at: a.first_failed_at,
+<a href=#974 id=974 data-nosnippet>974</a>            })
+<a href=#975 id=975 data-nosnippet>975</a>            .collect(),
+<a href=#976 id=976 data-nosnippet>976</a>        checks,
+<a href=#977 id=977 data-nosnippet>977</a>        script_errors,
+<a href=#978 id=978 data-nosnippet>978</a>        warnings: warnings_report(messages),
+<a href=#979 id=979 data-nosnippet>979</a>        awaits_verdict: end.awaits_verdict.clone(),
+<a href=#980 id=980 data-nosnippet>980</a>        log: record.logged.clone(),
+<a href=#981 id=981 data-nosnippet>981</a>        persist,
+<a href=#982 id=982 data-nosnippet>982</a>        entities,
+<a href=#983 id=983 data-nosnippet>983</a>        perf: PerfReport {
+<a href=#984 id=984 data-nosnippet>984</a>            frames,
+<a href=#985 id=985 data-nosnippet>985</a>            frame_step: options.frame_step,
+<a href=#986 id=986 data-nosnippet>986</a>            game_time: now,
+<a href=#987 id=987 data-nosnippet>987</a>            fixed_steps,
+<a href=#988 id=988 data-nosnippet>988</a>            wall_ms: options.timings.then_some(wall_ms),
+<a href=#989 id=989 data-nosnippet>989</a>            wall_ms_per_frame: options.timings.then(|| wall_ms / (frames.max(<span class="number">1</span>) <span class="kw">as </span>f64)),
+<a href=#990 id=990 data-nosnippet>990</a>        },
+<a href=#991 id=991 data-nosnippet>991</a>        render: <span class="prelude-val">None</span>,
+<a href=#992 id=992 data-nosnippet>992</a>        save: <span class="prelude-val">None</span>,
+<a href=#993 id=993 data-nosnippet>993</a>        screenshots: app
+<a href=#994 id=994 data-nosnippet>994</a>            .capture
+<a href=#995 id=995 data-nosnippet>995</a>            .shots
+<a href=#996 id=996 data-nosnippet>996</a>            .iter()
+<a href=#997 id=997 data-nosnippet>997</a>            .map(|s| ScreenshotReport {
+<a href=#998 id=998 data-nosnippet>998</a>                file: s.path.to_string_lossy().replace(<span class="string">'\\'</span>, <span class="string">"/"</span>),
+<a href=#999 id=999 data-nosnippet>999</a>                at: s.at,
+<a href=#1000 id=1000 data-nosnippet>1000</a>                width: s.width,
+<a href=#1001 id=1001 data-nosnippet>1001</a>                height: s.height,
+<a href=#1002 id=1002 data-nosnippet>1002</a>            })
+<a href=#1003 id=1003 data-nosnippet>1003</a>            .collect(),
+<a href=#1004 id=1004 data-nosnippet>1004</a>    }
+<a href=#1005 id=1005 data-nosnippet>1005</a>}
 </code></pre></div></section></main></body></html>

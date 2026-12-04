@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CUTOUT","PACKAGE_NAME","SPRITE_MESH"],"mod":["clip","kind","mesh","player","render"]};

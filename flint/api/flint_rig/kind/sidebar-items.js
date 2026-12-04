@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["NODE","SKELETAL"],"fn":["publish_bone_probes"],"struct":["NodeKind","SkeletalKind"],"trait":["Rig"]};

@@ -91,878 +91,798 @@
 <a href=#15 id=15 data-nosnippet>15</a>//! - **ASCII**, when the style drew: the grid's size, the share of blank
 <a href=#16 id=16 data-nosnippet>16</a>//!   cells, and the share of cells on each step of the ramp, darkest first;
 <a href=#17 id=17 data-nosnippet>17</a>//!   glyphs not on the ramp (edge lines) are counted apart.
-<a href=#18 id=18 data-nosnippet>18</a>//! - **distance**, with a reference: `flint_procgen::measure`, the
+<a href=#18 id=18 data-nosnippet>18</a>//! - **distance**, with a reference: `flint_import::measure`, the
 <a href=#19 id=19 data-nosnippet>19</a>//!   metric `flint gen --ai-refine` uses (#183), a score out of 100. With
 <a href=#20 id=20 data-nosnippet>20</a>//!   the reference's glyph grid too (`--reference-text`, #495) and a frame
 <a href=#21 id=21 data-nosnippet>21</a>//!   that drew one, the score reads glyphs rather than pixels: mean colour,
 <a href=#22 id=22 data-nosnippet>22</a>//!   glyph coverage and glyph layout ([`glyph_distance`]). Either way the
 <a href=#23 id=23 data-nosnippet>23</a>//!   report lists each term and its points.
 <a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">use </span>flint_procgen::measure::{distance_rgb, Distance};
+<a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">use </span>flint_import::measure::{distance_rgb, Distance};
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>image::{RgbImage, RgbaImage};
 <a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>serde::Serialize;
 <a href=#28 id=28 data-nosnippet>28</a>
-<a href=#29 id=29 data-nosnippet>29</a><span class="doccomment">/// Luma at or under this (0..255) is near black.
-<a href=#30 id=30 data-nosnippet>30</a></span><span class="kw">pub const </span>NEAR_BLACK: f64 = <span class="number">24.0</span>;
-<a href=#31 id=31 data-nosnippet>31</a><span class="doccomment">/// Luma at or over this (0..255) is near white.
-<a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">pub const </span>NEAR_WHITE: f64 = <span class="number">232.0</span>;
-<a href=#33 id=33 data-nosnippet>33</a><span class="doccomment">/// A luma step (0..255) past which a pixel counts as an edge.
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub const </span>EDGE_STEP: f64 = <span class="number">24.0</span>;
-<a href=#35 id=35 data-nosnippet>35</a>
-<a href=#36 id=36 data-nosnippet>36</a><span class="doccomment">/// One frame's image measures.
-<a href=#37 id=37 data-nosnippet>37</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub struct </span>ImageMeasures {
-<a href=#39 id=39 data-nosnippet>39</a>    <span class="doccomment">/// Mean luma, 0..1.
-<a href=#40 id=40 data-nosnippet>40</a>    </span><span class="kw">pub </span>mean_luminance: f64,
-<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// Share of pixels with luma &lt;= [`NEAR_BLACK`].
-<a href=#42 id=42 data-nosnippet>42</a>    </span><span class="kw">pub </span>near_black: f64,
-<a href=#43 id=43 data-nosnippet>43</a>    <span class="doccomment">/// Share of pixels with luma &gt;= [`NEAR_WHITE`].
-<a href=#44 id=44 data-nosnippet>44</a>    </span><span class="kw">pub </span>near_white: f64,
-<a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// Share of pixels whose right + down luma step passes [`EDGE_STEP`].
-<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="kw">pub </span>edge_density: f64,
-<a href=#47 id=47 data-nosnippet>47</a>    <span class="doccomment">/// Mean sRGB colour.
-<a href=#48 id=48 data-nosnippet>48</a>    </span><span class="kw">pub </span>mean_rgb: [u8; <span class="number">3</span>],
-<a href=#49 id=49 data-nosnippet>49</a>}
-<a href=#50 id=50 data-nosnippet>50</a>
-<a href=#51 id=51 data-nosnippet>51</a><span class="kw">fn </span>luma(p: [u8; <span class="number">3</span>]) -&gt; f64 {
-<a href=#52 id=52 data-nosnippet>52</a>    <span class="number">0.2126 </span>* f64::from(p[<span class="number">0</span>]) + <span class="number">0.7152 </span>* f64::from(p[<span class="number">1</span>]) + <span class="number">0.0722 </span>* f64::from(p[<span class="number">2</span>])
-<a href=#53 id=53 data-nosnippet>53</a>}
-<a href=#54 id=54 data-nosnippet>54</a>
-<a href=#55 id=55 data-nosnippet>55</a><span class="doccomment">/// Measure an image (alpha ignored).
-<a href=#56 id=56 data-nosnippet>56</a></span><span class="kw">pub fn </span>measure(img: <span class="kw-2">&amp;</span>RgbaImage) -&gt; ImageMeasures {
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">let </span>(w, h) = img.dimensions();
-<a href=#58 id=58 data-nosnippet>58</a>    <span class="kw">let </span>n = (f64::from(w) * f64::from(h)).max(<span class="number">1.0</span>);
-<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">let </span>lumas: Vec&lt;f64&gt; = img
-<a href=#60 id=60 data-nosnippet>60</a>        .pixels()
-<a href=#61 id=61 data-nosnippet>61</a>        .map(|p| luma([p.<span class="number">0</span>[<span class="number">0</span>], p.<span class="number">0</span>[<span class="number">1</span>], p.<span class="number">0</span>[<span class="number">2</span>]]))
-<a href=#62 id=62 data-nosnippet>62</a>        .collect();
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">let </span>at = |x: u32, y: u32| lumas[(y * w + x) <span class="kw">as </span>usize];
-<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">let </span>(<span class="kw-2">mut </span>sum, <span class="kw-2">mut </span>black, <span class="kw-2">mut </span>white, <span class="kw-2">mut </span>edges) = (<span class="number">0.0</span>, <span class="number">0usize</span>, <span class="number">0usize</span>, <span class="number">0usize</span>);
-<a href=#65 id=65 data-nosnippet>65</a>    <span class="kw">let </span><span class="kw-2">mut </span>rgb = [<span class="number">0.0f64</span>; <span class="number">3</span>];
-<a href=#66 id=66 data-nosnippet>66</a>    <span class="kw">for </span>y <span class="kw">in </span><span class="number">0</span>..h {
-<a href=#67 id=67 data-nosnippet>67</a>        <span class="kw">for </span>x <span class="kw">in </span><span class="number">0</span>..w {
-<a href=#68 id=68 data-nosnippet>68</a>            <span class="kw">let </span>l = at(x, y);
-<a href=#69 id=69 data-nosnippet>69</a>            sum += l;
-<a href=#70 id=70 data-nosnippet>70</a>            black += usize::from(l &lt;= NEAR_BLACK);
-<a href=#71 id=71 data-nosnippet>71</a>            white += usize::from(l &gt;= NEAR_WHITE);
-<a href=#72 id=72 data-nosnippet>72</a>            <span class="kw">let </span>right = <span class="kw">if </span>x + <span class="number">1 </span>&lt; w {
-<a href=#73 id=73 data-nosnippet>73</a>                (at(x + <span class="number">1</span>, y) - l).abs()
-<a href=#74 id=74 data-nosnippet>74</a>            } <span class="kw">else </span>{
-<a href=#75 id=75 data-nosnippet>75</a>                <span class="number">0.0
-<a href=#76 id=76 data-nosnippet>76</a>            </span>};
-<a href=#77 id=77 data-nosnippet>77</a>            <span class="kw">let </span>down = <span class="kw">if </span>y + <span class="number">1 </span>&lt; h {
-<a href=#78 id=78 data-nosnippet>78</a>                (at(x, y + <span class="number">1</span>) - l).abs()
-<a href=#79 id=79 data-nosnippet>79</a>            } <span class="kw">else </span>{
-<a href=#80 id=80 data-nosnippet>80</a>                <span class="number">0.0
-<a href=#81 id=81 data-nosnippet>81</a>            </span>};
-<a href=#82 id=82 data-nosnippet>82</a>            edges += usize::from(right + down &gt; EDGE_STEP);
-<a href=#83 id=83 data-nosnippet>83</a>            <span class="kw">let </span>p = img.get_pixel(x, y).<span class="number">0</span>;
-<a href=#84 id=84 data-nosnippet>84</a>            <span class="kw">for </span>c <span class="kw">in </span><span class="number">0</span>..<span class="number">3 </span>{
-<a href=#85 id=85 data-nosnippet>85</a>                rgb[c] += f64::from(p[c]);
-<a href=#86 id=86 data-nosnippet>86</a>            }
-<a href=#87 id=87 data-nosnippet>87</a>        }
-<a href=#88 id=88 data-nosnippet>88</a>    }
-<a href=#89 id=89 data-nosnippet>89</a>    ImageMeasures {
-<a href=#90 id=90 data-nosnippet>90</a>        mean_luminance: sum / n / <span class="number">255.0</span>,
-<a href=#91 id=91 data-nosnippet>91</a>        near_black: black <span class="kw">as </span>f64 / n,
-<a href=#92 id=92 data-nosnippet>92</a>        near_white: white <span class="kw">as </span>f64 / n,
-<a href=#93 id=93 data-nosnippet>93</a>        edge_density: edges <span class="kw">as </span>f64 / n,
-<a href=#94 id=94 data-nosnippet>94</a>        mean_rgb: rgb.map(|v| (v / n).round().clamp(<span class="number">0.0</span>, <span class="number">255.0</span>) <span class="kw">as </span>u8),
-<a href=#95 id=95 data-nosnippet>95</a>    }
-<a href=#96 id=96 data-nosnippet>96</a>}
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a><span class="doccomment">/// One step of an ASCII ramp and its share of the cells.
-<a href=#99 id=99 data-nosnippet>99</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#100 id=100 data-nosnippet>100</a></span><span class="kw">pub struct </span>RampStep {
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">pub </span>glyph: char,
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">pub </span>share: f64,
-<a href=#103 id=103 data-nosnippet>103</a>}
-<a href=#104 id=104 data-nosnippet>104</a>
-<a href=#105 id=105 data-nosnippet>105</a><span class="doccomment">/// What the ASCII grid drew.
-<a href=#106 id=106 data-nosnippet>106</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">pub struct </span>AsciiMeasures {
-<a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">pub </span>cols: u32,
-<a href=#109 id=109 data-nosnippet>109</a>    <span class="kw">pub </span>rows: u32,
-<a href=#110 id=110 data-nosnippet>110</a>    <span class="doccomment">/// The ramp the steps are of (`font/ramp`), when it could be found.
-<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">pub </span>ramp: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="doccomment">/// Share of cells that are blank (a space, or passed through).
-<a href=#113 id=113 data-nosnippet>113</a>    </span><span class="kw">pub </span>blank: f64,
-<a href=#114 id=114 data-nosnippet>114</a>    <span class="doccomment">/// Share of cells on each ramp step, darkest first. Empty when the ramp
-<a href=#115 id=115 data-nosnippet>115</a>    /// couldn't be found; `glyphs` still counts every character.
-<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">pub </span>steps: Vec&lt;RampStep&gt;,
-<a href=#117 id=117 data-nosnippet>117</a>    <span class="doccomment">/// Share of cells whose glyph isn't on the ramp (edge line glyphs).
-<a href=#118 id=118 data-nosnippet>118</a>    </span><span class="kw">pub </span>off_ramp: f64,
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="doccomment">/// Every glyph drawn and its share, most common first.
-<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub </span>glyphs: Vec&lt;RampStep&gt;,
-<a href=#121 id=121 data-nosnippet>121</a>}
-<a href=#122 id=122 data-nosnippet>122</a>
-<a href=#123 id=123 data-nosnippet>123</a><span class="doccomment">/// Measure an ASCII grid; `ramp` is the ramp's glyphs, darkest first.
-<a href=#124 id=124 data-nosnippet>124</a></span><span class="kw">pub fn </span>measure_ascii(
-<a href=#125 id=125 data-nosnippet>125</a>    text: <span class="kw-2">&amp;</span>flint_render::stylize::GlyphText,
-<a href=#126 id=126 data-nosnippet>126</a>    ramp: <span class="prelude-ty">Option</span>&lt;(String, Vec&lt;char&gt;)&gt;,
-<a href=#127 id=127 data-nosnippet>127</a>) -&gt; AsciiMeasures {
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>n = (text.cells.len() <span class="kw">as </span>f64).max(<span class="number">1.0</span>);
-<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span><span class="kw-2">mut </span>counts: std::collections::BTreeMap&lt;char, usize&gt; = Default::default();
-<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span><span class="kw-2">mut </span>blank = <span class="number">0usize</span>;
-<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">for </span>cell <span class="kw">in </span><span class="kw-2">&amp;</span>text.cells {
-<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">let </span>g = cell.glyph.unwrap_or(flint_render::stylize::text::PASSED);
-<a href=#133 id=133 data-nosnippet>133</a>        <span class="kw">if </span>g == <span class="string">' ' </span>{
-<a href=#134 id=134 data-nosnippet>134</a>            blank += <span class="number">1</span>;
-<a href=#135 id=135 data-nosnippet>135</a>        }
-<a href=#136 id=136 data-nosnippet>136</a>        <span class="kw-2">*</span>counts.entry(g).or_default() += <span class="number">1</span>;
-<a href=#137 id=137 data-nosnippet>137</a>    }
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">let </span>share = |c: usize| c <span class="kw">as </span>f64 / n;
-<a href=#139 id=139 data-nosnippet>139</a>    <span class="kw">let </span><span class="kw-2">mut </span>glyphs: Vec&lt;RampStep&gt; = counts
-<a href=#140 id=140 data-nosnippet>140</a>        .iter()
-<a href=#141 id=141 data-nosnippet>141</a>        .map(|(<span class="kw-2">&amp;</span>glyph, <span class="kw-2">&amp;</span>c)| RampStep {
-<a href=#142 id=142 data-nosnippet>142</a>            glyph,
-<a href=#143 id=143 data-nosnippet>143</a>            share: share(c),
-<a href=#144 id=144 data-nosnippet>144</a>        })
-<a href=#145 id=145 data-nosnippet>145</a>        .collect();
-<a href=#146 id=146 data-nosnippet>146</a>    glyphs.sort_by(|a, b| b.share.total_cmp(<span class="kw-2">&amp;</span>a.share).then(a.glyph.cmp(<span class="kw-2">&amp;</span>b.glyph)));
-<a href=#147 id=147 data-nosnippet>147</a>    <span class="kw">let </span>(name, steps, off_ramp) = <span class="kw">match </span>ramp {
-<a href=#148 id=148 data-nosnippet>148</a>        <span class="prelude-val">Some</span>((name, chars)) =&gt; {
-<a href=#149 id=149 data-nosnippet>149</a>            <span class="kw">let </span>steps: Vec&lt;RampStep&gt; = chars
-<a href=#150 id=150 data-nosnippet>150</a>                .iter()
-<a href=#151 id=151 data-nosnippet>151</a>                .map(|<span class="kw-2">&amp;</span>glyph| RampStep {
-<a href=#152 id=152 data-nosnippet>152</a>                    glyph,
-<a href=#153 id=153 data-nosnippet>153</a>                    share: share(counts.get(<span class="kw-2">&amp;</span>glyph).copied().unwrap_or(<span class="number">0</span>)),
-<a href=#154 id=154 data-nosnippet>154</a>                })
-<a href=#155 id=155 data-nosnippet>155</a>                .collect();
-<a href=#156 id=156 data-nosnippet>156</a>            <span class="kw">let </span>on: usize = counts
-<a href=#157 id=157 data-nosnippet>157</a>                .iter()
-<a href=#158 id=158 data-nosnippet>158</a>                .filter(|(g, <span class="kw">_</span>)| chars.contains(g) || <span class="kw-2">**</span>g == <span class="string">' '</span>)
-<a href=#159 id=159 data-nosnippet>159</a>                .map(|(<span class="kw">_</span>, c)| <span class="kw-2">*</span>c)
-<a href=#160 id=160 data-nosnippet>160</a>                .sum();
-<a href=#161 id=161 data-nosnippet>161</a>            (<span class="prelude-val">Some</span>(name), steps, share(text.cells.len() - on))
-<a href=#162 id=162 data-nosnippet>162</a>        }
-<a href=#163 id=163 data-nosnippet>163</a>        <span class="prelude-val">None </span>=&gt; (<span class="prelude-val">None</span>, Vec::new(), <span class="number">0.0</span>),
-<a href=#164 id=164 data-nosnippet>164</a>    };
-<a href=#165 id=165 data-nosnippet>165</a>    AsciiMeasures {
-<a href=#166 id=166 data-nosnippet>166</a>        cols: text.cols,
-<a href=#167 id=167 data-nosnippet>167</a>        rows: text.rows,
-<a href=#168 id=168 data-nosnippet>168</a>        ramp: name,
-<a href=#169 id=169 data-nosnippet>169</a>        blank: share(blank),
-<a href=#170 id=170 data-nosnippet>170</a>        steps,
-<a href=#171 id=171 data-nosnippet>171</a>        off_ramp,
-<a href=#172 id=172 data-nosnippet>172</a>        glyphs,
-<a href=#173 id=173 data-nosnippet>173</a>    }
-<a href=#174 id=174 data-nosnippet>174</a>}
-<a href=#175 id=175 data-nosnippet>175</a>
-<a href=#176 id=176 data-nosnippet>176</a><span class="comment">// --- Glyphs as ink (#495) ---------------------------------------------------
-<a href=#177 id=177 data-nosnippet>177</a>//
-<a href=#178 id=178 data-nosnippet>178</a>// #183's distance reads an ASCII frame as pixels: a glyph is texture, and a
-<a href=#179 id=179 data-nosnippet>179</a>// halo that smears ink into the ground moves its histogram more than a
-<a href=#180 id=180 data-nosnippet>180</a>// change of letters does. When both frames are glyph grids, the score reads
-<a href=#181 id=181 data-nosnippet>181</a>// the grids instead: each cell is the ink of the glyph it shows (its
-<a href=#182 id=182 data-nosnippet>182</a>// coverage in the atlas), and two terms compare those inks.
-<a href=#183 id=183 data-nosnippet>183</a>//
-<a href=#184 id=184 data-nosnippet>184</a>// - **glyph coverage**: the earth mover's distance between the two grids'
-<a href=#185 id=185 data-nosnippet>185</a>//   distributions of cell ink, so how much ink would have to move, and how
-<a href=#186 id=186 data-nosnippet>186</a>//   far, for one grid's mix of blank, light and dense letters to become the
-<a href=#187 id=187 data-nosnippet>187</a>//   other's. A near miss (`+` for `*`) costs less than a far one.
-<a href=#188 id=188 data-nosnippet>188</a>// - **glyph layout**: the mean difference of the two grids' ink over 16x16
-<a href=#189 id=189 data-nosnippet>189</a>//   regions of the frame, which is where the dense letters sit (a sky in
-<a href=#190 id=190 data-nosnippet>190</a>//   `@`, a floor of dots).
-<a href=#191 id=191 data-nosnippet>191</a>//
-<a href=#192 id=192 data-nosnippet>192</a>// The grids' cells needn't match: a share and a region are fractions of the
-<a href=#193 id=193 data-nosnippet>193</a>// frame, so a cell of 9 compares with a cell of 8.
-<a href=#194 id=194 data-nosnippet>194</a>
-<a href=#195 id=195 data-nosnippet>195</a></span><span class="doccomment">/// Side of the region grid the glyph layout term compares.
-<a href=#196 id=196 data-nosnippet>196</a></span><span class="kw">pub const </span>GLYPH_LAYOUT: u32 = <span class="number">16</span>;
-<a href=#197 id=197 data-nosnippet>197</a>
-<a href=#198 id=198 data-nosnippet>198</a><span class="doccomment">/// What a glyph's ink is read as: its coverage in a glyph set's atlas,
-<a href=#199 id=199 data-nosnippet>199</a>/// over the densest printable ASCII letter's, so a letter grid spans 0
-<a href=#200 id=200 data-nosnippet>200</a>/// (blank) to 1 (`@`, `M`); a solid block reads past it and is held at 1.
-<a href=#201 id=201 data-nosnippet>201</a></span><span class="kw">pub struct </span>InkScale {
-<a href=#202 id=202 data-nosnippet>202</a>    set: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;,
-<a href=#203 id=203 data-nosnippet>203</a>    builtin: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;,
-<a href=#204 id=204 data-nosnippet>204</a>    full: f32,
-<a href=#205 id=205 data-nosnippet>205</a>}
-<a href=#206 id=206 data-nosnippet>206</a>
-<a href=#207 id=207 data-nosnippet>207</a><span class="doccomment">/// What a glyph no atlas knows counts as: halfway.
-<a href=#208 id=208 data-nosnippet>208</a></span><span class="kw">pub const </span>UNKNOWN_INK: f32 = <span class="number">0.5</span>;
-<a href=#209 id=209 data-nosnippet>209</a>
-<a href=#210 id=210 data-nosnippet>210</a><span class="kw">impl </span>InkScale {
-<a href=#211 id=211 data-nosnippet>211</a>    <span class="doccomment">/// The built-in glyph set's.
-<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="kw">pub fn </span>builtin() -&gt; <span class="self">Self </span>{
-<a href=#213 id=213 data-nosnippet>213</a>        <span class="self">Self</span>::of(flint_render::glyph_atlas::GlyphSet::builtin())
-<a href=#214 id=214 data-nosnippet>214</a>    }
-<a href=#215 id=215 data-nosnippet>215</a>
-<a href=#216 id=216 data-nosnippet>216</a>    <span class="doccomment">/// The scale of `set`, with the built-in set for a glyph it lacks.
-<a href=#217 id=217 data-nosnippet>217</a>    </span><span class="kw">pub fn </span>of(set: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;) -&gt; <span class="self">Self </span>{
-<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">let </span>full = (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
-<a href=#219 id=219 data-nosnippet>219</a>            .filter_map(|c| set.atlas().coverage(char::from(c)))
-<a href=#220 id=220 data-nosnippet>220</a>            .fold(<span class="number">0.0f32</span>, f32::max);
-<a href=#221 id=221 data-nosnippet>221</a>        <span class="kw">let </span>builtin = flint_render::glyph_atlas::GlyphSet::builtin();
-<a href=#222 id=222 data-nosnippet>222</a>        <span class="kw">let </span>full = <span class="kw">if </span>full &gt; <span class="number">0.0 </span>{
-<a href=#223 id=223 data-nosnippet>223</a>            full
-<a href=#224 id=224 data-nosnippet>224</a>        } <span class="kw">else </span>{
-<a href=#225 id=225 data-nosnippet>225</a>            (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
-<a href=#226 id=226 data-nosnippet>226</a>                .filter_map(|c| builtin.atlas().coverage(char::from(c)))
-<a href=#227 id=227 data-nosnippet>227</a>                .fold(<span class="number">0.0f32</span>, f32::max)
-<a href=#228 id=228 data-nosnippet>228</a>                .max(<span class="number">1e-3</span>)
-<a href=#229 id=229 data-nosnippet>229</a>        };
-<a href=#230 id=230 data-nosnippet>230</a>        <span class="self">Self </span>{ set, builtin, full }
-<a href=#231 id=231 data-nosnippet>231</a>    }
-<a href=#232 id=232 data-nosnippet>232</a>
-<a href=#233 id=233 data-nosnippet>233</a>    <span class="doccomment">/// The glyph set the ASCII style draws with under `config` (its `font`
-<a href=#234 id=234 data-nosnippet>234</a>    /// option, found beside the scene as the style finds it); the built-in
-<a href=#235 id=235 data-nosnippet>235</a>    /// set when it can't be found.
-<a href=#236 id=236 data-nosnippet>236</a>    </span><span class="kw">pub fn </span>for_config(config: <span class="kw-2">&amp;</span>flint_render::PostProcessConfig, scene: <span class="kw-2">&amp;</span>std::path::Path) -&gt; <span class="self">Self </span>{
-<a href=#237 id=237 data-nosnippet>237</a>        <span class="kw">let </span>font = config
-<a href=#238 id=238 data-nosnippet>238</a>            .styles
-<a href=#239 id=239 data-nosnippet>239</a>            .option(<span class="string">"ascii"</span>, <span class="string">"font"</span>)
-<a href=#240 id=240 data-nosnippet>240</a>            .filter(|f| !f.is_empty())
-<a href=#241 id=241 data-nosnippet>241</a>            .unwrap_or(<span class="string">"builtin"</span>);
-<a href=#242 id=242 data-nosnippet>242</a>        <span class="kw">let </span><span class="kw-2">mut </span>cache = flint_render::glyph_atlas::GlyphSetCache::for_scene(scene);
-<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">match </span>cache.get(font) {
-<a href=#244 id=244 data-nosnippet>244</a>            <span class="prelude-val">Ok</span>(set) =&gt; <span class="self">Self</span>::of(set),
-<a href=#245 id=245 data-nosnippet>245</a>            <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="self">Self</span>::builtin(),
-<a href=#246 id=246 data-nosnippet>246</a>        }
-<a href=#247 id=247 data-nosnippet>247</a>    }
-<a href=#248 id=248 data-nosnippet>248</a>
-<a href=#249 id=249 data-nosnippet>249</a>    <span class="doccomment">/// The ink of `ch`, 0..1.
-<a href=#250 id=250 data-nosnippet>250</a>    </span><span class="kw">pub fn </span>ink(<span class="kw-2">&amp;</span><span class="self">self</span>, ch: char) -&gt; f32 {
-<a href=#251 id=251 data-nosnippet>251</a>        <span class="kw">if </span>ch == <span class="string">' ' </span>|| ch == flint_render::stylize::text::PASSED {
-<a href=#252 id=252 data-nosnippet>252</a>            <span class="kw">return </span><span class="number">0.0</span>;
-<a href=#253 id=253 data-nosnippet>253</a>        }
-<a href=#254 id=254 data-nosnippet>254</a>        <span class="kw">let </span>coverage = <span class="self">self
-<a href=#255 id=255 data-nosnippet>255</a>            </span>.set
-<a href=#256 id=256 data-nosnippet>256</a>            .atlas()
-<a href=#257 id=257 data-nosnippet>257</a>            .coverage(ch)
-<a href=#258 id=258 data-nosnippet>258</a>            .or_else(|| <span class="self">self</span>.builtin.atlas().coverage(ch));
-<a href=#259 id=259 data-nosnippet>259</a>        <span class="kw">match </span>coverage {
-<a href=#260 id=260 data-nosnippet>260</a>            <span class="prelude-val">Some</span>(c) =&gt; (c / <span class="self">self</span>.full).clamp(<span class="number">0.0</span>, <span class="number">1.0</span>),
-<a href=#261 id=261 data-nosnippet>261</a>            <span class="prelude-val">None </span>=&gt; UNKNOWN_INK,
-<a href=#262 id=262 data-nosnippet>262</a>        }
-<a href=#263 id=263 data-nosnippet>263</a>    }
+<a href=#29 id=29 data-nosnippet>29</a><span class="doccomment">/// What a frame's measures and a distance are, the Package API's (#1572):
+<a href=#30 id=30 data-nosnippet>30</a>/// a package's refine loop (`--ai-refine`, the ai package's) logs them as
+<a href=#31 id=31 data-nosnippet>31</a>/// `--report` writes them.
+<a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">pub use </span>flint_package::cli::look::{DistanceReport, GlyphDistance, ImageMeasures, Metric, Term};
+<a href=#33 id=33 data-nosnippet>33</a>
+<a href=#34 id=34 data-nosnippet>34</a><span class="doccomment">/// Luma at or under this (0..255) is near black.
+<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub const </span>NEAR_BLACK: f64 = <span class="number">24.0</span>;
+<a href=#36 id=36 data-nosnippet>36</a><span class="doccomment">/// Luma at or over this (0..255) is near white.
+<a href=#37 id=37 data-nosnippet>37</a></span><span class="kw">pub const </span>NEAR_WHITE: f64 = <span class="number">232.0</span>;
+<a href=#38 id=38 data-nosnippet>38</a><span class="doccomment">/// A luma step (0..255) past which a pixel counts as an edge.
+<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">pub const </span>EDGE_STEP: f64 = <span class="number">24.0</span>;
+<a href=#40 id=40 data-nosnippet>40</a>
+<a href=#41 id=41 data-nosnippet>41</a><span class="kw">fn </span>luma(p: [u8; <span class="number">3</span>]) -&gt; f64 {
+<a href=#42 id=42 data-nosnippet>42</a>    <span class="number">0.2126 </span>* f64::from(p[<span class="number">0</span>]) + <span class="number">0.7152 </span>* f64::from(p[<span class="number">1</span>]) + <span class="number">0.0722 </span>* f64::from(p[<span class="number">2</span>])
+<a href=#43 id=43 data-nosnippet>43</a>}
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a><span class="doccomment">/// Measure an image (alpha ignored).
+<a href=#46 id=46 data-nosnippet>46</a></span><span class="kw">pub fn </span>measure(img: <span class="kw-2">&amp;</span>RgbaImage) -&gt; ImageMeasures {
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">let </span>(w, h) = img.dimensions();
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">let </span>n = (f64::from(w) * f64::from(h)).max(<span class="number">1.0</span>);
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">let </span>lumas: Vec&lt;f64&gt; = img
+<a href=#50 id=50 data-nosnippet>50</a>        .pixels()
+<a href=#51 id=51 data-nosnippet>51</a>        .map(|p| luma([p.<span class="number">0</span>[<span class="number">0</span>], p.<span class="number">0</span>[<span class="number">1</span>], p.<span class="number">0</span>[<span class="number">2</span>]]))
+<a href=#52 id=52 data-nosnippet>52</a>        .collect();
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">let </span>at = |x: u32, y: u32| lumas[(y * w + x) <span class="kw">as </span>usize];
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="kw">let </span>(<span class="kw-2">mut </span>sum, <span class="kw-2">mut </span>black, <span class="kw-2">mut </span>white, <span class="kw-2">mut </span>edges) = (<span class="number">0.0</span>, <span class="number">0usize</span>, <span class="number">0usize</span>, <span class="number">0usize</span>);
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="kw">let </span><span class="kw-2">mut </span>rgb = [<span class="number">0.0f64</span>; <span class="number">3</span>];
+<a href=#56 id=56 data-nosnippet>56</a>    <span class="kw">for </span>y <span class="kw">in </span><span class="number">0</span>..h {
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="kw">for </span>x <span class="kw">in </span><span class="number">0</span>..w {
+<a href=#58 id=58 data-nosnippet>58</a>            <span class="kw">let </span>l = at(x, y);
+<a href=#59 id=59 data-nosnippet>59</a>            sum += l;
+<a href=#60 id=60 data-nosnippet>60</a>            black += usize::from(l &lt;= NEAR_BLACK);
+<a href=#61 id=61 data-nosnippet>61</a>            white += usize::from(l &gt;= NEAR_WHITE);
+<a href=#62 id=62 data-nosnippet>62</a>            <span class="kw">let </span>right = <span class="kw">if </span>x + <span class="number">1 </span>&lt; w {
+<a href=#63 id=63 data-nosnippet>63</a>                (at(x + <span class="number">1</span>, y) - l).abs()
+<a href=#64 id=64 data-nosnippet>64</a>            } <span class="kw">else </span>{
+<a href=#65 id=65 data-nosnippet>65</a>                <span class="number">0.0
+<a href=#66 id=66 data-nosnippet>66</a>            </span>};
+<a href=#67 id=67 data-nosnippet>67</a>            <span class="kw">let </span>down = <span class="kw">if </span>y + <span class="number">1 </span>&lt; h {
+<a href=#68 id=68 data-nosnippet>68</a>                (at(x, y + <span class="number">1</span>) - l).abs()
+<a href=#69 id=69 data-nosnippet>69</a>            } <span class="kw">else </span>{
+<a href=#70 id=70 data-nosnippet>70</a>                <span class="number">0.0
+<a href=#71 id=71 data-nosnippet>71</a>            </span>};
+<a href=#72 id=72 data-nosnippet>72</a>            edges += usize::from(right + down &gt; EDGE_STEP);
+<a href=#73 id=73 data-nosnippet>73</a>            <span class="kw">let </span>p = img.get_pixel(x, y).<span class="number">0</span>;
+<a href=#74 id=74 data-nosnippet>74</a>            <span class="kw">for </span>c <span class="kw">in </span><span class="number">0</span>..<span class="number">3 </span>{
+<a href=#75 id=75 data-nosnippet>75</a>                rgb[c] += f64::from(p[c]);
+<a href=#76 id=76 data-nosnippet>76</a>            }
+<a href=#77 id=77 data-nosnippet>77</a>        }
+<a href=#78 id=78 data-nosnippet>78</a>    }
+<a href=#79 id=79 data-nosnippet>79</a>    ImageMeasures {
+<a href=#80 id=80 data-nosnippet>80</a>        mean_luminance: sum / n / <span class="number">255.0</span>,
+<a href=#81 id=81 data-nosnippet>81</a>        near_black: black <span class="kw">as </span>f64 / n,
+<a href=#82 id=82 data-nosnippet>82</a>        near_white: white <span class="kw">as </span>f64 / n,
+<a href=#83 id=83 data-nosnippet>83</a>        edge_density: edges <span class="kw">as </span>f64 / n,
+<a href=#84 id=84 data-nosnippet>84</a>        mean_rgb: rgb.map(|v| (v / n).round().clamp(<span class="number">0.0</span>, <span class="number">255.0</span>) <span class="kw">as </span>u8),
+<a href=#85 id=85 data-nosnippet>85</a>    }
+<a href=#86 id=86 data-nosnippet>86</a>}
+<a href=#87 id=87 data-nosnippet>87</a>
+<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// One step of an ASCII ramp and its share of the cells.
+<a href=#89 id=89 data-nosnippet>89</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#90 id=90 data-nosnippet>90</a></span><span class="kw">pub struct </span>RampStep {
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="kw">pub </span>glyph: char,
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">pub </span>share: f64,
+<a href=#93 id=93 data-nosnippet>93</a>}
+<a href=#94 id=94 data-nosnippet>94</a>
+<a href=#95 id=95 data-nosnippet>95</a><span class="doccomment">/// What the ASCII grid drew.
+<a href=#96 id=96 data-nosnippet>96</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
+<a href=#97 id=97 data-nosnippet>97</a></span><span class="kw">pub struct </span>AsciiMeasures {
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">pub </span>cols: u32,
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">pub </span>rows: u32,
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// The ramp the steps are of (`font/ramp`), when it could be found.
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>ramp: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// Share of cells that are blank (a space, or passed through).
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="kw">pub </span>blank: f64,
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="doccomment">/// Share of cells on each ramp step, darkest first. Empty when the ramp
+<a href=#105 id=105 data-nosnippet>105</a>    /// couldn't be found; `glyphs` still counts every character.
+<a href=#106 id=106 data-nosnippet>106</a>    </span><span class="kw">pub </span>steps: Vec&lt;RampStep&gt;,
+<a href=#107 id=107 data-nosnippet>107</a>    <span class="doccomment">/// Share of cells whose glyph isn't on the ramp (edge line glyphs).
+<a href=#108 id=108 data-nosnippet>108</a>    </span><span class="kw">pub </span>off_ramp: f64,
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="doccomment">/// Every glyph drawn and its share, most common first.
+<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="kw">pub </span>glyphs: Vec&lt;RampStep&gt;,
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// Measure an ASCII grid; `ramp` is the ramp's glyphs, darkest first.
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub fn </span>measure_ascii(
+<a href=#115 id=115 data-nosnippet>115</a>    text: <span class="kw-2">&amp;</span>flint_render::stylize::GlyphText,
+<a href=#116 id=116 data-nosnippet>116</a>    ramp: <span class="prelude-ty">Option</span>&lt;(String, Vec&lt;char&gt;)&gt;,
+<a href=#117 id=117 data-nosnippet>117</a>) -&gt; AsciiMeasures {
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">let </span>n = (text.cells.len() <span class="kw">as </span>f64).max(<span class="number">1.0</span>);
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">let </span><span class="kw-2">mut </span>counts: std::collections::BTreeMap&lt;char, usize&gt; = Default::default();
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="kw">let </span><span class="kw-2">mut </span>blank = <span class="number">0usize</span>;
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">for </span>cell <span class="kw">in </span><span class="kw-2">&amp;</span>text.cells {
+<a href=#122 id=122 data-nosnippet>122</a>        <span class="kw">let </span>g = cell.glyph.unwrap_or(flint_render::stylize::text::PASSED);
+<a href=#123 id=123 data-nosnippet>123</a>        <span class="kw">if </span>g == <span class="string">' ' </span>{
+<a href=#124 id=124 data-nosnippet>124</a>            blank += <span class="number">1</span>;
+<a href=#125 id=125 data-nosnippet>125</a>        }
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw-2">*</span>counts.entry(g).or_default() += <span class="number">1</span>;
+<a href=#127 id=127 data-nosnippet>127</a>    }
+<a href=#128 id=128 data-nosnippet>128</a>    <span class="kw">let </span>share = |c: usize| c <span class="kw">as </span>f64 / n;
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span><span class="kw-2">mut </span>glyphs: Vec&lt;RampStep&gt; = counts
+<a href=#130 id=130 data-nosnippet>130</a>        .iter()
+<a href=#131 id=131 data-nosnippet>131</a>        .map(|(<span class="kw-2">&amp;</span>glyph, <span class="kw-2">&amp;</span>c)| RampStep {
+<a href=#132 id=132 data-nosnippet>132</a>            glyph,
+<a href=#133 id=133 data-nosnippet>133</a>            share: share(c),
+<a href=#134 id=134 data-nosnippet>134</a>        })
+<a href=#135 id=135 data-nosnippet>135</a>        .collect();
+<a href=#136 id=136 data-nosnippet>136</a>    glyphs.sort_by(|a, b| b.share.total_cmp(<span class="kw-2">&amp;</span>a.share).then(a.glyph.cmp(<span class="kw-2">&amp;</span>b.glyph)));
+<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let </span>(name, steps, off_ramp) = <span class="kw">match </span>ramp {
+<a href=#138 id=138 data-nosnippet>138</a>        <span class="prelude-val">Some</span>((name, chars)) =&gt; {
+<a href=#139 id=139 data-nosnippet>139</a>            <span class="kw">let </span>steps: Vec&lt;RampStep&gt; = chars
+<a href=#140 id=140 data-nosnippet>140</a>                .iter()
+<a href=#141 id=141 data-nosnippet>141</a>                .map(|<span class="kw-2">&amp;</span>glyph| RampStep {
+<a href=#142 id=142 data-nosnippet>142</a>                    glyph,
+<a href=#143 id=143 data-nosnippet>143</a>                    share: share(counts.get(<span class="kw-2">&amp;</span>glyph).copied().unwrap_or(<span class="number">0</span>)),
+<a href=#144 id=144 data-nosnippet>144</a>                })
+<a href=#145 id=145 data-nosnippet>145</a>                .collect();
+<a href=#146 id=146 data-nosnippet>146</a>            <span class="kw">let </span>on: usize = counts
+<a href=#147 id=147 data-nosnippet>147</a>                .iter()
+<a href=#148 id=148 data-nosnippet>148</a>                .filter(|(g, <span class="kw">_</span>)| chars.contains(g) || <span class="kw-2">**</span>g == <span class="string">' '</span>)
+<a href=#149 id=149 data-nosnippet>149</a>                .map(|(<span class="kw">_</span>, c)| <span class="kw-2">*</span>c)
+<a href=#150 id=150 data-nosnippet>150</a>                .sum();
+<a href=#151 id=151 data-nosnippet>151</a>            (<span class="prelude-val">Some</span>(name), steps, share(text.cells.len() - on))
+<a href=#152 id=152 data-nosnippet>152</a>        }
+<a href=#153 id=153 data-nosnippet>153</a>        <span class="prelude-val">None </span>=&gt; (<span class="prelude-val">None</span>, Vec::new(), <span class="number">0.0</span>),
+<a href=#154 id=154 data-nosnippet>154</a>    };
+<a href=#155 id=155 data-nosnippet>155</a>    AsciiMeasures {
+<a href=#156 id=156 data-nosnippet>156</a>        cols: text.cols,
+<a href=#157 id=157 data-nosnippet>157</a>        rows: text.rows,
+<a href=#158 id=158 data-nosnippet>158</a>        ramp: name,
+<a href=#159 id=159 data-nosnippet>159</a>        blank: share(blank),
+<a href=#160 id=160 data-nosnippet>160</a>        steps,
+<a href=#161 id=161 data-nosnippet>161</a>        off_ramp,
+<a href=#162 id=162 data-nosnippet>162</a>        glyphs,
+<a href=#163 id=163 data-nosnippet>163</a>    }
+<a href=#164 id=164 data-nosnippet>164</a>}
+<a href=#165 id=165 data-nosnippet>165</a>
+<a href=#166 id=166 data-nosnippet>166</a><span class="comment">// --- Glyphs as ink (#495) ---------------------------------------------------
+<a href=#167 id=167 data-nosnippet>167</a>//
+<a href=#168 id=168 data-nosnippet>168</a>// #183's distance reads an ASCII frame as pixels: a glyph is texture, and a
+<a href=#169 id=169 data-nosnippet>169</a>// halo that smears ink into the ground moves its histogram more than a
+<a href=#170 id=170 data-nosnippet>170</a>// change of letters does. When both frames are glyph grids, the score reads
+<a href=#171 id=171 data-nosnippet>171</a>// the grids instead: each cell is the ink of the glyph it shows (its
+<a href=#172 id=172 data-nosnippet>172</a>// coverage in the atlas), and two terms compare those inks.
+<a href=#173 id=173 data-nosnippet>173</a>//
+<a href=#174 id=174 data-nosnippet>174</a>// - **glyph coverage**: the earth mover's distance between the two grids'
+<a href=#175 id=175 data-nosnippet>175</a>//   distributions of cell ink, so how much ink would have to move, and how
+<a href=#176 id=176 data-nosnippet>176</a>//   far, for one grid's mix of blank, light and dense letters to become the
+<a href=#177 id=177 data-nosnippet>177</a>//   other's. A near miss (`+` for `*`) costs less than a far one.
+<a href=#178 id=178 data-nosnippet>178</a>// - **glyph layout**: the mean difference of the two grids' ink over 16x16
+<a href=#179 id=179 data-nosnippet>179</a>//   regions of the frame, which is where the dense letters sit (a sky in
+<a href=#180 id=180 data-nosnippet>180</a>//   `@`, a floor of dots).
+<a href=#181 id=181 data-nosnippet>181</a>//
+<a href=#182 id=182 data-nosnippet>182</a>// The grids' cells needn't match: a share and a region are fractions of the
+<a href=#183 id=183 data-nosnippet>183</a>// frame, so a cell of 9 compares with a cell of 8.
+<a href=#184 id=184 data-nosnippet>184</a>
+<a href=#185 id=185 data-nosnippet>185</a></span><span class="doccomment">/// Side of the region grid the glyph layout term compares.
+<a href=#186 id=186 data-nosnippet>186</a></span><span class="kw">pub const </span>GLYPH_LAYOUT: u32 = <span class="number">16</span>;
+<a href=#187 id=187 data-nosnippet>187</a>
+<a href=#188 id=188 data-nosnippet>188</a><span class="doccomment">/// What a glyph's ink is read as: its coverage in a glyph set's atlas,
+<a href=#189 id=189 data-nosnippet>189</a>/// over the densest printable ASCII letter's, so a letter grid spans 0
+<a href=#190 id=190 data-nosnippet>190</a>/// (blank) to 1 (`@`, `M`); a solid block reads past it and is held at 1.
+<a href=#191 id=191 data-nosnippet>191</a></span><span class="kw">pub struct </span>InkScale {
+<a href=#192 id=192 data-nosnippet>192</a>    set: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;,
+<a href=#193 id=193 data-nosnippet>193</a>    builtin: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;,
+<a href=#194 id=194 data-nosnippet>194</a>    full: f32,
+<a href=#195 id=195 data-nosnippet>195</a>}
+<a href=#196 id=196 data-nosnippet>196</a>
+<a href=#197 id=197 data-nosnippet>197</a><span class="doccomment">/// What a glyph no atlas knows counts as: halfway.
+<a href=#198 id=198 data-nosnippet>198</a></span><span class="kw">pub const </span>UNKNOWN_INK: f32 = <span class="number">0.5</span>;
+<a href=#199 id=199 data-nosnippet>199</a>
+<a href=#200 id=200 data-nosnippet>200</a><span class="kw">impl </span>InkScale {
+<a href=#201 id=201 data-nosnippet>201</a>    <span class="doccomment">/// The built-in glyph set's.
+<a href=#202 id=202 data-nosnippet>202</a>    </span><span class="kw">pub fn </span>builtin() -&gt; <span class="self">Self </span>{
+<a href=#203 id=203 data-nosnippet>203</a>        <span class="self">Self</span>::of(flint_render::glyph_atlas::GlyphSet::builtin())
+<a href=#204 id=204 data-nosnippet>204</a>    }
+<a href=#205 id=205 data-nosnippet>205</a>
+<a href=#206 id=206 data-nosnippet>206</a>    <span class="doccomment">/// The scale of `set`, with the built-in set for a glyph it lacks.
+<a href=#207 id=207 data-nosnippet>207</a>    </span><span class="kw">pub fn </span>of(set: std::sync::Arc&lt;flint_render::glyph_atlas::GlyphSet&gt;) -&gt; <span class="self">Self </span>{
+<a href=#208 id=208 data-nosnippet>208</a>        <span class="kw">let </span>full = (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
+<a href=#209 id=209 data-nosnippet>209</a>            .filter_map(|c| set.atlas().coverage(char::from(c)))
+<a href=#210 id=210 data-nosnippet>210</a>            .fold(<span class="number">0.0f32</span>, f32::max);
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let </span>builtin = flint_render::glyph_atlas::GlyphSet::builtin();
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span>full = <span class="kw">if </span>full &gt; <span class="number">0.0 </span>{
+<a href=#213 id=213 data-nosnippet>213</a>            full
+<a href=#214 id=214 data-nosnippet>214</a>        } <span class="kw">else </span>{
+<a href=#215 id=215 data-nosnippet>215</a>            (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
+<a href=#216 id=216 data-nosnippet>216</a>                .filter_map(|c| builtin.atlas().coverage(char::from(c)))
+<a href=#217 id=217 data-nosnippet>217</a>                .fold(<span class="number">0.0f32</span>, f32::max)
+<a href=#218 id=218 data-nosnippet>218</a>                .max(<span class="number">1e-3</span>)
+<a href=#219 id=219 data-nosnippet>219</a>        };
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="self">Self </span>{ set, builtin, full }
+<a href=#221 id=221 data-nosnippet>221</a>    }
+<a href=#222 id=222 data-nosnippet>222</a>
+<a href=#223 id=223 data-nosnippet>223</a>    <span class="doccomment">/// The glyph set the ASCII style draws with under `config` (its `font`
+<a href=#224 id=224 data-nosnippet>224</a>    /// option, found beside the scene as the style finds it); the built-in
+<a href=#225 id=225 data-nosnippet>225</a>    /// set when it can't be found.
+<a href=#226 id=226 data-nosnippet>226</a>    </span><span class="kw">pub fn </span>for_config(config: <span class="kw-2">&amp;</span>flint_render::PostProcessConfig, scene: <span class="kw-2">&amp;</span>std::path::Path) -&gt; <span class="self">Self </span>{
+<a href=#227 id=227 data-nosnippet>227</a>        <span class="kw">let </span>font = text_style()
+<a href=#228 id=228 data-nosnippet>228</a>            .and_then(|style| config.styles.option(style, <span class="string">"font"</span>))
+<a href=#229 id=229 data-nosnippet>229</a>            .filter(|f| !f.is_empty())
+<a href=#230 id=230 data-nosnippet>230</a>            .unwrap_or(<span class="string">"builtin"</span>);
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="kw">let </span><span class="kw-2">mut </span>cache = flint_render::glyph_atlas::GlyphSetCache::for_scene(scene);
+<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">match </span>cache.get(font) {
+<a href=#233 id=233 data-nosnippet>233</a>            <span class="prelude-val">Ok</span>(set) =&gt; <span class="self">Self</span>::of(set),
+<a href=#234 id=234 data-nosnippet>234</a>            <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="self">Self</span>::builtin(),
+<a href=#235 id=235 data-nosnippet>235</a>        }
+<a href=#236 id=236 data-nosnippet>236</a>    }
+<a href=#237 id=237 data-nosnippet>237</a>
+<a href=#238 id=238 data-nosnippet>238</a>    <span class="doccomment">/// The ink of `ch`, 0..1.
+<a href=#239 id=239 data-nosnippet>239</a>    </span><span class="kw">pub fn </span>ink(<span class="kw-2">&amp;</span><span class="self">self</span>, ch: char) -&gt; f32 {
+<a href=#240 id=240 data-nosnippet>240</a>        <span class="kw">if </span>ch == <span class="string">' ' </span>|| ch == flint_render::stylize::text::PASSED {
+<a href=#241 id=241 data-nosnippet>241</a>            <span class="kw">return </span><span class="number">0.0</span>;
+<a href=#242 id=242 data-nosnippet>242</a>        }
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">let </span>coverage = <span class="self">self
+<a href=#244 id=244 data-nosnippet>244</a>            </span>.set
+<a href=#245 id=245 data-nosnippet>245</a>            .atlas()
+<a href=#246 id=246 data-nosnippet>246</a>            .coverage(ch)
+<a href=#247 id=247 data-nosnippet>247</a>            .or_else(|| <span class="self">self</span>.builtin.atlas().coverage(ch));
+<a href=#248 id=248 data-nosnippet>248</a>        <span class="kw">match </span>coverage {
+<a href=#249 id=249 data-nosnippet>249</a>            <span class="prelude-val">Some</span>(c) =&gt; (c / <span class="self">self</span>.full).clamp(<span class="number">0.0</span>, <span class="number">1.0</span>),
+<a href=#250 id=250 data-nosnippet>250</a>            <span class="prelude-val">None </span>=&gt; UNKNOWN_INK,
+<a href=#251 id=251 data-nosnippet>251</a>        }
+<a href=#252 id=252 data-nosnippet>252</a>    }
+<a href=#253 id=253 data-nosnippet>253</a>}
+<a href=#254 id=254 data-nosnippet>254</a>
+<a href=#255 id=255 data-nosnippet>255</a><span class="doccomment">/// A glyph grid as ink: each cell's glyph read through an [`InkScale`].
+<a href=#256 id=256 data-nosnippet>256</a></span><span class="attr">#[derive(Debug, Clone, PartialEq)]
+<a href=#257 id=257 data-nosnippet>257</a></span><span class="kw">pub struct </span>InkGrid {
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">pub </span>cols: u32,
+<a href=#259 id=259 data-nosnippet>259</a>    <span class="kw">pub </span>rows: u32,
+<a href=#260 id=260 data-nosnippet>260</a>    <span class="doccomment">/// Each cell's ink, 0..1, row by row from the top left.
+<a href=#261 id=261 data-nosnippet>261</a>    </span><span class="kw">pub </span>ink: Vec&lt;f32&gt;,
+<a href=#262 id=262 data-nosnippet>262</a>    <span class="doccomment">/// How many cells show each glyph, most first (blank as ' ').
+<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="kw">pub </span>glyphs: Vec&lt;(char, usize)&gt;,
 <a href=#264 id=264 data-nosnippet>264</a>}
 <a href=#265 id=265 data-nosnippet>265</a>
-<a href=#266 id=266 data-nosnippet>266</a><span class="doccomment">/// A glyph grid as ink: each cell's glyph read through an [`InkScale`].
-<a href=#267 id=267 data-nosnippet>267</a></span><span class="attr">#[derive(Debug, Clone, PartialEq)]
-<a href=#268 id=268 data-nosnippet>268</a></span><span class="kw">pub struct </span>InkGrid {
-<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">pub </span>cols: u32,
-<a href=#270 id=270 data-nosnippet>270</a>    <span class="kw">pub </span>rows: u32,
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// Each cell's ink, 0..1, row by row from the top left.
-<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">pub </span>ink: Vec&lt;f32&gt;,
-<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// How many cells show each glyph, most first (blank as ' ').
-<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>glyphs: Vec&lt;(char, usize)&gt;,
-<a href=#275 id=275 data-nosnippet>275</a>}
-<a href=#276 id=276 data-nosnippet>276</a>
-<a href=#277 id=277 data-nosnippet>277</a><span class="kw">impl </span>InkGrid {
-<a href=#278 id=278 data-nosnippet>278</a>    <span class="doccomment">/// What a frame's grid drew; a passed-through cell is blank.
-<a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">pub fn </span>from_text(text: <span class="kw-2">&amp;</span>flint_render::stylize::GlyphText, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; <span class="self">Self </span>{
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">let </span>chars = text
-<a href=#281 id=281 data-nosnippet>281</a>            .cells
-<a href=#282 id=282 data-nosnippet>282</a>            .iter()
-<a href=#283 id=283 data-nosnippet>283</a>            .map(|c| c.glyph.unwrap_or(flint_render::stylize::text::PASSED));
-<a href=#284 id=284 data-nosnippet>284</a>        <span class="self">Self</span>::from_chars(text.cols, text.rows, chars, scale)
-<a href=#285 id=285 data-nosnippet>285</a>    }
-<a href=#286 id=286 data-nosnippet>286</a>
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// A grid written by `--ascii-text` (#317): a line per cell row. A short
-<a href=#288 id=288 data-nosnippet>288</a>    /// line is blank past its end. `None` when it has no cells.
-<a href=#289 id=289 data-nosnippet>289</a>    </span><span class="kw">pub fn </span>parse(text: <span class="kw-2">&amp;</span>str, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>&gt; {
-<a href=#290 id=290 data-nosnippet>290</a>        <span class="kw">let </span>lines: Vec&lt;Vec&lt;char&gt;&gt; = text
-<a href=#291 id=291 data-nosnippet>291</a>            .lines()
-<a href=#292 id=292 data-nosnippet>292</a>            .map(|l| l.trim_end_matches(<span class="string">'\r'</span>).chars().collect())
-<a href=#293 id=293 data-nosnippet>293</a>            .collect();
-<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">let </span>cols = lines.iter().map(Vec::len).max().unwrap_or(<span class="number">0</span>) <span class="kw">as </span>u32;
-<a href=#295 id=295 data-nosnippet>295</a>        <span class="kw">let </span>rows = lines.len() <span class="kw">as </span>u32;
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="kw">if </span>cols == <span class="number">0 </span>|| rows == <span class="number">0 </span>{
-<a href=#297 id=297 data-nosnippet>297</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#298 id=298 data-nosnippet>298</a>        }
-<a href=#299 id=299 data-nosnippet>299</a>        <span class="kw">let </span>chars = lines
-<a href=#300 id=300 data-nosnippet>300</a>            .iter()
-<a href=#301 id=301 data-nosnippet>301</a>            .flat_map(|l| (<span class="number">0</span>..cols <span class="kw">as </span>usize).map(<span class="kw">move </span>|x| l.get(x).copied().unwrap_or(<span class="string">' '</span>)));
-<a href=#302 id=302 data-nosnippet>302</a>        <span class="prelude-val">Some</span>(<span class="self">Self</span>::from_chars(cols, rows, chars, scale))
-<a href=#303 id=303 data-nosnippet>303</a>    }
-<a href=#304 id=304 data-nosnippet>304</a>
-<a href=#305 id=305 data-nosnippet>305</a>    <span class="doccomment">/// A grid with nothing drawn: what a frame that draws no glyphs is
-<a href=#306 id=306 data-nosnippet>306</a>    /// against a reference that does.
-<a href=#307 id=307 data-nosnippet>307</a>    </span><span class="kw">pub fn </span>blank(cols: u32, rows: u32) -&gt; <span class="self">Self </span>{
-<a href=#308 id=308 data-nosnippet>308</a>        <span class="kw">let </span>n = (cols * rows) <span class="kw">as </span>usize;
-<a href=#309 id=309 data-nosnippet>309</a>        <span class="self">Self </span>{
-<a href=#310 id=310 data-nosnippet>310</a>            cols,
-<a href=#311 id=311 data-nosnippet>311</a>            rows,
-<a href=#312 id=312 data-nosnippet>312</a>            ink: <span class="macro">vec!</span>[<span class="number">0.0</span>; n],
-<a href=#313 id=313 data-nosnippet>313</a>            glyphs: <span class="macro">vec!</span>[(<span class="string">' '</span>, n)],
-<a href=#314 id=314 data-nosnippet>314</a>        }
-<a href=#315 id=315 data-nosnippet>315</a>    }
-<a href=#316 id=316 data-nosnippet>316</a>
-<a href=#317 id=317 data-nosnippet>317</a>    <span class="kw">fn </span>from_chars(
-<a href=#318 id=318 data-nosnippet>318</a>        cols: u32,
-<a href=#319 id=319 data-nosnippet>319</a>        rows: u32,
-<a href=#320 id=320 data-nosnippet>320</a>        chars: <span class="kw">impl </span>Iterator&lt;Item = char&gt;,
-<a href=#321 id=321 data-nosnippet>321</a>        scale: <span class="kw-2">&amp;</span>InkScale,
-<a href=#322 id=322 data-nosnippet>322</a>    ) -&gt; <span class="self">Self </span>{
-<a href=#323 id=323 data-nosnippet>323</a>        <span class="kw">let </span><span class="kw-2">mut </span>counts: std::collections::BTreeMap&lt;char, usize&gt; = Default::default();
-<a href=#324 id=324 data-nosnippet>324</a>        <span class="kw">let </span>ink = chars
-<a href=#325 id=325 data-nosnippet>325</a>            .map(|c| {
-<a href=#326 id=326 data-nosnippet>326</a>                <span class="kw-2">*</span>counts.entry(c).or_default() += <span class="number">1</span>;
-<a href=#327 id=327 data-nosnippet>327</a>                scale.ink(c)
-<a href=#328 id=328 data-nosnippet>328</a>            })
-<a href=#329 id=329 data-nosnippet>329</a>            .collect();
-<a href=#330 id=330 data-nosnippet>330</a>        <span class="kw">let </span><span class="kw-2">mut </span>glyphs: Vec&lt;(char, usize)&gt; = counts.into_iter().collect();
-<a href=#331 id=331 data-nosnippet>331</a>        glyphs.sort_by(|a, b| b.<span class="number">1</span>.cmp(<span class="kw-2">&amp;</span>a.<span class="number">1</span>).then(a.<span class="number">0</span>.cmp(<span class="kw-2">&amp;</span>b.<span class="number">0</span>)));
-<a href=#332 id=332 data-nosnippet>332</a>        <span class="self">Self </span>{
-<a href=#333 id=333 data-nosnippet>333</a>            cols,
-<a href=#334 id=334 data-nosnippet>334</a>            rows,
-<a href=#335 id=335 data-nosnippet>335</a>            ink,
-<a href=#336 id=336 data-nosnippet>336</a>            glyphs,
-<a href=#337 id=337 data-nosnippet>337</a>        }
-<a href=#338 id=338 data-nosnippet>338</a>    }
-<a href=#339 id=339 data-nosnippet>339</a>
-<a href=#340 id=340 data-nosnippet>340</a>    <span class="doccomment">/// Share of cells that are blank.
-<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="attr">#[cfg_attr(not(feature = <span class="string">"ai"</span>), allow(dead_code))] </span><span class="comment">// --ai-refine reads it (#1333)
-<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">pub fn </span>blank_share(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f64 {
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
-<a href=#344 id=344 data-nosnippet>344</a>        <span class="self">self</span>.ink.iter().filter(|&amp;&amp;i| i &lt;= <span class="number">0.0</span>).count() <span class="kw">as </span>f64 / n
-<a href=#345 id=345 data-nosnippet>345</a>    }
-<a href=#346 id=346 data-nosnippet>346</a>
-<a href=#347 id=347 data-nosnippet>347</a>    <span class="doccomment">/// Mean ink over the frame.
-<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="attr">#[cfg_attr(not(feature = <span class="string">"ai"</span>), allow(dead_code))] </span><span class="comment">// --ai-refine reads it (#1333)
-<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">pub fn </span>mean_ink(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f64 {
-<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
-<a href=#351 id=351 data-nosnippet>351</a>        <span class="self">self</span>.ink.iter().map(|<span class="kw-2">&amp;</span>i| f64::from(i)).sum::&lt;f64&gt;() / n
-<a href=#352 id=352 data-nosnippet>352</a>    }
-<a href=#353 id=353 data-nosnippet>353</a>
-<a href=#354 id=354 data-nosnippet>354</a>    <span class="doccomment">/// Mean ink in each of [`GLYPH_LAYOUT`]² regions of the frame, each cell
-<a href=#355 id=355 data-nosnippet>355</a>    /// shared among the regions it overlaps by area, so a grid of any size
-<a href=#356 id=356 data-nosnippet>356</a>    /// fills every region and two grids always compare region for region.
-<a href=#357 id=357 data-nosnippet>357</a>    </span><span class="kw">fn </span>regions(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;f64&gt; {
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">let </span>n = GLYPH_LAYOUT <span class="kw">as </span>usize;
-<a href=#359 id=359 data-nosnippet>359</a>        <span class="kw">if </span><span class="self">self</span>.cols == <span class="number">0 </span>|| <span class="self">self</span>.rows == <span class="number">0 </span>{
-<a href=#360 id=360 data-nosnippet>360</a>            <span class="kw">return </span><span class="macro">vec!</span>[<span class="number">0.0</span>; n * n];
-<a href=#361 id=361 data-nosnippet>361</a>        }
-<a href=#362 id=362 data-nosnippet>362</a>        <span class="comment">// The regions a span of cells covers, each with the overlap's length
-<a href=#363 id=363 data-nosnippet>363</a>        // (in region units)
-<a href=#364 id=364 data-nosnippet>364</a>        </span><span class="kw">let </span>spans = |cells: u32| -&gt; Vec&lt;Vec&lt;(usize, f64)&gt;&gt; {
-<a href=#365 id=365 data-nosnippet>365</a>            <span class="kw">let </span>per = n <span class="kw">as </span>f64 / f64::from(cells);
-<a href=#366 id=366 data-nosnippet>366</a>            (<span class="number">0</span>..cells)
-<a href=#367 id=367 data-nosnippet>367</a>                .map(|i| {
-<a href=#368 id=368 data-nosnippet>368</a>                    <span class="kw">let </span>(a, b) = (f64::from(i) * per, f64::from(i + <span class="number">1</span>) * per);
-<a href=#369 id=369 data-nosnippet>369</a>                    <span class="kw">let </span>first = (a.floor() <span class="kw">as </span>usize).min(n - <span class="number">1</span>);
-<a href=#370 id=370 data-nosnippet>370</a>                    <span class="kw">let </span>last = ((b.ceil() <span class="kw">as </span>usize).max(first + <span class="number">1</span>)).min(n);
-<a href=#371 id=371 data-nosnippet>371</a>                    (first..last)
-<a href=#372 id=372 data-nosnippet>372</a>                        .map(|r| (r, (b.min(r <span class="kw">as </span>f64 + <span class="number">1.0</span>) - a.max(r <span class="kw">as </span>f64)).max(<span class="number">0.0</span>)))
-<a href=#373 id=373 data-nosnippet>373</a>                        .filter(|<span class="kw-2">&amp;</span>(<span class="kw">_</span>, w)| w &gt; <span class="number">0.0</span>)
-<a href=#374 id=374 data-nosnippet>374</a>                        .collect()
-<a href=#375 id=375 data-nosnippet>375</a>                })
-<a href=#376 id=376 data-nosnippet>376</a>                .collect()
-<a href=#377 id=377 data-nosnippet>377</a>        };
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="kw">let </span>(xs, ys) = (spans(<span class="self">self</span>.cols), spans(<span class="self">self</span>.rows));
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="kw">let </span><span class="kw-2">mut </span>sum = <span class="macro">vec!</span>[<span class="number">0.0f64</span>; n * n];
-<a href=#380 id=380 data-nosnippet>380</a>        <span class="kw">let </span><span class="kw-2">mut </span>area = <span class="macro">vec!</span>[<span class="number">0.0f64</span>; n * n];
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="kw">for </span>(y, ry) <span class="kw">in </span>ys.iter().enumerate() {
-<a href=#382 id=382 data-nosnippet>382</a>            <span class="kw">for </span>(x, rx) <span class="kw">in </span>xs.iter().enumerate() {
-<a href=#383 id=383 data-nosnippet>383</a>                <span class="kw">let </span>ink = f64::from(<span class="self">self</span>.ink[y * <span class="self">self</span>.cols <span class="kw">as </span>usize + x]);
-<a href=#384 id=384 data-nosnippet>384</a>                <span class="kw">for </span><span class="kw-2">&amp;</span>(r, wy) <span class="kw">in </span>ry {
-<a href=#385 id=385 data-nosnippet>385</a>                    <span class="kw">for </span><span class="kw-2">&amp;</span>(c, wx) <span class="kw">in </span>rx {
-<a href=#386 id=386 data-nosnippet>386</a>                        sum[r * n + c] += ink * wx * wy;
-<a href=#387 id=387 data-nosnippet>387</a>                        area[r * n + c] += wx * wy;
-<a href=#388 id=388 data-nosnippet>388</a>                    }
-<a href=#389 id=389 data-nosnippet>389</a>                }
-<a href=#390 id=390 data-nosnippet>390</a>            }
-<a href=#391 id=391 data-nosnippet>391</a>        }
-<a href=#392 id=392 data-nosnippet>392</a>        sum.iter()
-<a href=#393 id=393 data-nosnippet>393</a>            .zip(<span class="kw-2">&amp;</span>area)
-<a href=#394 id=394 data-nosnippet>394</a>            .map(|(<span class="kw-2">&amp;</span>s, <span class="kw-2">&amp;</span>a)| <span class="kw">if </span>a &gt; <span class="number">0.0 </span>{ s / a } <span class="kw">else </span>{ <span class="number">0.0 </span>})
-<a href=#395 id=395 data-nosnippet>395</a>            .collect()
-<a href=#396 id=396 data-nosnippet>396</a>    }
-<a href=#397 id=397 data-nosnippet>397</a>
-<a href=#398 id=398 data-nosnippet>398</a>    <span class="doccomment">/// One line for an agent or the terminal: blank share, mean ink and
-<a href=#399 id=399 data-nosnippet>399</a>    /// the commonest glyphs.
-<a href=#400 id=400 data-nosnippet>400</a>    </span><span class="attr">#[cfg_attr(not(feature = <span class="string">"ai"</span>), allow(dead_code))] </span><span class="comment">// --ai-refine reads it (#1333)
-<a href=#401 id=401 data-nosnippet>401</a>    </span><span class="kw">pub fn </span>summary(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; String {
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="kw">let </span>top: Vec&lt;String&gt; = <span class="self">self
-<a href=#404 id=404 data-nosnippet>404</a>            </span>.glyphs
-<a href=#405 id=405 data-nosnippet>405</a>            .iter()
-<a href=#406 id=406 data-nosnippet>406</a>            .filter(|(c, <span class="kw">_</span>)| <span class="kw-2">*</span>c != <span class="string">' '</span>)
-<a href=#407 id=407 data-nosnippet>407</a>            .take(<span class="number">8</span>)
-<a href=#408 id=408 data-nosnippet>408</a>            .map(|(c, k)| <span class="macro">format!</span>(<span class="string">"'{c}' {:.0}%"</span>, <span class="kw-2">*</span>k <span class="kw">as </span>f64 / n * <span class="number">100.0</span>))
-<a href=#409 id=409 data-nosnippet>409</a>            .collect();
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="macro">format!</span>(
-<a href=#411 id=411 data-nosnippet>411</a>            <span class="string">"{}x{} cells, blank {:.0}%, mean ink {:.2}, commonest {}"</span>,
-<a href=#412 id=412 data-nosnippet>412</a>            <span class="self">self</span>.cols,
-<a href=#413 id=413 data-nosnippet>413</a>            <span class="self">self</span>.rows,
-<a href=#414 id=414 data-nosnippet>414</a>            <span class="self">self</span>.blank_share() * <span class="number">100.0</span>,
-<a href=#415 id=415 data-nosnippet>415</a>            <span class="self">self</span>.mean_ink(),
-<a href=#416 id=416 data-nosnippet>416</a>            top.join(<span class="string">", "</span>)
-<a href=#417 id=417 data-nosnippet>417</a>        )
-<a href=#418 id=418 data-nosnippet>418</a>    }
-<a href=#419 id=419 data-nosnippet>419</a>}
-<a href=#420 id=420 data-nosnippet>420</a>
-<a href=#421 id=421 data-nosnippet>421</a><span class="doccomment">/// How far one glyph grid is from another, each term 0..1.
-<a href=#422 id=422 data-nosnippet>422</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-<a href=#423 id=423 data-nosnippet>423</a></span><span class="kw">pub struct </span>GlyphDistance {
-<a href=#424 id=424 data-nosnippet>424</a>    <span class="doccomment">/// Earth mover's distance between the cells' ink distributions.
-<a href=#425 id=425 data-nosnippet>425</a>    </span><span class="kw">pub </span>coverage: f64,
-<a href=#426 id=426 data-nosnippet>426</a>    <span class="doccomment">/// Mean ink difference over [`GLYPH_LAYOUT`]² regions.
-<a href=#427 id=427 data-nosnippet>427</a>    </span><span class="kw">pub </span>layout: f64,
-<a href=#428 id=428 data-nosnippet>428</a>}
-<a href=#429 id=429 data-nosnippet>429</a>
-<a href=#430 id=430 data-nosnippet>430</a><span class="doccomment">/// The distance from `current`'s glyphs to `reference`'s.
-<a href=#431 id=431 data-nosnippet>431</a></span><span class="kw">pub fn </span>glyph_distance(reference: <span class="kw-2">&amp;</span>InkGrid, current: <span class="kw-2">&amp;</span>InkGrid) -&gt; GlyphDistance {
-<a href=#432 id=432 data-nosnippet>432</a>    <span class="comment">// In one dimension the earth mover's distance is the area between the
-<a href=#433 id=433 data-nosnippet>433</a>    // two cumulative distributions; sorted samples give it exactly
-<a href=#434 id=434 data-nosnippet>434</a>    </span><span class="kw">let </span>sorted = |g: <span class="kw-2">&amp;</span>InkGrid| {
-<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">let </span><span class="kw-2">mut </span>v: Vec&lt;f64&gt; = g.ink.iter().map(|<span class="kw-2">&amp;</span>i| f64::from(i)).collect();
-<a href=#436 id=436 data-nosnippet>436</a>        v.sort_by(f64::total_cmp);
-<a href=#437 id=437 data-nosnippet>437</a>        v
-<a href=#438 id=438 data-nosnippet>438</a>    };
-<a href=#439 id=439 data-nosnippet>439</a>    <span class="kw">let </span>(a, b) = (sorted(reference), sorted(current));
-<a href=#440 id=440 data-nosnippet>440</a>    <span class="kw">let </span>coverage = <span class="kw">if </span>a.is_empty() || b.is_empty() {
-<a href=#441 id=441 data-nosnippet>441</a>        <span class="number">0.0
-<a href=#442 id=442 data-nosnippet>442</a>    </span>} <span class="kw">else </span>{
-<a href=#443 id=443 data-nosnippet>443</a>        <span class="comment">// Step through the union of breakpoints of both CDFs
-<a href=#444 id=444 data-nosnippet>444</a>        </span><span class="kw">let </span>(<span class="kw-2">mut </span>i, <span class="kw-2">mut </span>j, <span class="kw-2">mut </span>last, <span class="kw-2">mut </span>area) = (<span class="number">0usize</span>, <span class="number">0usize</span>, <span class="number">0.0f64</span>, <span class="number">0.0f64</span>);
-<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">let </span>(na, nb) = (a.len() <span class="kw">as </span>f64, b.len() <span class="kw">as </span>f64);
-<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">while </span>i &lt; a.len() || j &lt; b.len() {
-<a href=#447 id=447 data-nosnippet>447</a>            <span class="kw">let </span>next = <span class="kw">match </span>(a.get(i), b.get(j)) {
-<a href=#448 id=448 data-nosnippet>448</a>                (<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>x), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>y)) =&gt; x.min(y),
-<a href=#449 id=449 data-nosnippet>449</a>                (<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>x), <span class="prelude-val">None</span>) =&gt; x,
-<a href=#450 id=450 data-nosnippet>450</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>y)) =&gt; y,
-<a href=#451 id=451 data-nosnippet>451</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="macro">unreachable!</span>(),
-<a href=#452 id=452 data-nosnippet>452</a>            };
-<a href=#453 id=453 data-nosnippet>453</a>            area += (i <span class="kw">as </span>f64 / na - j <span class="kw">as </span>f64 / nb).abs() * (next - last);
-<a href=#454 id=454 data-nosnippet>454</a>            last = next;
-<a href=#455 id=455 data-nosnippet>455</a>            <span class="kw">while </span>a.get(i).is_some_and(|<span class="kw-2">&amp;</span>x| x &lt;= next) {
-<a href=#456 id=456 data-nosnippet>456</a>                i += <span class="number">1</span>;
-<a href=#457 id=457 data-nosnippet>457</a>            }
-<a href=#458 id=458 data-nosnippet>458</a>            <span class="kw">while </span>b.get(j).is_some_and(|<span class="kw-2">&amp;</span>y| y &lt;= next) {
-<a href=#459 id=459 data-nosnippet>459</a>                j += <span class="number">1</span>;
-<a href=#460 id=460 data-nosnippet>460</a>            }
-<a href=#461 id=461 data-nosnippet>461</a>        }
-<a href=#462 id=462 data-nosnippet>462</a>        area
-<a href=#463 id=463 data-nosnippet>463</a>    };
-<a href=#464 id=464 data-nosnippet>464</a>    <span class="kw">let </span>(ra, rb) = (reference.regions(), current.regions());
-<a href=#465 id=465 data-nosnippet>465</a>    <span class="kw">let </span>layout = ra.iter().zip(<span class="kw-2">&amp;</span>rb).map(|(x, y)| (x - y).abs()).sum::&lt;f64&gt;() / ra.len() <span class="kw">as </span>f64;
-<a href=#466 id=466 data-nosnippet>466</a>    GlyphDistance { coverage, layout }
-<a href=#467 id=467 data-nosnippet>467</a>}
-<a href=#468 id=468 data-nosnippet>468</a>
-<a href=#469 id=469 data-nosnippet>469</a><span class="doccomment">/// Which terms a score is the mean of.
-<a href=#470 id=470 data-nosnippet>470</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-<a href=#471 id=471 data-nosnippet>471</a>#[serde(rename_all = <span class="string">"lowercase"</span>)]
-<a href=#472 id=472 data-nosnippet>472</a></span><span class="kw">pub enum </span>Metric {
-<a href=#473 id=473 data-nosnippet>473</a>    <span class="doccomment">/// #183's: mean colour, luminance histogram, luminance layout.
-<a href=#474 id=474 data-nosnippet>474</a>    </span>Pixels,
-<a href=#475 id=475 data-nosnippet>475</a>    <span class="doccomment">/// Both frames are glyph grids (#495): mean colour, glyph coverage,
-<a href=#476 id=476 data-nosnippet>476</a>    /// glyph layout. The pixel histogram and layout are still reported.
-<a href=#477 id=477 data-nosnippet>477</a>    </span>Glyphs,
-<a href=#478 id=478 data-nosnippet>478</a>}
-<a href=#479 id=479 data-nosnippet>479</a>
-<a href=#480 id=480 data-nosnippet>480</a><span class="kw">impl </span>Metric {
-<a href=#481 id=481 data-nosnippet>481</a>    <span class="kw">pub fn </span>name(<span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
-<a href=#482 id=482 data-nosnippet>482</a>        <span class="kw">match </span><span class="self">self </span>{
-<a href=#483 id=483 data-nosnippet>483</a>            Metric::Pixels =&gt; <span class="string">"pixels"</span>,
-<a href=#484 id=484 data-nosnippet>484</a>            Metric::Glyphs =&gt; <span class="string">"glyphs"</span>,
-<a href=#485 id=485 data-nosnippet>485</a>        }
-<a href=#486 id=486 data-nosnippet>486</a>    }
-<a href=#487 id=487 data-nosnippet>487</a>}
-<a href=#488 id=488 data-nosnippet>488</a>
-<a href=#489 id=489 data-nosnippet>489</a><span class="doccomment">/// One term's part of a score.
-<a href=#490 id=490 data-nosnippet>490</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-<a href=#491 id=491 data-nosnippet>491</a></span><span class="kw">pub struct </span>Term {
-<a href=#492 id=492 data-nosnippet>492</a>    <span class="kw">pub </span>term: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#493 id=493 data-nosnippet>493</a>    <span class="doccomment">/// The term itself, 0..1.
-<a href=#494 id=494 data-nosnippet>494</a>    </span><span class="kw">pub </span>distance: f64,
-<a href=#495 id=495 data-nosnippet>495</a>    <span class="doccomment">/// What it adds to the score, in points of 100; a score's terms sum to it.
-<a href=#496 id=496 data-nosnippet>496</a>    </span><span class="kw">pub </span>points: f64,
-<a href=#497 id=497 data-nosnippet>497</a>}
-<a href=#498 id=498 data-nosnippet>498</a>
-<a href=#499 id=499 data-nosnippet>499</a><span class="doccomment">/// A distance to the reference, as written in a report: the score, the
-<a href=#500 id=500 data-nosnippet>500</a>/// terms it is made of, and the pixel terms whichever metric was used.
-<a href=#501 id=501 data-nosnippet>501</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Serialize)]
-<a href=#502 id=502 data-nosnippet>502</a></span><span class="kw">pub struct </span>DistanceReport {
-<a href=#503 id=503 data-nosnippet>503</a>    <span class="doccomment">/// Out of 100; 0 is the reference itself.
-<a href=#504 id=504 data-nosnippet>504</a>    </span><span class="kw">pub </span>score: f64,
-<a href=#505 id=505 data-nosnippet>505</a>    <span class="kw">pub </span>metric: Metric,
-<a href=#506 id=506 data-nosnippet>506</a>    <span class="doccomment">/// The terms the score is the mean of, each with its points.
-<a href=#507 id=507 data-nosnippet>507</a>    </span><span class="kw">pub </span>terms: Vec&lt;Term&gt;,
-<a href=#508 id=508 data-nosnippet>508</a>    <span class="doccomment">/// sRGB units, 0..441.7.
-<a href=#509 id=509 data-nosnippet>509</a>    </span><span class="kw">pub </span>mean_colour: f64,
-<a href=#510 id=510 data-nosnippet>510</a>    <span class="kw">pub </span>histogram: f64,
-<a href=#511 id=511 data-nosnippet>511</a>    <span class="kw">pub </span>layout: f64,
-<a href=#512 id=512 data-nosnippet>512</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#513 id=513 data-nosnippet>513</a>    </span><span class="kw">pub </span>glyph: <span class="prelude-ty">Option</span>&lt;GlyphDistance&gt;,
-<a href=#514 id=514 data-nosnippet>514</a>}
-<a href=#515 id=515 data-nosnippet>515</a>
-<a href=#516 id=516 data-nosnippet>516</a><span class="kw">impl </span>DistanceReport {
-<a href=#517 id=517 data-nosnippet>517</a>    <span class="doccomment">/// The pixel distance alone, or with both grids, the glyph metric.
-<a href=#518 id=518 data-nosnippet>518</a>    </span><span class="kw">pub fn </span>new(d: Distance, glyph: <span class="prelude-ty">Option</span>&lt;GlyphDistance&gt;) -&gt; <span class="self">Self </span>{
-<a href=#519 id=519 data-nosnippet>519</a>        <span class="kw">let </span>colour = d.mean_colour / MAX_RGB_DISTANCE;
-<a href=#520 id=520 data-nosnippet>520</a>        <span class="kw">let </span>(metric, parts) = <span class="kw">match </span>glyph {
-<a href=#521 id=521 data-nosnippet>521</a>            <span class="prelude-val">None </span>=&gt; (
-<a href=#522 id=522 data-nosnippet>522</a>                Metric::Pixels,
-<a href=#523 id=523 data-nosnippet>523</a>                <span class="macro">vec!</span>[
-<a href=#524 id=524 data-nosnippet>524</a>                    (<span class="string">"mean colour"</span>, colour),
-<a href=#525 id=525 data-nosnippet>525</a>                    (<span class="string">"histogram"</span>, d.histogram),
-<a href=#526 id=526 data-nosnippet>526</a>                    (<span class="string">"layout"</span>, d.layout),
-<a href=#527 id=527 data-nosnippet>527</a>                ],
-<a href=#528 id=528 data-nosnippet>528</a>            ),
-<a href=#529 id=529 data-nosnippet>529</a>            <span class="prelude-val">Some</span>(g) =&gt; (
-<a href=#530 id=530 data-nosnippet>530</a>                Metric::Glyphs,
-<a href=#531 id=531 data-nosnippet>531</a>                <span class="macro">vec!</span>[
-<a href=#532 id=532 data-nosnippet>532</a>                    (<span class="string">"mean colour"</span>, colour),
-<a href=#533 id=533 data-nosnippet>533</a>                    (<span class="string">"glyph coverage"</span>, g.coverage),
-<a href=#534 id=534 data-nosnippet>534</a>                    (<span class="string">"glyph layout"</span>, g.layout),
-<a href=#535 id=535 data-nosnippet>535</a>                ],
-<a href=#536 id=536 data-nosnippet>536</a>            ),
-<a href=#537 id=537 data-nosnippet>537</a>        };
-<a href=#538 id=538 data-nosnippet>538</a>        <span class="kw">let </span>n = parts.len() <span class="kw">as </span>f64;
-<a href=#539 id=539 data-nosnippet>539</a>        <span class="kw">let </span>terms: Vec&lt;Term&gt; = parts
-<a href=#540 id=540 data-nosnippet>540</a>            .into_iter()
-<a href=#541 id=541 data-nosnippet>541</a>            .map(|(term, distance)| Term {
-<a href=#542 id=542 data-nosnippet>542</a>                term,
-<a href=#543 id=543 data-nosnippet>543</a>                distance,
-<a href=#544 id=544 data-nosnippet>544</a>                points: distance / n * <span class="number">100.0</span>,
-<a href=#545 id=545 data-nosnippet>545</a>            })
-<a href=#546 id=546 data-nosnippet>546</a>            .collect();
-<a href=#547 id=547 data-nosnippet>547</a>        <span class="self">Self </span>{
-<a href=#548 id=548 data-nosnippet>548</a>            score: terms.iter().map(|t| t.points).sum(),
-<a href=#549 id=549 data-nosnippet>549</a>            metric,
-<a href=#550 id=550 data-nosnippet>550</a>            terms,
-<a href=#551 id=551 data-nosnippet>551</a>            mean_colour: d.mean_colour,
-<a href=#552 id=552 data-nosnippet>552</a>            histogram: d.histogram,
-<a href=#553 id=553 data-nosnippet>553</a>            layout: d.layout,
-<a href=#554 id=554 data-nosnippet>554</a>            glyph,
-<a href=#555 id=555 data-nosnippet>555</a>        }
-<a href=#556 id=556 data-nosnippet>556</a>    }
-<a href=#557 id=557 data-nosnippet>557</a>
-<a href=#558 id=558 data-nosnippet>558</a>    <span class="doccomment">/// The terms as `colour 4.1 + glyph coverage 6.0 + ...`, in points.
-<a href=#559 id=559 data-nosnippet>559</a>    </span><span class="kw">pub fn </span>terms_line(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; String {
-<a href=#560 id=560 data-nosnippet>560</a>        <span class="self">self</span>.terms
-<a href=#561 id=561 data-nosnippet>561</a>            .iter()
-<a href=#562 id=562 data-nosnippet>562</a>            .map(|t| <span class="macro">format!</span>(<span class="string">"{} {:.2}"</span>, t.term, t.points))
-<a href=#563 id=563 data-nosnippet>563</a>            .collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;()
-<a href=#564 id=564 data-nosnippet>564</a>            .join(<span class="string">" + "</span>)
-<a href=#565 id=565 data-nosnippet>565</a>    }
-<a href=#566 id=566 data-nosnippet>566</a>}
-<a href=#567 id=567 data-nosnippet>567</a>
-<a href=#568 id=568 data-nosnippet>568</a><span class="kw">impl </span>From&lt;Distance&gt; <span class="kw">for </span>DistanceReport {
-<a href=#569 id=569 data-nosnippet>569</a>    <span class="kw">fn </span>from(d: Distance) -&gt; <span class="self">Self </span>{
-<a href=#570 id=570 data-nosnippet>570</a>        <span class="self">Self</span>::new(d, <span class="prelude-val">None</span>)
-<a href=#571 id=571 data-nosnippet>571</a>    }
-<a href=#572 id=572 data-nosnippet>572</a>}
-<a href=#573 id=573 data-nosnippet>573</a>
-<a href=#574 id=574 data-nosnippet>574</a><span class="doccomment">/// The largest mean-colour distance (black to white, sRGB 0..255).
-<a href=#575 id=575 data-nosnippet>575</a></span><span class="kw">const </span>MAX_RGB_DISTANCE: f64 = <span class="number">441.672_955_930_063_7</span>;
-<a href=#576 id=576 data-nosnippet>576</a>
-<a href=#577 id=577 data-nosnippet>577</a><span class="doccomment">/// The distance from `img` to `reference` (#183's, by pixels).
-<a href=#578 id=578 data-nosnippet>578</a></span><span class="kw">pub fn </span>distance_to(reference: <span class="kw-2">&amp;</span>RgbImage, img: <span class="kw-2">&amp;</span>RgbaImage) -&gt; Distance {
-<a href=#579 id=579 data-nosnippet>579</a>    <span class="kw">let </span>rgb = image::DynamicImage::ImageRgba8(img.clone()).to_rgb8();
-<a href=#580 id=580 data-nosnippet>580</a>    distance_rgb(reference, <span class="kw-2">&amp;</span>rgb)
-<a href=#581 id=581 data-nosnippet>581</a>}
-<a href=#582 id=582 data-nosnippet>582</a>
-<a href=#583 id=583 data-nosnippet>583</a><span class="doccomment">/// What a frame is measured against: the reference picture, and its glyph
-<a href=#584 id=584 data-nosnippet>584</a>/// grid when there is one (`--reference-text`).
-<a href=#585 id=585 data-nosnippet>585</a></span><span class="kw">pub struct </span>Reference {
-<a href=#586 id=586 data-nosnippet>586</a>    <span class="kw">pub </span>image: RgbImage,
-<a href=#587 id=587 data-nosnippet>587</a>    <span class="kw">pub </span>ink: <span class="prelude-ty">Option</span>&lt;InkGrid&gt;,
-<a href=#588 id=588 data-nosnippet>588</a>}
-<a href=#589 id=589 data-nosnippet>589</a>
-<a href=#590 id=590 data-nosnippet>590</a><span class="kw">impl </span>Reference {
-<a href=#591 id=591 data-nosnippet>591</a>    <span class="doccomment">/// The distance from a frame (its picture, and its grid when the ASCII
-<a href=#592 id=592 data-nosnippet>592</a>    /// style drew) to the reference. With a reference grid the score is the
-<a href=#593 id=593 data-nosnippet>593</a>    /// glyph metric, and a frame with no grid is a blank one.
-<a href=#594 id=594 data-nosnippet>594</a>    </span><span class="kw">pub fn </span>distance(<span class="kw-2">&amp;</span><span class="self">self</span>, img: <span class="kw-2">&amp;</span>RgbaImage, ink: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>InkGrid&gt;) -&gt; DistanceReport {
-<a href=#595 id=595 data-nosnippet>595</a>        <span class="kw">let </span>d = distance_to(<span class="kw-2">&amp;</span><span class="self">self</span>.image, img);
-<a href=#596 id=596 data-nosnippet>596</a>        <span class="kw">let </span>glyph = <span class="self">self</span>.ink.as_ref().map(|r| <span class="kw">match </span>ink {
-<a href=#597 id=597 data-nosnippet>597</a>            <span class="prelude-val">Some</span>(c) =&gt; glyph_distance(r, c),
-<a href=#598 id=598 data-nosnippet>598</a>            <span class="prelude-val">None </span>=&gt; glyph_distance(r, <span class="kw-2">&amp;</span>InkGrid::blank(r.cols, r.rows)),
-<a href=#599 id=599 data-nosnippet>599</a>        });
-<a href=#600 id=600 data-nosnippet>600</a>        DistanceReport::new(d, glyph)
-<a href=#601 id=601 data-nosnippet>601</a>    }
-<a href=#602 id=602 data-nosnippet>602</a>}
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a><span class="doccomment">/// Read `--reference-text` (an `--ascii-text` file) into a grid.
-<a href=#605 id=605 data-nosnippet>605</a></span><span class="kw">pub fn </span>load_reference_text(path: <span class="kw-2">&amp;</span>str, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; anyhow::Result&lt;InkGrid&gt; {
-<a href=#606 id=606 data-nosnippet>606</a>    <span class="kw">use </span>anyhow::Context;
-<a href=#607 id=607 data-nosnippet>607</a>    <span class="kw">let </span>text = std::fs::read_to_string(path)
-<a href=#608 id=608 data-nosnippet>608</a>        .with_context(|| <span class="macro">format!</span>(<span class="string">"--reference-text: reading {path}"</span>))<span class="question-mark">?</span>;
-<a href=#609 id=609 data-nosnippet>609</a>    InkGrid::parse(<span class="kw-2">&amp;</span>text, scale).with_context(|| <span class="macro">format!</span>(<span class="string">"--reference-text: {path} has no cells"</span>))
-<a href=#610 id=610 data-nosnippet>610</a>}
-<a href=#611 id=611 data-nosnippet>611</a>
-<a href=#612 id=612 data-nosnippet>612</a><span class="doccomment">/// Load a reference image.
-<a href=#613 id=613 data-nosnippet>613</a></span><span class="kw">pub fn </span>load_reference(path: <span class="kw-2">&amp;</span>str) -&gt; anyhow::Result&lt;RgbImage&gt; {
-<a href=#614 id=614 data-nosnippet>614</a>    <span class="kw">use </span>anyhow::Context;
-<a href=#615 id=615 data-nosnippet>615</a>    <span class="prelude-val">Ok</span>(image::open(path)
-<a href=#616 id=616 data-nosnippet>616</a>        .with_context(|| <span class="macro">format!</span>(<span class="string">"--reference: reading {path}"</span>))<span class="question-mark">?
-<a href=#617 id=617 data-nosnippet>617</a>        </span>.to_rgb8())
-<a href=#618 id=618 data-nosnippet>618</a>}
-<a href=#619 id=619 data-nosnippet>619</a>
-<a href=#620 id=620 data-nosnippet>620</a><span class="doccomment">/// One column of a report: its value and what it measured.
-<a href=#621 id=621 data-nosnippet>621</a></span><span class="attr">#[derive(Debug, Clone, Serialize)]
-<a href=#622 id=622 data-nosnippet>622</a></span><span class="kw">pub struct </span>ColumnReport {
-<a href=#623 id=623 data-nosnippet>623</a>    <span class="doccomment">/// The column's index, left to right, top to bottom on the sheet.
-<a href=#624 id=624 data-nosnippet>624</a>    </span><span class="kw">pub </span>index: usize,
-<a href=#625 id=625 data-nosnippet>625</a>    <span class="doccomment">/// The value swept (`None` for a single frame).
-<a href=#626 id=626 data-nosnippet>626</a>    </span><span class="kw">pub </span>value: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#627 id=627 data-nosnippet>627</a>    <span class="kw">pub </span>image: ImageMeasures,
-<a href=#628 id=628 data-nosnippet>628</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#629 id=629 data-nosnippet>629</a>    </span><span class="kw">pub </span>ascii: <span class="prelude-ty">Option</span>&lt;AsciiMeasures&gt;,
-<a href=#630 id=630 data-nosnippet>630</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
-<a href=#631 id=631 data-nosnippet>631</a>    </span><span class="kw">pub </span>distance: <span class="prelude-ty">Option</span>&lt;DistanceReport&gt;,
-<a href=#632 id=632 data-nosnippet>632</a>}
-<a href=#633 id=633 data-nosnippet>633</a>
-<a href=#634 id=634 data-nosnippet>634</a><span class="doccomment">/// `flint render --report FILE` (#357).
-<a href=#635 id=635 data-nosnippet>635</a></span><span class="attr">#[derive(Debug, Clone, Serialize)]
-<a href=#636 id=636 data-nosnippet>636</a></span><span class="kw">pub struct </span>RenderReport {
-<a href=#637 id=637 data-nosnippet>637</a>    <span class="kw">pub </span>scene: String,
-<a href=#638 id=638 data-nosnippet>638</a>    <span class="kw">pub </span>look: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#639 id=639 data-nosnippet>639</a>    <span class="doccomment">/// The swept key, when there was a sweep.
-<a href=#640 id=640 data-nosnippet>640</a>    </span><span class="kw">pub </span>sweep: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#641 id=641 data-nosnippet>641</a>    <span class="kw">pub </span>reference: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#642 id=642 data-nosnippet>642</a>    <span class="doccomment">/// Each column's size in pixels.
-<a href=#643 id=643 data-nosnippet>643</a>    </span><span class="kw">pub </span>width: u32,
-<a href=#644 id=644 data-nosnippet>644</a>    <span class="kw">pub </span>height: u32,
-<a href=#645 id=645 data-nosnippet>645</a>    <span class="doccomment">/// The thresholds the shares were counted at (of 255).
-<a href=#646 id=646 data-nosnippet>646</a>    </span><span class="kw">pub </span>thresholds: Thresholds,
-<a href=#647 id=647 data-nosnippet>647</a>    <span class="kw">pub </span>columns: Vec&lt;ColumnReport&gt;,
-<a href=#648 id=648 data-nosnippet>648</a>    <span class="doccomment">/// The column nearest the reference, when there is one.
-<a href=#649 id=649 data-nosnippet>649</a>    </span><span class="kw">pub </span>nearest: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#650 id=650 data-nosnippet>650</a>}
-<a href=#651 id=651 data-nosnippet>651</a>
-<a href=#652 id=652 data-nosnippet>652</a><span class="attr">#[derive(Debug, Clone, Copy, Serialize)]
-<a href=#653 id=653 data-nosnippet>653</a></span><span class="kw">pub struct </span>Thresholds {
-<a href=#654 id=654 data-nosnippet>654</a>    <span class="kw">pub </span>near_black: f64,
-<a href=#655 id=655 data-nosnippet>655</a>    <span class="kw">pub </span>near_white: f64,
-<a href=#656 id=656 data-nosnippet>656</a>    <span class="kw">pub </span>edge_step: f64,
-<a href=#657 id=657 data-nosnippet>657</a>}
+<a href=#266 id=266 data-nosnippet>266</a><span class="kw">impl </span>InkGrid {
+<a href=#267 id=267 data-nosnippet>267</a>    <span class="doccomment">/// What a frame's grid drew; a passed-through cell is blank.
+<a href=#268 id=268 data-nosnippet>268</a>    </span><span class="kw">pub fn </span>from_text(text: <span class="kw-2">&amp;</span>flint_render::stylize::GlyphText, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; <span class="self">Self </span>{
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">let </span>chars = text
+<a href=#270 id=270 data-nosnippet>270</a>            .cells
+<a href=#271 id=271 data-nosnippet>271</a>            .iter()
+<a href=#272 id=272 data-nosnippet>272</a>            .map(|c| c.glyph.unwrap_or(flint_render::stylize::text::PASSED));
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="self">Self</span>::from_chars(text.cols, text.rows, chars, scale)
+<a href=#274 id=274 data-nosnippet>274</a>    }
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="doccomment">/// A grid written by `--ascii-text` (#317): a line per cell row. A short
+<a href=#277 id=277 data-nosnippet>277</a>    /// line is blank past its end. `None` when it has no cells.
+<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="kw">pub fn </span>parse(text: <span class="kw-2">&amp;</span>str, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>&gt; {
+<a href=#279 id=279 data-nosnippet>279</a>        <span class="kw">let </span>lines: Vec&lt;Vec&lt;char&gt;&gt; = text
+<a href=#280 id=280 data-nosnippet>280</a>            .lines()
+<a href=#281 id=281 data-nosnippet>281</a>            .map(|l| l.trim_end_matches(<span class="string">'\r'</span>).chars().collect())
+<a href=#282 id=282 data-nosnippet>282</a>            .collect();
+<a href=#283 id=283 data-nosnippet>283</a>        <span class="kw">let </span>cols = lines.iter().map(Vec::len).max().unwrap_or(<span class="number">0</span>) <span class="kw">as </span>u32;
+<a href=#284 id=284 data-nosnippet>284</a>        <span class="kw">let </span>rows = lines.len() <span class="kw">as </span>u32;
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">if </span>cols == <span class="number">0 </span>|| rows == <span class="number">0 </span>{
+<a href=#286 id=286 data-nosnippet>286</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#287 id=287 data-nosnippet>287</a>        }
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>chars = lines
+<a href=#289 id=289 data-nosnippet>289</a>            .iter()
+<a href=#290 id=290 data-nosnippet>290</a>            .flat_map(|l| (<span class="number">0</span>..cols <span class="kw">as </span>usize).map(<span class="kw">move </span>|x| l.get(x).copied().unwrap_or(<span class="string">' '</span>)));
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="prelude-val">Some</span>(<span class="self">Self</span>::from_chars(cols, rows, chars, scale))
+<a href=#292 id=292 data-nosnippet>292</a>    }
+<a href=#293 id=293 data-nosnippet>293</a>
+<a href=#294 id=294 data-nosnippet>294</a>    <span class="doccomment">/// A grid with nothing drawn: what a frame that draws no glyphs is
+<a href=#295 id=295 data-nosnippet>295</a>    /// against a reference that does.
+<a href=#296 id=296 data-nosnippet>296</a>    </span><span class="kw">pub fn </span>blank(cols: u32, rows: u32) -&gt; <span class="self">Self </span>{
+<a href=#297 id=297 data-nosnippet>297</a>        <span class="kw">let </span>n = (cols * rows) <span class="kw">as </span>usize;
+<a href=#298 id=298 data-nosnippet>298</a>        <span class="self">Self </span>{
+<a href=#299 id=299 data-nosnippet>299</a>            cols,
+<a href=#300 id=300 data-nosnippet>300</a>            rows,
+<a href=#301 id=301 data-nosnippet>301</a>            ink: <span class="macro">vec!</span>[<span class="number">0.0</span>; n],
+<a href=#302 id=302 data-nosnippet>302</a>            glyphs: <span class="macro">vec!</span>[(<span class="string">' '</span>, n)],
+<a href=#303 id=303 data-nosnippet>303</a>        }
+<a href=#304 id=304 data-nosnippet>304</a>    }
+<a href=#305 id=305 data-nosnippet>305</a>
+<a href=#306 id=306 data-nosnippet>306</a>    <span class="kw">fn </span>from_chars(
+<a href=#307 id=307 data-nosnippet>307</a>        cols: u32,
+<a href=#308 id=308 data-nosnippet>308</a>        rows: u32,
+<a href=#309 id=309 data-nosnippet>309</a>        chars: <span class="kw">impl </span>Iterator&lt;Item = char&gt;,
+<a href=#310 id=310 data-nosnippet>310</a>        scale: <span class="kw-2">&amp;</span>InkScale,
+<a href=#311 id=311 data-nosnippet>311</a>    ) -&gt; <span class="self">Self </span>{
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="kw">let </span><span class="kw-2">mut </span>counts: std::collections::BTreeMap&lt;char, usize&gt; = Default::default();
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="kw">let </span>ink = chars
+<a href=#314 id=314 data-nosnippet>314</a>            .map(|c| {
+<a href=#315 id=315 data-nosnippet>315</a>                <span class="kw-2">*</span>counts.entry(c).or_default() += <span class="number">1</span>;
+<a href=#316 id=316 data-nosnippet>316</a>                scale.ink(c)
+<a href=#317 id=317 data-nosnippet>317</a>            })
+<a href=#318 id=318 data-nosnippet>318</a>            .collect();
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">let </span><span class="kw-2">mut </span>glyphs: Vec&lt;(char, usize)&gt; = counts.into_iter().collect();
+<a href=#320 id=320 data-nosnippet>320</a>        glyphs.sort_by(|a, b| b.<span class="number">1</span>.cmp(<span class="kw-2">&amp;</span>a.<span class="number">1</span>).then(a.<span class="number">0</span>.cmp(<span class="kw-2">&amp;</span>b.<span class="number">0</span>)));
+<a href=#321 id=321 data-nosnippet>321</a>        <span class="self">Self </span>{
+<a href=#322 id=322 data-nosnippet>322</a>            cols,
+<a href=#323 id=323 data-nosnippet>323</a>            rows,
+<a href=#324 id=324 data-nosnippet>324</a>            ink,
+<a href=#325 id=325 data-nosnippet>325</a>            glyphs,
+<a href=#326 id=326 data-nosnippet>326</a>        }
+<a href=#327 id=327 data-nosnippet>327</a>    }
+<a href=#328 id=328 data-nosnippet>328</a>
+<a href=#329 id=329 data-nosnippet>329</a>    <span class="doccomment">/// Share of cells that are blank.
+<a href=#330 id=330 data-nosnippet>330</a>    </span><span class="kw">pub fn </span>blank_share(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f64 {
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
+<a href=#332 id=332 data-nosnippet>332</a>        <span class="self">self</span>.ink.iter().filter(|&amp;&amp;i| i &lt;= <span class="number">0.0</span>).count() <span class="kw">as </span>f64 / n
+<a href=#333 id=333 data-nosnippet>333</a>    }
+<a href=#334 id=334 data-nosnippet>334</a>
+<a href=#335 id=335 data-nosnippet>335</a>    <span class="doccomment">/// Mean ink over the frame.
+<a href=#336 id=336 data-nosnippet>336</a>    </span><span class="kw">pub fn </span>mean_ink(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; f64 {
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
+<a href=#338 id=338 data-nosnippet>338</a>        <span class="self">self</span>.ink.iter().map(|<span class="kw-2">&amp;</span>i| f64::from(i)).sum::&lt;f64&gt;() / n
+<a href=#339 id=339 data-nosnippet>339</a>    }
+<a href=#340 id=340 data-nosnippet>340</a>
+<a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// Mean ink in each of [`GLYPH_LAYOUT`]² regions of the frame, each cell
+<a href=#342 id=342 data-nosnippet>342</a>    /// shared among the regions it overlaps by area, so a grid of any size
+<a href=#343 id=343 data-nosnippet>343</a>    /// fills every region and two grids always compare region for region.
+<a href=#344 id=344 data-nosnippet>344</a>    </span><span class="kw">fn </span>regions(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Vec&lt;f64&gt; {
+<a href=#345 id=345 data-nosnippet>345</a>        <span class="kw">let </span>n = GLYPH_LAYOUT <span class="kw">as </span>usize;
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">if </span><span class="self">self</span>.cols == <span class="number">0 </span>|| <span class="self">self</span>.rows == <span class="number">0 </span>{
+<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">return </span><span class="macro">vec!</span>[<span class="number">0.0</span>; n * n];
+<a href=#348 id=348 data-nosnippet>348</a>        }
+<a href=#349 id=349 data-nosnippet>349</a>        <span class="comment">// The regions a span of cells covers, each with the overlap's length
+<a href=#350 id=350 data-nosnippet>350</a>        // (in region units)
+<a href=#351 id=351 data-nosnippet>351</a>        </span><span class="kw">let </span>spans = |cells: u32| -&gt; Vec&lt;Vec&lt;(usize, f64)&gt;&gt; {
+<a href=#352 id=352 data-nosnippet>352</a>            <span class="kw">let </span>per = n <span class="kw">as </span>f64 / f64::from(cells);
+<a href=#353 id=353 data-nosnippet>353</a>            (<span class="number">0</span>..cells)
+<a href=#354 id=354 data-nosnippet>354</a>                .map(|i| {
+<a href=#355 id=355 data-nosnippet>355</a>                    <span class="kw">let </span>(a, b) = (f64::from(i) * per, f64::from(i + <span class="number">1</span>) * per);
+<a href=#356 id=356 data-nosnippet>356</a>                    <span class="kw">let </span>first = (a.floor() <span class="kw">as </span>usize).min(n - <span class="number">1</span>);
+<a href=#357 id=357 data-nosnippet>357</a>                    <span class="kw">let </span>last = ((b.ceil() <span class="kw">as </span>usize).max(first + <span class="number">1</span>)).min(n);
+<a href=#358 id=358 data-nosnippet>358</a>                    (first..last)
+<a href=#359 id=359 data-nosnippet>359</a>                        .map(|r| (r, (b.min(r <span class="kw">as </span>f64 + <span class="number">1.0</span>) - a.max(r <span class="kw">as </span>f64)).max(<span class="number">0.0</span>)))
+<a href=#360 id=360 data-nosnippet>360</a>                        .filter(|<span class="kw-2">&amp;</span>(<span class="kw">_</span>, w)| w &gt; <span class="number">0.0</span>)
+<a href=#361 id=361 data-nosnippet>361</a>                        .collect()
+<a href=#362 id=362 data-nosnippet>362</a>                })
+<a href=#363 id=363 data-nosnippet>363</a>                .collect()
+<a href=#364 id=364 data-nosnippet>364</a>        };
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="kw">let </span>(xs, ys) = (spans(<span class="self">self</span>.cols), spans(<span class="self">self</span>.rows));
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="kw">let </span><span class="kw-2">mut </span>sum = <span class="macro">vec!</span>[<span class="number">0.0f64</span>; n * n];
+<a href=#367 id=367 data-nosnippet>367</a>        <span class="kw">let </span><span class="kw-2">mut </span>area = <span class="macro">vec!</span>[<span class="number">0.0f64</span>; n * n];
+<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">for </span>(y, ry) <span class="kw">in </span>ys.iter().enumerate() {
+<a href=#369 id=369 data-nosnippet>369</a>            <span class="kw">for </span>(x, rx) <span class="kw">in </span>xs.iter().enumerate() {
+<a href=#370 id=370 data-nosnippet>370</a>                <span class="kw">let </span>ink = f64::from(<span class="self">self</span>.ink[y * <span class="self">self</span>.cols <span class="kw">as </span>usize + x]);
+<a href=#371 id=371 data-nosnippet>371</a>                <span class="kw">for </span><span class="kw-2">&amp;</span>(r, wy) <span class="kw">in </span>ry {
+<a href=#372 id=372 data-nosnippet>372</a>                    <span class="kw">for </span><span class="kw-2">&amp;</span>(c, wx) <span class="kw">in </span>rx {
+<a href=#373 id=373 data-nosnippet>373</a>                        sum[r * n + c] += ink * wx * wy;
+<a href=#374 id=374 data-nosnippet>374</a>                        area[r * n + c] += wx * wy;
+<a href=#375 id=375 data-nosnippet>375</a>                    }
+<a href=#376 id=376 data-nosnippet>376</a>                }
+<a href=#377 id=377 data-nosnippet>377</a>            }
+<a href=#378 id=378 data-nosnippet>378</a>        }
+<a href=#379 id=379 data-nosnippet>379</a>        sum.iter()
+<a href=#380 id=380 data-nosnippet>380</a>            .zip(<span class="kw-2">&amp;</span>area)
+<a href=#381 id=381 data-nosnippet>381</a>            .map(|(<span class="kw-2">&amp;</span>s, <span class="kw-2">&amp;</span>a)| <span class="kw">if </span>a &gt; <span class="number">0.0 </span>{ s / a } <span class="kw">else </span>{ <span class="number">0.0 </span>})
+<a href=#382 id=382 data-nosnippet>382</a>            .collect()
+<a href=#383 id=383 data-nosnippet>383</a>    }
+<a href=#384 id=384 data-nosnippet>384</a>
+<a href=#385 id=385 data-nosnippet>385</a>    <span class="doccomment">/// One line for an agent or the terminal: blank share, mean ink and
+<a href=#386 id=386 data-nosnippet>386</a>    /// the commonest glyphs.
+<a href=#387 id=387 data-nosnippet>387</a>    </span><span class="kw">pub fn </span>summary(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; String {
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">let </span>n = <span class="self">self</span>.ink.len().max(<span class="number">1</span>) <span class="kw">as </span>f64;
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="kw">let </span>top: Vec&lt;String&gt; = <span class="self">self
+<a href=#390 id=390 data-nosnippet>390</a>            </span>.glyphs
+<a href=#391 id=391 data-nosnippet>391</a>            .iter()
+<a href=#392 id=392 data-nosnippet>392</a>            .filter(|(c, <span class="kw">_</span>)| <span class="kw-2">*</span>c != <span class="string">' '</span>)
+<a href=#393 id=393 data-nosnippet>393</a>            .take(<span class="number">8</span>)
+<a href=#394 id=394 data-nosnippet>394</a>            .map(|(c, k)| <span class="macro">format!</span>(<span class="string">"'{c}' {:.0}%"</span>, <span class="kw-2">*</span>k <span class="kw">as </span>f64 / n * <span class="number">100.0</span>))
+<a href=#395 id=395 data-nosnippet>395</a>            .collect();
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="macro">format!</span>(
+<a href=#397 id=397 data-nosnippet>397</a>            <span class="string">"{}x{} cells, blank {:.0}%, mean ink {:.2}, commonest {}"</span>,
+<a href=#398 id=398 data-nosnippet>398</a>            <span class="self">self</span>.cols,
+<a href=#399 id=399 data-nosnippet>399</a>            <span class="self">self</span>.rows,
+<a href=#400 id=400 data-nosnippet>400</a>            <span class="self">self</span>.blank_share() * <span class="number">100.0</span>,
+<a href=#401 id=401 data-nosnippet>401</a>            <span class="self">self</span>.mean_ink(),
+<a href=#402 id=402 data-nosnippet>402</a>            top.join(<span class="string">", "</span>)
+<a href=#403 id=403 data-nosnippet>403</a>        )
+<a href=#404 id=404 data-nosnippet>404</a>    }
+<a href=#405 id=405 data-nosnippet>405</a>}
+<a href=#406 id=406 data-nosnippet>406</a>
+<a href=#407 id=407 data-nosnippet>407</a><span class="doccomment">/// The distance from `current`'s glyphs to `reference`'s.
+<a href=#408 id=408 data-nosnippet>408</a></span><span class="kw">pub fn </span>glyph_distance(reference: <span class="kw-2">&amp;</span>InkGrid, current: <span class="kw-2">&amp;</span>InkGrid) -&gt; GlyphDistance {
+<a href=#409 id=409 data-nosnippet>409</a>    <span class="comment">// In one dimension the earth mover's distance is the area between the
+<a href=#410 id=410 data-nosnippet>410</a>    // two cumulative distributions; sorted samples give it exactly
+<a href=#411 id=411 data-nosnippet>411</a>    </span><span class="kw">let </span>sorted = |g: <span class="kw-2">&amp;</span>InkGrid| {
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">let </span><span class="kw-2">mut </span>v: Vec&lt;f64&gt; = g.ink.iter().map(|<span class="kw-2">&amp;</span>i| f64::from(i)).collect();
+<a href=#413 id=413 data-nosnippet>413</a>        v.sort_by(f64::total_cmp);
+<a href=#414 id=414 data-nosnippet>414</a>        v
+<a href=#415 id=415 data-nosnippet>415</a>    };
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="kw">let </span>(a, b) = (sorted(reference), sorted(current));
+<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">let </span>coverage = <span class="kw">if </span>a.is_empty() || b.is_empty() {
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="number">0.0
+<a href=#419 id=419 data-nosnippet>419</a>    </span>} <span class="kw">else </span>{
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="comment">// Step through the union of breakpoints of both CDFs
+<a href=#421 id=421 data-nosnippet>421</a>        </span><span class="kw">let </span>(<span class="kw-2">mut </span>i, <span class="kw-2">mut </span>j, <span class="kw-2">mut </span>last, <span class="kw-2">mut </span>area) = (<span class="number">0usize</span>, <span class="number">0usize</span>, <span class="number">0.0f64</span>, <span class="number">0.0f64</span>);
+<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span>(na, nb) = (a.len() <span class="kw">as </span>f64, b.len() <span class="kw">as </span>f64);
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">while </span>i &lt; a.len() || j &lt; b.len() {
+<a href=#424 id=424 data-nosnippet>424</a>            <span class="kw">let </span>next = <span class="kw">match </span>(a.get(i), b.get(j)) {
+<a href=#425 id=425 data-nosnippet>425</a>                (<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>x), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>y)) =&gt; x.min(y),
+<a href=#426 id=426 data-nosnippet>426</a>                (<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>x), <span class="prelude-val">None</span>) =&gt; x,
+<a href=#427 id=427 data-nosnippet>427</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>y)) =&gt; y,
+<a href=#428 id=428 data-nosnippet>428</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="macro">unreachable!</span>(),
+<a href=#429 id=429 data-nosnippet>429</a>            };
+<a href=#430 id=430 data-nosnippet>430</a>            area += (i <span class="kw">as </span>f64 / na - j <span class="kw">as </span>f64 / nb).abs() * (next - last);
+<a href=#431 id=431 data-nosnippet>431</a>            last = next;
+<a href=#432 id=432 data-nosnippet>432</a>            <span class="kw">while </span>a.get(i).is_some_and(|<span class="kw-2">&amp;</span>x| x &lt;= next) {
+<a href=#433 id=433 data-nosnippet>433</a>                i += <span class="number">1</span>;
+<a href=#434 id=434 data-nosnippet>434</a>            }
+<a href=#435 id=435 data-nosnippet>435</a>            <span class="kw">while </span>b.get(j).is_some_and(|<span class="kw-2">&amp;</span>y| y &lt;= next) {
+<a href=#436 id=436 data-nosnippet>436</a>                j += <span class="number">1</span>;
+<a href=#437 id=437 data-nosnippet>437</a>            }
+<a href=#438 id=438 data-nosnippet>438</a>        }
+<a href=#439 id=439 data-nosnippet>439</a>        area
+<a href=#440 id=440 data-nosnippet>440</a>    };
+<a href=#441 id=441 data-nosnippet>441</a>    <span class="kw">let </span>(ra, rb) = (reference.regions(), current.regions());
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="kw">let </span>layout = ra.iter().zip(<span class="kw-2">&amp;</span>rb).map(|(x, y)| (x - y).abs()).sum::&lt;f64&gt;() / ra.len() <span class="kw">as </span>f64;
+<a href=#443 id=443 data-nosnippet>443</a>    GlyphDistance { coverage, layout }
+<a href=#444 id=444 data-nosnippet>444</a>}
+<a href=#445 id=445 data-nosnippet>445</a>
+<a href=#446 id=446 data-nosnippet>446</a><span class="doccomment">/// The report of a distance: the pixel distance alone, or with both grids,
+<a href=#447 id=447 data-nosnippet>447</a>/// the glyph metric.
+<a href=#448 id=448 data-nosnippet>448</a></span><span class="kw">pub fn </span>distance_report(d: Distance, glyph: <span class="prelude-ty">Option</span>&lt;GlyphDistance&gt;) -&gt; DistanceReport {
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="kw">let </span>colour = d.mean_colour / MAX_RGB_DISTANCE;
+<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">let </span>(metric, parts) = <span class="kw">match </span>glyph {
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="prelude-val">None </span>=&gt; (
+<a href=#452 id=452 data-nosnippet>452</a>            Metric::Pixels,
+<a href=#453 id=453 data-nosnippet>453</a>            <span class="macro">vec!</span>[
+<a href=#454 id=454 data-nosnippet>454</a>                (<span class="string">"mean colour"</span>, colour),
+<a href=#455 id=455 data-nosnippet>455</a>                (<span class="string">"histogram"</span>, d.histogram),
+<a href=#456 id=456 data-nosnippet>456</a>                (<span class="string">"layout"</span>, d.layout),
+<a href=#457 id=457 data-nosnippet>457</a>            ],
+<a href=#458 id=458 data-nosnippet>458</a>        ),
+<a href=#459 id=459 data-nosnippet>459</a>        <span class="prelude-val">Some</span>(g) =&gt; (
+<a href=#460 id=460 data-nosnippet>460</a>            Metric::Glyphs,
+<a href=#461 id=461 data-nosnippet>461</a>            <span class="macro">vec!</span>[
+<a href=#462 id=462 data-nosnippet>462</a>                (<span class="string">"mean colour"</span>, colour),
+<a href=#463 id=463 data-nosnippet>463</a>                (<span class="string">"glyph coverage"</span>, g.coverage),
+<a href=#464 id=464 data-nosnippet>464</a>                (<span class="string">"glyph layout"</span>, g.layout),
+<a href=#465 id=465 data-nosnippet>465</a>            ],
+<a href=#466 id=466 data-nosnippet>466</a>        ),
+<a href=#467 id=467 data-nosnippet>467</a>    };
+<a href=#468 id=468 data-nosnippet>468</a>    <span class="kw">let </span>n = parts.len() <span class="kw">as </span>f64;
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="kw">let </span>terms: Vec&lt;Term&gt; = parts
+<a href=#470 id=470 data-nosnippet>470</a>        .into_iter()
+<a href=#471 id=471 data-nosnippet>471</a>        .map(|(term, distance)| Term {
+<a href=#472 id=472 data-nosnippet>472</a>            term,
+<a href=#473 id=473 data-nosnippet>473</a>            distance,
+<a href=#474 id=474 data-nosnippet>474</a>            points: distance / n * <span class="number">100.0</span>,
+<a href=#475 id=475 data-nosnippet>475</a>        })
+<a href=#476 id=476 data-nosnippet>476</a>        .collect();
+<a href=#477 id=477 data-nosnippet>477</a>    DistanceReport {
+<a href=#478 id=478 data-nosnippet>478</a>        score: terms.iter().map(|t| t.points).sum(),
+<a href=#479 id=479 data-nosnippet>479</a>        metric,
+<a href=#480 id=480 data-nosnippet>480</a>        terms,
+<a href=#481 id=481 data-nosnippet>481</a>        mean_colour: d.mean_colour,
+<a href=#482 id=482 data-nosnippet>482</a>        histogram: d.histogram,
+<a href=#483 id=483 data-nosnippet>483</a>        layout: d.layout,
+<a href=#484 id=484 data-nosnippet>484</a>        glyph,
+<a href=#485 id=485 data-nosnippet>485</a>    }
+<a href=#486 id=486 data-nosnippet>486</a>}
+<a href=#487 id=487 data-nosnippet>487</a>
+<a href=#488 id=488 data-nosnippet>488</a><span class="doccomment">/// The largest mean-colour distance (black to white, sRGB 0..255).
+<a href=#489 id=489 data-nosnippet>489</a></span><span class="kw">const </span>MAX_RGB_DISTANCE: f64 = <span class="number">441.672_955_930_063_7</span>;
+<a href=#490 id=490 data-nosnippet>490</a>
+<a href=#491 id=491 data-nosnippet>491</a><span class="doccomment">/// The distance from `img` to `reference` (#183's, by pixels).
+<a href=#492 id=492 data-nosnippet>492</a></span><span class="kw">pub fn </span>distance_to(reference: <span class="kw-2">&amp;</span>RgbImage, img: <span class="kw-2">&amp;</span>RgbaImage) -&gt; Distance {
+<a href=#493 id=493 data-nosnippet>493</a>    <span class="kw">let </span>rgb = image::DynamicImage::ImageRgba8(img.clone()).to_rgb8();
+<a href=#494 id=494 data-nosnippet>494</a>    distance_rgb(reference, <span class="kw-2">&amp;</span>rgb)
+<a href=#495 id=495 data-nosnippet>495</a>}
+<a href=#496 id=496 data-nosnippet>496</a>
+<a href=#497 id=497 data-nosnippet>497</a><span class="doccomment">/// What a frame is measured against: the reference picture, and its glyph
+<a href=#498 id=498 data-nosnippet>498</a>/// grid when there is one (`--reference-text`).
+<a href=#499 id=499 data-nosnippet>499</a></span><span class="kw">pub struct </span>Reference {
+<a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">pub </span>image: RgbImage,
+<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">pub </span>ink: <span class="prelude-ty">Option</span>&lt;InkGrid&gt;,
+<a href=#502 id=502 data-nosnippet>502</a>}
+<a href=#503 id=503 data-nosnippet>503</a>
+<a href=#504 id=504 data-nosnippet>504</a><span class="kw">impl </span>Reference {
+<a href=#505 id=505 data-nosnippet>505</a>    <span class="doccomment">/// The distance from a frame (its picture, and its grid when the ASCII
+<a href=#506 id=506 data-nosnippet>506</a>    /// style drew) to the reference. With a reference grid the score is the
+<a href=#507 id=507 data-nosnippet>507</a>    /// glyph metric, and a frame with no grid is a blank one.
+<a href=#508 id=508 data-nosnippet>508</a>    </span><span class="kw">pub fn </span>distance(<span class="kw-2">&amp;</span><span class="self">self</span>, img: <span class="kw-2">&amp;</span>RgbaImage, ink: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>InkGrid&gt;) -&gt; DistanceReport {
+<a href=#509 id=509 data-nosnippet>509</a>        <span class="kw">let </span>d = distance_to(<span class="kw-2">&amp;</span><span class="self">self</span>.image, img);
+<a href=#510 id=510 data-nosnippet>510</a>        <span class="kw">let </span>glyph = <span class="self">self</span>.ink.as_ref().map(|r| <span class="kw">match </span>ink {
+<a href=#511 id=511 data-nosnippet>511</a>            <span class="prelude-val">Some</span>(c) =&gt; glyph_distance(r, c),
+<a href=#512 id=512 data-nosnippet>512</a>            <span class="prelude-val">None </span>=&gt; glyph_distance(r, <span class="kw-2">&amp;</span>InkGrid::blank(r.cols, r.rows)),
+<a href=#513 id=513 data-nosnippet>513</a>        });
+<a href=#514 id=514 data-nosnippet>514</a>        distance_report(d, glyph)
+<a href=#515 id=515 data-nosnippet>515</a>    }
+<a href=#516 id=516 data-nosnippet>516</a>}
+<a href=#517 id=517 data-nosnippet>517</a>
+<a href=#518 id=518 data-nosnippet>518</a><span class="doccomment">/// Read `--reference-text` (an `--ascii-text` file) into a grid.
+<a href=#519 id=519 data-nosnippet>519</a></span><span class="kw">pub fn </span>load_reference_text(path: <span class="kw-2">&amp;</span>str, scale: <span class="kw-2">&amp;</span>InkScale) -&gt; anyhow::Result&lt;InkGrid&gt; {
+<a href=#520 id=520 data-nosnippet>520</a>    <span class="kw">use </span>anyhow::Context;
+<a href=#521 id=521 data-nosnippet>521</a>    <span class="kw">let </span>text = std::fs::read_to_string(path)
+<a href=#522 id=522 data-nosnippet>522</a>        .with_context(|| <span class="macro">format!</span>(<span class="string">"--reference-text: reading {path}"</span>))<span class="question-mark">?</span>;
+<a href=#523 id=523 data-nosnippet>523</a>    InkGrid::parse(<span class="kw-2">&amp;</span>text, scale).with_context(|| <span class="macro">format!</span>(<span class="string">"--reference-text: {path} has no cells"</span>))
+<a href=#524 id=524 data-nosnippet>524</a>}
+<a href=#525 id=525 data-nosnippet>525</a>
+<a href=#526 id=526 data-nosnippet>526</a><span class="doccomment">/// Load a reference image.
+<a href=#527 id=527 data-nosnippet>527</a></span><span class="kw">pub fn </span>load_reference(path: <span class="kw-2">&amp;</span>str) -&gt; anyhow::Result&lt;RgbImage&gt; {
+<a href=#528 id=528 data-nosnippet>528</a>    <span class="kw">use </span>anyhow::Context;
+<a href=#529 id=529 data-nosnippet>529</a>    <span class="prelude-val">Ok</span>(image::open(path)
+<a href=#530 id=530 data-nosnippet>530</a>        .with_context(|| <span class="macro">format!</span>(<span class="string">"--reference: reading {path}"</span>))<span class="question-mark">?
+<a href=#531 id=531 data-nosnippet>531</a>        </span>.to_rgb8())
+<a href=#532 id=532 data-nosnippet>532</a>}
+<a href=#533 id=533 data-nosnippet>533</a>
+<a href=#534 id=534 data-nosnippet>534</a><span class="doccomment">/// One column of a report: its value and what it measured.
+<a href=#535 id=535 data-nosnippet>535</a></span><span class="attr">#[derive(Debug, Clone, Serialize)]
+<a href=#536 id=536 data-nosnippet>536</a></span><span class="kw">pub struct </span>ColumnReport {
+<a href=#537 id=537 data-nosnippet>537</a>    <span class="doccomment">/// The column's index, left to right, top to bottom on the sheet.
+<a href=#538 id=538 data-nosnippet>538</a>    </span><span class="kw">pub </span>index: usize,
+<a href=#539 id=539 data-nosnippet>539</a>    <span class="doccomment">/// The value swept (`None` for a single frame).
+<a href=#540 id=540 data-nosnippet>540</a>    </span><span class="kw">pub </span>value: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#541 id=541 data-nosnippet>541</a>    <span class="kw">pub </span>image: ImageMeasures,
+<a href=#542 id=542 data-nosnippet>542</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#543 id=543 data-nosnippet>543</a>    </span><span class="kw">pub </span>ascii: <span class="prelude-ty">Option</span>&lt;AsciiMeasures&gt;,
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="attr">#[serde(skip_serializing_if = <span class="string">"Option::is_none"</span>)]
+<a href=#545 id=545 data-nosnippet>545</a>    </span><span class="kw">pub </span>distance: <span class="prelude-ty">Option</span>&lt;DistanceReport&gt;,
+<a href=#546 id=546 data-nosnippet>546</a>}
+<a href=#547 id=547 data-nosnippet>547</a>
+<a href=#548 id=548 data-nosnippet>548</a><span class="doccomment">/// `flint render --report FILE` (#357).
+<a href=#549 id=549 data-nosnippet>549</a></span><span class="attr">#[derive(Debug, Clone, Serialize)]
+<a href=#550 id=550 data-nosnippet>550</a></span><span class="kw">pub struct </span>RenderReport {
+<a href=#551 id=551 data-nosnippet>551</a>    <span class="kw">pub </span>scene: String,
+<a href=#552 id=552 data-nosnippet>552</a>    <span class="kw">pub </span>look: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#553 id=553 data-nosnippet>553</a>    <span class="doccomment">/// The swept key, when there was a sweep.
+<a href=#554 id=554 data-nosnippet>554</a>    </span><span class="kw">pub </span>sweep: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#555 id=555 data-nosnippet>555</a>    <span class="kw">pub </span>reference: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#556 id=556 data-nosnippet>556</a>    <span class="doccomment">/// Each column's size in pixels.
+<a href=#557 id=557 data-nosnippet>557</a>    </span><span class="kw">pub </span>width: u32,
+<a href=#558 id=558 data-nosnippet>558</a>    <span class="kw">pub </span>height: u32,
+<a href=#559 id=559 data-nosnippet>559</a>    <span class="doccomment">/// The thresholds the shares were counted at (of 255).
+<a href=#560 id=560 data-nosnippet>560</a>    </span><span class="kw">pub </span>thresholds: Thresholds,
+<a href=#561 id=561 data-nosnippet>561</a>    <span class="kw">pub </span>columns: Vec&lt;ColumnReport&gt;,
+<a href=#562 id=562 data-nosnippet>562</a>    <span class="doccomment">/// The column nearest the reference, when there is one.
+<a href=#563 id=563 data-nosnippet>563</a>    </span><span class="kw">pub </span>nearest: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#564 id=564 data-nosnippet>564</a>}
+<a href=#565 id=565 data-nosnippet>565</a>
+<a href=#566 id=566 data-nosnippet>566</a><span class="attr">#[derive(Debug, Clone, Copy, Serialize)]
+<a href=#567 id=567 data-nosnippet>567</a></span><span class="kw">pub struct </span>Thresholds {
+<a href=#568 id=568 data-nosnippet>568</a>    <span class="kw">pub </span>near_black: f64,
+<a href=#569 id=569 data-nosnippet>569</a>    <span class="kw">pub </span>near_white: f64,
+<a href=#570 id=570 data-nosnippet>570</a>    <span class="kw">pub </span>edge_step: f64,
+<a href=#571 id=571 data-nosnippet>571</a>}
+<a href=#572 id=572 data-nosnippet>572</a>
+<a href=#573 id=573 data-nosnippet>573</a><span class="kw">impl </span>Thresholds {
+<a href=#574 id=574 data-nosnippet>574</a>    <span class="kw">pub const </span>USED: <span class="self">Self </span>= <span class="self">Self </span>{
+<a href=#575 id=575 data-nosnippet>575</a>        near_black: NEAR_BLACK,
+<a href=#576 id=576 data-nosnippet>576</a>        near_white: NEAR_WHITE,
+<a href=#577 id=577 data-nosnippet>577</a>        edge_step: EDGE_STEP,
+<a href=#578 id=578 data-nosnippet>578</a>    };
+<a href=#579 id=579 data-nosnippet>579</a>}
+<a href=#580 id=580 data-nosnippet>580</a>
+<a href=#581 id=581 data-nosnippet>581</a><span class="kw">impl </span>RenderReport {
+<a href=#582 id=582 data-nosnippet>582</a>    <span class="doccomment">/// The index of the column with the lowest distance.
+<a href=#583 id=583 data-nosnippet>583</a>    </span><span class="kw">pub fn </span>nearest_column(columns: <span class="kw-2">&amp;</span>[ColumnReport]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#584 id=584 data-nosnippet>584</a>        columns
+<a href=#585 id=585 data-nosnippet>585</a>            .iter()
+<a href=#586 id=586 data-nosnippet>586</a>            .filter_map(|c| c.distance.as_ref().map(|d| (c.index, d.score)))
+<a href=#587 id=587 data-nosnippet>587</a>            .min_by(|a, b| a.<span class="number">1</span>.total_cmp(<span class="kw-2">&amp;</span>b.<span class="number">1</span>))
+<a href=#588 id=588 data-nosnippet>588</a>            .map(|(i, <span class="kw">_</span>)| i)
+<a href=#589 id=589 data-nosnippet>589</a>    }
+<a href=#590 id=590 data-nosnippet>590</a>}
+<a href=#591 id=591 data-nosnippet>591</a>
+<a href=#592 id=592 data-nosnippet>592</a><span class="doccomment">/// A short line for the terminal and a sheet label.
+<a href=#593 id=593 data-nosnippet>593</a></span><span class="kw">pub fn </span>summary(m: <span class="kw-2">&amp;</span>ImageMeasures, ascii: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AsciiMeasures&gt;) -&gt; String {
+<a href=#594 id=594 data-nosnippet>594</a>    <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="macro">format!</span>(
+<a href=#595 id=595 data-nosnippet>595</a>        <span class="string">"luma {:.2}  black {:.0}%  white {:.0}%  edges {:.0}%"</span>,
+<a href=#596 id=596 data-nosnippet>596</a>        m.mean_luminance,
+<a href=#597 id=597 data-nosnippet>597</a>        m.near_black * <span class="number">100.0</span>,
+<a href=#598 id=598 data-nosnippet>598</a>        m.near_white * <span class="number">100.0</span>,
+<a href=#599 id=599 data-nosnippet>599</a>        m.edge_density * <span class="number">100.0
+<a href=#600 id=600 data-nosnippet>600</a>    </span>);
+<a href=#601 id=601 data-nosnippet>601</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(a) = ascii {
+<a href=#602 id=602 data-nosnippet>602</a>        s.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"  blank cells {:.0}%"</span>, a.blank * <span class="number">100.0</span>));
+<a href=#603 id=603 data-nosnippet>603</a>    }
+<a href=#604 id=604 data-nosnippet>604</a>    s
+<a href=#605 id=605 data-nosnippet>605</a>}
+<a href=#606 id=606 data-nosnippet>606</a>
+<a href=#607 id=607 data-nosnippet>607</a><span class="doccomment">/// The style whose glyph grid the measures read: the first the run's
+<a href=#608 id=608 data-nosnippet>608</a>/// registry holds that keeps one (`StyleDescriptor::keeps_text`, #1982;
+<a href=#609 id=609 data-nosnippet>609</a>/// ASCII's), whose `font` and `ramp` options say how its glyphs ink.
+<a href=#610 id=610 data-nosnippet>610</a></span><span class="kw">fn </span>text_style() -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#611 id=611 data-nosnippet>611</a>    <span class="kw">crate</span>::base_styles().text_styles().next().map(|d| d.name)
+<a href=#612 id=612 data-nosnippet>612</a>}
+<a href=#613 id=613 data-nosnippet>613</a>
+<a href=#614 id=614 data-nosnippet>614</a><span class="doccomment">/// The ASCII style's ramp for `config`, darkest first: its `font` and
+<a href=#615 id=615 data-nosnippet>615</a>/// `ramp` options (the set's default ramp when none is named), looked up
+<a href=#616 id=616 data-nosnippet>616</a>/// beside the scene as the style does.
+<a href=#617 id=617 data-nosnippet>617</a></span><span class="kw">pub fn </span>ascii_ramp(
+<a href=#618 id=618 data-nosnippet>618</a>    config: <span class="kw-2">&amp;</span>flint_render::PostProcessConfig,
+<a href=#619 id=619 data-nosnippet>619</a>    scene: <span class="kw-2">&amp;</span>std::path::Path,
+<a href=#620 id=620 data-nosnippet>620</a>) -&gt; <span class="prelude-ty">Option</span>&lt;(String, Vec&lt;char&gt;)&gt; {
+<a href=#621 id=621 data-nosnippet>621</a>    <span class="kw">let </span>style = text_style();
+<a href=#622 id=622 data-nosnippet>622</a>    <span class="kw">let </span>font = style
+<a href=#623 id=623 data-nosnippet>623</a>        .and_then(|style| config.styles.option(style, <span class="string">"font"</span>))
+<a href=#624 id=624 data-nosnippet>624</a>        .filter(|f| !f.is_empty())
+<a href=#625 id=625 data-nosnippet>625</a>        .unwrap_or(<span class="string">"builtin"</span>)
+<a href=#626 id=626 data-nosnippet>626</a>        .to_string();
+<a href=#627 id=627 data-nosnippet>627</a>    <span class="kw">let </span>ramp = style
+<a href=#628 id=628 data-nosnippet>628</a>        .and_then(|style| config.styles.option(style, <span class="string">"ramp"</span>))
+<a href=#629 id=629 data-nosnippet>629</a>        .unwrap_or(<span class="string">""</span>)
+<a href=#630 id=630 data-nosnippet>630</a>        .to_string();
+<a href=#631 id=631 data-nosnippet>631</a>    <span class="kw">let </span><span class="kw-2">mut </span>cache = flint_render::glyph_atlas::GlyphSetCache::for_scene(scene);
+<a href=#632 id=632 data-nosnippet>632</a>    <span class="kw">let </span>set = cache.get(<span class="kw-2">&amp;</span>font).ok()<span class="question-mark">?</span>;
+<a href=#633 id=633 data-nosnippet>633</a>    <span class="kw">let </span>r = set.ramp(<span class="kw-2">&amp;</span>ramp).unwrap_or_else(|| set.default_ramp());
+<a href=#634 id=634 data-nosnippet>634</a>    <span class="prelude-val">Some</span>((<span class="macro">format!</span>(<span class="string">"{font}/{}"</span>, r.name()), r.glyphs().to_vec()))
+<a href=#635 id=635 data-nosnippet>635</a>}
+<a href=#636 id=636 data-nosnippet>636</a>
+<a href=#637 id=637 data-nosnippet>637</a><span class="attr">#[cfg(test)]
+<a href=#638 id=638 data-nosnippet>638</a></span><span class="kw">mod </span>tests {
+<a href=#639 id=639 data-nosnippet>639</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#640 id=640 data-nosnippet>640</a>    <span class="kw">use </span>image::Rgba;
+<a href=#641 id=641 data-nosnippet>641</a>
+<a href=#642 id=642 data-nosnippet>642</a>    <span class="attr">#[test]
+<a href=#643 id=643 data-nosnippet>643</a>    </span><span class="kw">fn </span>a_half_black_half_white_frame() {
+<a href=#644 id=644 data-nosnippet>644</a>        <span class="kw">let </span>img = RgbaImage::from_fn(<span class="number">8</span>, <span class="number">4</span>, |x, <span class="kw">_</span>| {
+<a href=#645 id=645 data-nosnippet>645</a>            <span class="kw">if </span>x &lt; <span class="number">4 </span>{
+<a href=#646 id=646 data-nosnippet>646</a>                Rgba([<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>])
+<a href=#647 id=647 data-nosnippet>647</a>            } <span class="kw">else </span>{
+<a href=#648 id=648 data-nosnippet>648</a>                Rgba([<span class="number">255</span>, <span class="number">255</span>, <span class="number">255</span>, <span class="number">255</span>])
+<a href=#649 id=649 data-nosnippet>649</a>            }
+<a href=#650 id=650 data-nosnippet>650</a>        });
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="kw">let </span>m = measure(<span class="kw-2">&amp;</span>img);
+<a href=#652 id=652 data-nosnippet>652</a>        <span class="macro">assert_eq!</span>(m.near_black, <span class="number">0.5</span>);
+<a href=#653 id=653 data-nosnippet>653</a>        <span class="macro">assert_eq!</span>(m.near_white, <span class="number">0.5</span>);
+<a href=#654 id=654 data-nosnippet>654</a>        <span class="macro">assert!</span>((m.mean_luminance - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-9</span>);
+<a href=#655 id=655 data-nosnippet>655</a>        <span class="comment">// One column of pixels (x = 3) steps to white on its right
+<a href=#656 id=656 data-nosnippet>656</a>        </span><span class="macro">assert_eq!</span>(m.edge_density, <span class="number">4.0 </span>/ <span class="number">32.0</span>);
+<a href=#657 id=657 data-nosnippet>657</a>    }
 <a href=#658 id=658 data-nosnippet>658</a>
-<a href=#659 id=659 data-nosnippet>659</a><span class="kw">impl </span>Thresholds {
-<a href=#660 id=660 data-nosnippet>660</a>    <span class="kw">pub const </span>USED: <span class="self">Self </span>= <span class="self">Self </span>{
-<a href=#661 id=661 data-nosnippet>661</a>        near_black: NEAR_BLACK,
-<a href=#662 id=662 data-nosnippet>662</a>        near_white: NEAR_WHITE,
-<a href=#663 id=663 data-nosnippet>663</a>        edge_step: EDGE_STEP,
-<a href=#664 id=664 data-nosnippet>664</a>    };
-<a href=#665 id=665 data-nosnippet>665</a>}
-<a href=#666 id=666 data-nosnippet>666</a>
-<a href=#667 id=667 data-nosnippet>667</a><span class="kw">impl </span>RenderReport {
-<a href=#668 id=668 data-nosnippet>668</a>    <span class="doccomment">/// The index of the column with the lowest distance.
-<a href=#669 id=669 data-nosnippet>669</a>    </span><span class="kw">pub fn </span>nearest_column(columns: <span class="kw-2">&amp;</span>[ColumnReport]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#670 id=670 data-nosnippet>670</a>        columns
-<a href=#671 id=671 data-nosnippet>671</a>            .iter()
-<a href=#672 id=672 data-nosnippet>672</a>            .filter_map(|c| c.distance.as_ref().map(|d| (c.index, d.score)))
-<a href=#673 id=673 data-nosnippet>673</a>            .min_by(|a, b| a.<span class="number">1</span>.total_cmp(<span class="kw-2">&amp;</span>b.<span class="number">1</span>))
-<a href=#674 id=674 data-nosnippet>674</a>            .map(|(i, <span class="kw">_</span>)| i)
-<a href=#675 id=675 data-nosnippet>675</a>    }
-<a href=#676 id=676 data-nosnippet>676</a>}
-<a href=#677 id=677 data-nosnippet>677</a>
-<a href=#678 id=678 data-nosnippet>678</a><span class="doccomment">/// A short line for the terminal and a sheet label.
-<a href=#679 id=679 data-nosnippet>679</a></span><span class="kw">pub fn </span>summary(m: <span class="kw-2">&amp;</span>ImageMeasures, ascii: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AsciiMeasures&gt;) -&gt; String {
-<a href=#680 id=680 data-nosnippet>680</a>    <span class="kw">let </span><span class="kw-2">mut </span>s = <span class="macro">format!</span>(
-<a href=#681 id=681 data-nosnippet>681</a>        <span class="string">"luma {:.2}  black {:.0}%  white {:.0}%  edges {:.0}%"</span>,
-<a href=#682 id=682 data-nosnippet>682</a>        m.mean_luminance,
-<a href=#683 id=683 data-nosnippet>683</a>        m.near_black * <span class="number">100.0</span>,
-<a href=#684 id=684 data-nosnippet>684</a>        m.near_white * <span class="number">100.0</span>,
-<a href=#685 id=685 data-nosnippet>685</a>        m.edge_density * <span class="number">100.0
-<a href=#686 id=686 data-nosnippet>686</a>    </span>);
-<a href=#687 id=687 data-nosnippet>687</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(a) = ascii {
-<a href=#688 id=688 data-nosnippet>688</a>        s.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"  blank cells {:.0}%"</span>, a.blank * <span class="number">100.0</span>));
-<a href=#689 id=689 data-nosnippet>689</a>    }
-<a href=#690 id=690 data-nosnippet>690</a>    s
-<a href=#691 id=691 data-nosnippet>691</a>}
-<a href=#692 id=692 data-nosnippet>692</a>
-<a href=#693 id=693 data-nosnippet>693</a><span class="doccomment">/// The ASCII style's ramp for `config`, darkest first: its `font` and
-<a href=#694 id=694 data-nosnippet>694</a>/// `ramp` options (the set's default ramp when none is named), looked up
-<a href=#695 id=695 data-nosnippet>695</a>/// beside the scene as the style does.
-<a href=#696 id=696 data-nosnippet>696</a></span><span class="kw">pub fn </span>ascii_ramp(
-<a href=#697 id=697 data-nosnippet>697</a>    config: <span class="kw-2">&amp;</span>flint_render::PostProcessConfig,
-<a href=#698 id=698 data-nosnippet>698</a>    scene: <span class="kw-2">&amp;</span>std::path::Path,
-<a href=#699 id=699 data-nosnippet>699</a>) -&gt; <span class="prelude-ty">Option</span>&lt;(String, Vec&lt;char&gt;)&gt; {
-<a href=#700 id=700 data-nosnippet>700</a>    <span class="kw">let </span>font = config
-<a href=#701 id=701 data-nosnippet>701</a>        .styles
-<a href=#702 id=702 data-nosnippet>702</a>        .option(<span class="string">"ascii"</span>, <span class="string">"font"</span>)
-<a href=#703 id=703 data-nosnippet>703</a>        .filter(|f| !f.is_empty())
-<a href=#704 id=704 data-nosnippet>704</a>        .unwrap_or(<span class="string">"builtin"</span>)
-<a href=#705 id=705 data-nosnippet>705</a>        .to_string();
-<a href=#706 id=706 data-nosnippet>706</a>    <span class="kw">let </span>ramp = config
-<a href=#707 id=707 data-nosnippet>707</a>        .styles
-<a href=#708 id=708 data-nosnippet>708</a>        .option(<span class="string">"ascii"</span>, <span class="string">"ramp"</span>)
-<a href=#709 id=709 data-nosnippet>709</a>        .unwrap_or(<span class="string">""</span>)
-<a href=#710 id=710 data-nosnippet>710</a>        .to_string();
-<a href=#711 id=711 data-nosnippet>711</a>    <span class="kw">let </span><span class="kw-2">mut </span>cache = flint_render::glyph_atlas::GlyphSetCache::for_scene(scene);
-<a href=#712 id=712 data-nosnippet>712</a>    <span class="kw">let </span>set = cache.get(<span class="kw-2">&amp;</span>font).ok()<span class="question-mark">?</span>;
-<a href=#713 id=713 data-nosnippet>713</a>    <span class="kw">let </span>r = set.ramp(<span class="kw-2">&amp;</span>ramp).unwrap_or_else(|| set.default_ramp());
-<a href=#714 id=714 data-nosnippet>714</a>    <span class="prelude-val">Some</span>((<span class="macro">format!</span>(<span class="string">"{font}/{}"</span>, r.name()), r.glyphs().to_vec()))
-<a href=#715 id=715 data-nosnippet>715</a>}
-<a href=#716 id=716 data-nosnippet>716</a>
-<a href=#717 id=717 data-nosnippet>717</a><span class="attr">#[cfg(test)]
-<a href=#718 id=718 data-nosnippet>718</a></span><span class="kw">mod </span>tests {
-<a href=#719 id=719 data-nosnippet>719</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#720 id=720 data-nosnippet>720</a>    <span class="kw">use </span>image::Rgba;
-<a href=#721 id=721 data-nosnippet>721</a>
-<a href=#722 id=722 data-nosnippet>722</a>    <span class="attr">#[test]
-<a href=#723 id=723 data-nosnippet>723</a>    </span><span class="kw">fn </span>a_half_black_half_white_frame() {
-<a href=#724 id=724 data-nosnippet>724</a>        <span class="kw">let </span>img = RgbaImage::from_fn(<span class="number">8</span>, <span class="number">4</span>, |x, <span class="kw">_</span>| {
-<a href=#725 id=725 data-nosnippet>725</a>            <span class="kw">if </span>x &lt; <span class="number">4 </span>{
-<a href=#726 id=726 data-nosnippet>726</a>                Rgba([<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>])
-<a href=#727 id=727 data-nosnippet>727</a>            } <span class="kw">else </span>{
-<a href=#728 id=728 data-nosnippet>728</a>                Rgba([<span class="number">255</span>, <span class="number">255</span>, <span class="number">255</span>, <span class="number">255</span>])
-<a href=#729 id=729 data-nosnippet>729</a>            }
-<a href=#730 id=730 data-nosnippet>730</a>        });
-<a href=#731 id=731 data-nosnippet>731</a>        <span class="kw">let </span>m = measure(<span class="kw-2">&amp;</span>img);
-<a href=#732 id=732 data-nosnippet>732</a>        <span class="macro">assert_eq!</span>(m.near_black, <span class="number">0.5</span>);
-<a href=#733 id=733 data-nosnippet>733</a>        <span class="macro">assert_eq!</span>(m.near_white, <span class="number">0.5</span>);
-<a href=#734 id=734 data-nosnippet>734</a>        <span class="macro">assert!</span>((m.mean_luminance - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-9</span>);
-<a href=#735 id=735 data-nosnippet>735</a>        <span class="comment">// One column of pixels (x = 3) steps to white on its right
-<a href=#736 id=736 data-nosnippet>736</a>        </span><span class="macro">assert_eq!</span>(m.edge_density, <span class="number">4.0 </span>/ <span class="number">32.0</span>);
-<a href=#737 id=737 data-nosnippet>737</a>    }
-<a href=#738 id=738 data-nosnippet>738</a>
-<a href=#739 id=739 data-nosnippet>739</a>    <span class="attr">#[test]
-<a href=#740 id=740 data-nosnippet>740</a>    </span><span class="kw">fn </span>a_cell_cropped_from_the_sheet_measures_the_same() {
-<a href=#741 id=741 data-nosnippet>741</a>        <span class="comment">// Five cells (two rows), each a different noisy picture
-<a href=#742 id=742 data-nosnippet>742</a>        </span><span class="kw">let </span>cells: Vec&lt;RgbaImage&gt; = (<span class="number">0</span>..<span class="number">5u32</span>)
-<a href=#743 id=743 data-nosnippet>743</a>            .map(|k| {
-<a href=#744 id=744 data-nosnippet>744</a>                RgbaImage::from_fn(<span class="number">96</span>, <span class="number">54</span>, |x, y| {
-<a href=#745 id=745 data-nosnippet>745</a>                    <span class="kw">let </span>v = ((x * <span class="number">7 </span>+ y * <span class="number">13 </span>+ k * <span class="number">31</span>) * (k + <span class="number">3</span>) % <span class="number">256</span>) <span class="kw">as </span>u8;
-<a href=#746 id=746 data-nosnippet>746</a>                    Rgba([v, v / <span class="number">2</span>, <span class="number">255 </span>- v, <span class="number">255</span>])
-<a href=#747 id=747 data-nosnippet>747</a>                })
-<a href=#748 id=748 data-nosnippet>748</a>            })
-<a href=#749 id=749 data-nosnippet>749</a>            .collect();
-<a href=#750 id=750 data-nosnippet>750</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="kw">crate</span>::commands::style_sheet::SheetText::new(
-<a href=#751 id=751 data-nosnippet>751</a>            <span class="string">"t"</span>,
-<a href=#752 id=752 data-nosnippet>752</a>            <span class="string">"s"</span>,
-<a href=#753 id=753 data-nosnippet>753</a>            (<span class="number">0</span>..<span class="number">5</span>).map(|i| <span class="macro">format!</span>(<span class="string">"v{i}  d 1.0 *"</span>)).collect(),
-<a href=#754 id=754 data-nosnippet>754</a>        );
-<a href=#755 id=755 data-nosnippet>755</a>        <span class="comment">// Notes add a band under each row (#216); the crop still finds the cells
-<a href=#756 id=756 data-nosnippet>756</a>        </span>text.notes = <span class="macro">vec!</span>[<span class="string">"note"</span>.into(); <span class="number">5</span>];
-<a href=#757 id=757 data-nosnippet>757</a>        <span class="kw">let </span>sheet = <span class="kw">crate</span>::commands::style_sheet::compose(<span class="kw-2">&amp;</span>cells, <span class="kw-2">&amp;</span>text);
-<a href=#758 id=758 data-nosnippet>758</a>        <span class="kw">for </span>(i, cell) <span class="kw">in </span>cells.iter().enumerate() {
-<a href=#759 id=759 data-nosnippet>759</a>            <span class="kw">let </span>(x, y) = <span class="kw">crate</span>::commands::style_sheet::cell_origin(<span class="number">96</span>, <span class="number">54</span>, <span class="kw-2">&amp;</span>text, i);
-<a href=#760 id=760 data-nosnippet>760</a>            <span class="kw">let </span>crop = image::imageops::crop_imm(<span class="kw-2">&amp;</span>sheet, x, y, <span class="number">96</span>, <span class="number">54</span>).to_image();
-<a href=#761 id=761 data-nosnippet>761</a>            <span class="macro">assert_eq!</span>(measure(<span class="kw-2">&amp;</span>crop), measure(cell), <span class="string">"cell {i}"</span>);
-<a href=#762 id=762 data-nosnippet>762</a>        }
-<a href=#763 id=763 data-nosnippet>763</a>    }
-<a href=#764 id=764 data-nosnippet>764</a>
-<a href=#765 id=765 data-nosnippet>765</a>    <span class="attr">#[test]
-<a href=#766 id=766 data-nosnippet>766</a>    </span><span class="kw">fn </span>a_flat_grey_has_no_edges_and_no_extremes() {
-<a href=#767 id=767 data-nosnippet>767</a>        <span class="kw">let </span>m = measure(<span class="kw-2">&amp;</span>RgbaImage::from_pixel(<span class="number">5</span>, <span class="number">5</span>, Rgba([<span class="number">128</span>, <span class="number">128</span>, <span class="number">128</span>, <span class="number">255</span>])));
-<a href=#768 id=768 data-nosnippet>768</a>        <span class="macro">assert_eq!</span>(
-<a href=#769 id=769 data-nosnippet>769</a>            (m.near_black, m.near_white, m.edge_density),
-<a href=#770 id=770 data-nosnippet>770</a>            (<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>)
-<a href=#771 id=771 data-nosnippet>771</a>        );
-<a href=#772 id=772 data-nosnippet>772</a>        <span class="macro">assert_eq!</span>(m.mean_rgb, [<span class="number">128</span>, <span class="number">128</span>, <span class="number">128</span>]);
-<a href=#773 id=773 data-nosnippet>773</a>    }
-<a href=#774 id=774 data-nosnippet>774</a>
-<a href=#775 id=775 data-nosnippet>775</a>    <span class="kw">fn </span>grid(text: <span class="kw-2">&amp;</span>str) -&gt; InkGrid {
-<a href=#776 id=776 data-nosnippet>776</a>        InkGrid::parse(text, <span class="kw-2">&amp;</span>InkScale::builtin()).unwrap()
-<a href=#777 id=777 data-nosnippet>777</a>    }
-<a href=#778 id=778 data-nosnippet>778</a>
-<a href=#779 id=779 data-nosnippet>779</a>    <span class="attr">#[test]
-<a href=#780 id=780 data-nosnippet>780</a>    </span><span class="kw">fn </span>a_glyph_reads_as_its_ink() {
-<a href=#781 id=781 data-nosnippet>781</a>        <span class="kw">let </span>s = InkScale::builtin();
-<a href=#782 id=782 data-nosnippet>782</a>        <span class="macro">assert_eq!</span>(s.ink(<span class="string">' '</span>), <span class="number">0.0</span>);
-<a href=#783 id=783 data-nosnippet>783</a>        <span class="kw">let </span>(dot, hash, at) = (s.ink(<span class="string">'.'</span>), s.ink(<span class="string">'#'</span>), s.ink(<span class="string">'@'</span>));
-<a href=#784 id=784 data-nosnippet>784</a>        <span class="macro">assert!</span>(<span class="number">0.0 </span>&lt; dot &amp;&amp; dot &lt; hash &amp;&amp; hash &lt;= <span class="number">1.0</span>, <span class="string">"{dot} {hash}"</span>);
-<a href=#785 id=785 data-nosnippet>785</a>        <span class="macro">assert!</span>(at &gt; <span class="number">0.5</span>, <span class="string">"a dense letter is near full: {at}"</span>);
-<a href=#786 id=786 data-nosnippet>786</a>        <span class="comment">// Printable ASCII tops out at 1; a block may pass it and is held there
-<a href=#787 id=787 data-nosnippet>787</a>        </span><span class="kw">let </span>densest = (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
-<a href=#788 id=788 data-nosnippet>788</a>            .map(|c| s.ink(char::from(c)))
-<a href=#789 id=789 data-nosnippet>789</a>            .fold(<span class="number">0.0f32</span>, f32::max);
-<a href=#790 id=790 data-nosnippet>790</a>        <span class="macro">assert_eq!</span>(densest, <span class="number">1.0</span>);
-<a href=#791 id=791 data-nosnippet>791</a>        <span class="macro">assert_eq!</span>(s.ink(<span class="string">'\u{e000}'</span>), UNKNOWN_INK, <span class="string">"a glyph no atlas has"</span>);
-<a href=#792 id=792 data-nosnippet>792</a>    }
-<a href=#793 id=793 data-nosnippet>793</a>
-<a href=#794 id=794 data-nosnippet>794</a>    <span class="attr">#[test]
-<a href=#795 id=795 data-nosnippet>795</a>    </span><span class="kw">fn </span>an_ascii_text_file_parses_short_lines_as_blank() {
-<a href=#796 id=796 data-nosnippet>796</a>        <span class="kw">let </span>g = grid(<span class="string">"##\r\n#\n"</span>);
-<a href=#797 id=797 data-nosnippet>797</a>        <span class="macro">assert_eq!</span>((g.cols, g.rows), (<span class="number">2</span>, <span class="number">2</span>));
-<a href=#798 id=798 data-nosnippet>798</a>        <span class="macro">assert_eq!</span>(g.ink[<span class="number">3</span>], <span class="number">0.0</span>);
-<a href=#799 id=799 data-nosnippet>799</a>        <span class="macro">assert_eq!</span>(g.blank_share(), <span class="number">0.25</span>);
-<a href=#800 id=800 data-nosnippet>800</a>        <span class="macro">assert_eq!</span>(g.glyphs[<span class="number">0</span>], (<span class="string">'#'</span>, <span class="number">3</span>));
-<a href=#801 id=801 data-nosnippet>801</a>        <span class="macro">assert!</span>(InkGrid::parse(<span class="string">""</span>, <span class="kw-2">&amp;</span>InkScale::builtin()).is_none());
-<a href=#802 id=802 data-nosnippet>802</a>    }
-<a href=#803 id=803 data-nosnippet>803</a>
-<a href=#804 id=804 data-nosnippet>804</a>    <span class="attr">#[test]
-<a href=#805 id=805 data-nosnippet>805</a>    </span><span class="kw">fn </span>a_grid_is_zero_from_itself_and_far_from_blank() {
-<a href=#806 id=806 data-nosnippet>806</a>        <span class="kw">let </span>dense = grid(<span class="string">"@@@@\n@@@@\n"</span>);
-<a href=#807 id=807 data-nosnippet>807</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>dense, <span class="kw-2">&amp;</span>dense);
-<a href=#808 id=808 data-nosnippet>808</a>        <span class="macro">assert_eq!</span>((d.coverage, d.layout), (<span class="number">0.0</span>, <span class="number">0.0</span>));
-<a href=#809 id=809 data-nosnippet>809</a>        <span class="kw">let </span>ink = f64::from(InkScale::builtin().ink(<span class="string">'@'</span>));
-<a href=#810 id=810 data-nosnippet>810</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>dense, <span class="kw-2">&amp;</span>InkGrid::blank(<span class="number">4</span>, <span class="number">2</span>));
-<a href=#811 id=811 data-nosnippet>811</a>        <span class="macro">assert!</span>((d.coverage - ink).abs() &lt; <span class="number">1e-6</span>, <span class="string">"{d:?}"</span>);
-<a href=#812 id=812 data-nosnippet>812</a>        <span class="macro">assert!</span>((d.layout - ink).abs() &lt; <span class="number">1e-6</span>, <span class="string">"{d:?}"</span>);
-<a href=#813 id=813 data-nosnippet>813</a>    }
-<a href=#814 id=814 data-nosnippet>814</a>
-<a href=#815 id=815 data-nosnippet>815</a>    <span class="attr">#[test]
-<a href=#816 id=816 data-nosnippet>816</a>    </span><span class="kw">fn </span>a_near_letter_is_closer_than_a_far_one() {
-<a href=#817 id=817 data-nosnippet>817</a>        <span class="comment">// Earth mover's: '#' for '@' is a short move, '.' for '@' a long one
-<a href=#818 id=818 data-nosnippet>818</a>        </span><span class="kw">let </span>r = grid(<span class="string">"@@@@\n"</span>);
-<a href=#819 id=819 data-nosnippet>819</a>        <span class="kw">let </span>near = glyph_distance(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>grid(<span class="string">"####\n"</span>)).coverage;
-<a href=#820 id=820 data-nosnippet>820</a>        <span class="kw">let </span>far = glyph_distance(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>grid(<span class="string">"....\n"</span>)).coverage;
-<a href=#821 id=821 data-nosnippet>821</a>        <span class="macro">assert!</span>(near &lt; far, <span class="string">"{near} vs {far}"</span>);
-<a href=#822 id=822 data-nosnippet>822</a>    }
-<a href=#823 id=823 data-nosnippet>823</a>
-<a href=#824 id=824 data-nosnippet>824</a>    <span class="attr">#[test]
-<a href=#825 id=825 data-nosnippet>825</a>    </span><span class="kw">fn </span>grids_of_different_cells_compare_by_the_frame() {
-<a href=#826 id=826 data-nosnippet>826</a>        <span class="comment">// The same picture at two cell sizes: dense on the left, blank on the right
-<a href=#827 id=827 data-nosnippet>827</a>        </span><span class="kw">let </span>coarse = grid(<span class="string">"@@  \n@@  \n"</span>);
-<a href=#828 id=828 data-nosnippet>828</a>        <span class="kw">let </span>fine = grid(<span class="string">"@@@@    \n@@@@    \n@@@@    \n@@@@    \n"</span>);
-<a href=#829 id=829 data-nosnippet>829</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>coarse, <span class="kw-2">&amp;</span>fine);
-<a href=#830 id=830 data-nosnippet>830</a>        <span class="macro">assert!</span>(d.coverage &lt; <span class="number">1e-9 </span>&amp;&amp; d.layout &lt; <span class="number">1e-9</span>, <span class="string">"{d:?}"</span>);
-<a href=#831 id=831 data-nosnippet>831</a>        <span class="comment">// Mirrored, the mix is the same and the layout isn't
-<a href=#832 id=832 data-nosnippet>832</a>        </span><span class="kw">let </span>mirrored = grid(<span class="string">"  @@\n  @@\n"</span>);
-<a href=#833 id=833 data-nosnippet>833</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>coarse, <span class="kw-2">&amp;</span>mirrored);
-<a href=#834 id=834 data-nosnippet>834</a>        <span class="macro">assert!</span>(d.coverage &lt; <span class="number">1e-9 </span>&amp;&amp; d.layout &gt; <span class="number">0.5</span>, <span class="string">"{d:?}"</span>);
-<a href=#835 id=835 data-nosnippet>835</a>    }
-<a href=#836 id=836 data-nosnippet>836</a>
-<a href=#837 id=837 data-nosnippet>837</a>    <span class="attr">#[test]
-<a href=#838 id=838 data-nosnippet>838</a>    </span><span class="kw">fn </span>the_score_is_its_terms_and_pixels_keep_183s_score() {
-<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">let </span>a = RgbImage::from_pixel(<span class="number">8</span>, <span class="number">8</span>, image::Rgb([<span class="number">200</span>, <span class="number">40</span>, <span class="number">40</span>]));
-<a href=#840 id=840 data-nosnippet>840</a>        <span class="kw">let </span>b = RgbaImage::from_pixel(<span class="number">8</span>, <span class="number">8</span>, Rgba([<span class="number">20</span>, <span class="number">40</span>, <span class="number">90</span>, <span class="number">255</span>]));
-<a href=#841 id=841 data-nosnippet>841</a>        <span class="kw">let </span>pixels = distance_to(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b);
-<a href=#842 id=842 data-nosnippet>842</a>        <span class="kw">let </span>report = DistanceReport::from(pixels);
-<a href=#843 id=843 data-nosnippet>843</a>        <span class="macro">assert_eq!</span>(report.metric, Metric::Pixels);
-<a href=#844 id=844 data-nosnippet>844</a>        <span class="macro">assert!</span>((report.score - pixels.score).abs() &lt; <span class="number">1e-9</span>);
-<a href=#845 id=845 data-nosnippet>845</a>        <span class="kw">let </span>sum: f64 = report.terms.iter().map(|t| t.points).sum();
-<a href=#846 id=846 data-nosnippet>846</a>        <span class="macro">assert!</span>((sum - report.score).abs() &lt; <span class="number">1e-9</span>);
-<a href=#847 id=847 data-nosnippet>847</a>
-<a href=#848 id=848 data-nosnippet>848</a>        <span class="comment">// A reference grid scores by glyphs; a frame with none is a blank one
-<a href=#849 id=849 data-nosnippet>849</a>        </span><span class="kw">let </span>reference = Reference {
-<a href=#850 id=850 data-nosnippet>850</a>            image: a,
-<a href=#851 id=851 data-nosnippet>851</a>            ink: <span class="prelude-val">Some</span>(grid(<span class="string">"@@\n@@\n"</span>)),
-<a href=#852 id=852 data-nosnippet>852</a>        };
-<a href=#853 id=853 data-nosnippet>853</a>        <span class="kw">let </span>d = reference.distance(<span class="kw-2">&amp;</span>b, <span class="prelude-val">None</span>);
-<a href=#854 id=854 data-nosnippet>854</a>        <span class="macro">assert_eq!</span>(d.metric, Metric::Glyphs);
-<a href=#855 id=855 data-nosnippet>855</a>        <span class="macro">assert_eq!</span>(
-<a href=#856 id=856 data-nosnippet>856</a>            d.terms.iter().map(|t| t.term).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
-<a href=#857 id=857 data-nosnippet>857</a>            [<span class="string">"mean colour"</span>, <span class="string">"glyph coverage"</span>, <span class="string">"glyph layout"</span>]
-<a href=#858 id=858 data-nosnippet>858</a>        );
-<a href=#859 id=859 data-nosnippet>859</a>        <span class="kw">let </span>same = reference.distance(<span class="kw-2">&amp;</span>b, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>grid(<span class="string">"@@\n@@\n"</span>)));
-<a href=#860 id=860 data-nosnippet>860</a>        <span class="macro">assert!</span>(same.score &lt; d.score);
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="macro">assert!</span>(
-<a href=#862 id=862 data-nosnippet>862</a>            (same.score - same.terms[<span class="number">0</span>].points).abs() &lt; <span class="number">1e-9</span>,
-<a href=#863 id=863 data-nosnippet>863</a>            <span class="string">"only colour left"
-<a href=#864 id=864 data-nosnippet>864</a>        </span>);
-<a href=#865 id=865 data-nosnippet>865</a>        <span class="comment">// The pixel terms are still there to read
-<a href=#866 id=866 data-nosnippet>866</a>        </span><span class="macro">assert!</span>((same.histogram - pixels.histogram).abs() &lt; <span class="number">1e-9</span>);
-<a href=#867 id=867 data-nosnippet>867</a>    }
-<a href=#868 id=868 data-nosnippet>868</a>
-<a href=#869 id=869 data-nosnippet>869</a>    <span class="attr">#[test]
-<a href=#870 id=870 data-nosnippet>870</a>    </span><span class="kw">fn </span>ascii_steps_count_cells_on_the_ramp() {
-<a href=#871 id=871 data-nosnippet>871</a>        <span class="kw">use </span>flint_render::stylize::text::{GlyphCell, GlyphText};
-<a href=#872 id=872 data-nosnippet>872</a>        <span class="kw">let </span>cell = |g: char| GlyphCell {
-<a href=#873 id=873 data-nosnippet>873</a>            glyph: <span class="prelude-val">Some</span>(g),
-<a href=#874 id=874 data-nosnippet>874</a>            ink: [<span class="number">255</span>; <span class="number">3</span>],
-<a href=#875 id=875 data-nosnippet>875</a>            ground: [<span class="number">0</span>; <span class="number">3</span>],
-<a href=#876 id=876 data-nosnippet>876</a>        };
-<a href=#877 id=877 data-nosnippet>877</a>        <span class="kw">let </span>text = GlyphText {
-<a href=#878 id=878 data-nosnippet>878</a>            cols: <span class="number">4</span>,
-<a href=#879 id=879 data-nosnippet>879</a>            rows: <span class="number">1</span>,
-<a href=#880 id=880 data-nosnippet>880</a>            cells: <span class="macro">vec!</span>[cell(<span class="string">' '</span>), cell(<span class="string">' '</span>), cell(<span class="string">'#'</span>), cell(<span class="string">'/'</span>)],
-<a href=#881 id=881 data-nosnippet>881</a>        };
-<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">let </span>a = measure_ascii(<span class="kw-2">&amp;</span>text, <span class="prelude-val">Some</span>((<span class="string">"t"</span>.into(), <span class="macro">vec!</span>[<span class="string">' '</span>, <span class="string">'.'</span>, <span class="string">'#'</span>])));
-<a href=#883 id=883 data-nosnippet>883</a>        <span class="macro">assert_eq!</span>(a.blank, <span class="number">0.5</span>);
-<a href=#884 id=884 data-nosnippet>884</a>        <span class="macro">assert_eq!</span>(
-<a href=#885 id=885 data-nosnippet>885</a>            a.steps.iter().map(|s| s.share).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
-<a href=#886 id=886 data-nosnippet>886</a>            [<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.25</span>]
-<a href=#887 id=887 data-nosnippet>887</a>        );
-<a href=#888 id=888 data-nosnippet>888</a>        <span class="macro">assert_eq!</span>(a.off_ramp, <span class="number">0.25</span>, <span class="string">"the edge glyph"</span>);
-<a href=#889 id=889 data-nosnippet>889</a>        <span class="macro">assert_eq!</span>(a.glyphs[<span class="number">0</span>].glyph, <span class="string">' '</span>);
-<a href=#890 id=890 data-nosnippet>890</a>    }
-<a href=#891 id=891 data-nosnippet>891</a>}
+<a href=#659 id=659 data-nosnippet>659</a>    <span class="attr">#[test]
+<a href=#660 id=660 data-nosnippet>660</a>    </span><span class="kw">fn </span>a_cell_cropped_from_the_sheet_measures_the_same() {
+<a href=#661 id=661 data-nosnippet>661</a>        <span class="comment">// Five cells (two rows), each a different noisy picture
+<a href=#662 id=662 data-nosnippet>662</a>        </span><span class="kw">let </span>cells: Vec&lt;RgbaImage&gt; = (<span class="number">0</span>..<span class="number">5u32</span>)
+<a href=#663 id=663 data-nosnippet>663</a>            .map(|k| {
+<a href=#664 id=664 data-nosnippet>664</a>                RgbaImage::from_fn(<span class="number">96</span>, <span class="number">54</span>, |x, y| {
+<a href=#665 id=665 data-nosnippet>665</a>                    <span class="kw">let </span>v = ((x * <span class="number">7 </span>+ y * <span class="number">13 </span>+ k * <span class="number">31</span>) * (k + <span class="number">3</span>) % <span class="number">256</span>) <span class="kw">as </span>u8;
+<a href=#666 id=666 data-nosnippet>666</a>                    Rgba([v, v / <span class="number">2</span>, <span class="number">255 </span>- v, <span class="number">255</span>])
+<a href=#667 id=667 data-nosnippet>667</a>                })
+<a href=#668 id=668 data-nosnippet>668</a>            })
+<a href=#669 id=669 data-nosnippet>669</a>            .collect();
+<a href=#670 id=670 data-nosnippet>670</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="kw">crate</span>::commands::style_sheet::SheetText::new(
+<a href=#671 id=671 data-nosnippet>671</a>            <span class="string">"t"</span>,
+<a href=#672 id=672 data-nosnippet>672</a>            <span class="string">"s"</span>,
+<a href=#673 id=673 data-nosnippet>673</a>            (<span class="number">0</span>..<span class="number">5</span>).map(|i| <span class="macro">format!</span>(<span class="string">"v{i}  d 1.0 *"</span>)).collect(),
+<a href=#674 id=674 data-nosnippet>674</a>        );
+<a href=#675 id=675 data-nosnippet>675</a>        <span class="comment">// Notes add a band under each row (#216); the crop still finds the cells
+<a href=#676 id=676 data-nosnippet>676</a>        </span>text.notes = <span class="macro">vec!</span>[<span class="string">"note"</span>.into(); <span class="number">5</span>];
+<a href=#677 id=677 data-nosnippet>677</a>        <span class="kw">let </span>sheet = <span class="kw">crate</span>::commands::style_sheet::compose(<span class="kw-2">&amp;</span>cells, <span class="kw-2">&amp;</span>text);
+<a href=#678 id=678 data-nosnippet>678</a>        <span class="kw">for </span>(i, cell) <span class="kw">in </span>cells.iter().enumerate() {
+<a href=#679 id=679 data-nosnippet>679</a>            <span class="kw">let </span>(x, y) = <span class="kw">crate</span>::commands::style_sheet::cell_origin(<span class="number">96</span>, <span class="number">54</span>, <span class="kw-2">&amp;</span>text, i);
+<a href=#680 id=680 data-nosnippet>680</a>            <span class="kw">let </span>crop = image::imageops::crop_imm(<span class="kw-2">&amp;</span>sheet, x, y, <span class="number">96</span>, <span class="number">54</span>).to_image();
+<a href=#681 id=681 data-nosnippet>681</a>            <span class="macro">assert_eq!</span>(measure(<span class="kw-2">&amp;</span>crop), measure(cell), <span class="string">"cell {i}"</span>);
+<a href=#682 id=682 data-nosnippet>682</a>        }
+<a href=#683 id=683 data-nosnippet>683</a>    }
+<a href=#684 id=684 data-nosnippet>684</a>
+<a href=#685 id=685 data-nosnippet>685</a>    <span class="attr">#[test]
+<a href=#686 id=686 data-nosnippet>686</a>    </span><span class="kw">fn </span>a_flat_grey_has_no_edges_and_no_extremes() {
+<a href=#687 id=687 data-nosnippet>687</a>        <span class="kw">let </span>m = measure(<span class="kw-2">&amp;</span>RgbaImage::from_pixel(<span class="number">5</span>, <span class="number">5</span>, Rgba([<span class="number">128</span>, <span class="number">128</span>, <span class="number">128</span>, <span class="number">255</span>])));
+<a href=#688 id=688 data-nosnippet>688</a>        <span class="macro">assert_eq!</span>(
+<a href=#689 id=689 data-nosnippet>689</a>            (m.near_black, m.near_white, m.edge_density),
+<a href=#690 id=690 data-nosnippet>690</a>            (<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>)
+<a href=#691 id=691 data-nosnippet>691</a>        );
+<a href=#692 id=692 data-nosnippet>692</a>        <span class="macro">assert_eq!</span>(m.mean_rgb, [<span class="number">128</span>, <span class="number">128</span>, <span class="number">128</span>]);
+<a href=#693 id=693 data-nosnippet>693</a>    }
+<a href=#694 id=694 data-nosnippet>694</a>
+<a href=#695 id=695 data-nosnippet>695</a>    <span class="kw">fn </span>grid(text: <span class="kw-2">&amp;</span>str) -&gt; InkGrid {
+<a href=#696 id=696 data-nosnippet>696</a>        InkGrid::parse(text, <span class="kw-2">&amp;</span>InkScale::builtin()).unwrap()
+<a href=#697 id=697 data-nosnippet>697</a>    }
+<a href=#698 id=698 data-nosnippet>698</a>
+<a href=#699 id=699 data-nosnippet>699</a>    <span class="attr">#[test]
+<a href=#700 id=700 data-nosnippet>700</a>    </span><span class="kw">fn </span>a_glyph_reads_as_its_ink() {
+<a href=#701 id=701 data-nosnippet>701</a>        <span class="kw">let </span>s = InkScale::builtin();
+<a href=#702 id=702 data-nosnippet>702</a>        <span class="macro">assert_eq!</span>(s.ink(<span class="string">' '</span>), <span class="number">0.0</span>);
+<a href=#703 id=703 data-nosnippet>703</a>        <span class="kw">let </span>(dot, hash, at) = (s.ink(<span class="string">'.'</span>), s.ink(<span class="string">'#'</span>), s.ink(<span class="string">'@'</span>));
+<a href=#704 id=704 data-nosnippet>704</a>        <span class="macro">assert!</span>(<span class="number">0.0 </span>&lt; dot &amp;&amp; dot &lt; hash &amp;&amp; hash &lt;= <span class="number">1.0</span>, <span class="string">"{dot} {hash}"</span>);
+<a href=#705 id=705 data-nosnippet>705</a>        <span class="macro">assert!</span>(at &gt; <span class="number">0.5</span>, <span class="string">"a dense letter is near full: {at}"</span>);
+<a href=#706 id=706 data-nosnippet>706</a>        <span class="comment">// Printable ASCII tops out at 1; a block may pass it and is held there
+<a href=#707 id=707 data-nosnippet>707</a>        </span><span class="kw">let </span>densest = (<span class="number">0x21u8</span>..=<span class="number">0x7e</span>)
+<a href=#708 id=708 data-nosnippet>708</a>            .map(|c| s.ink(char::from(c)))
+<a href=#709 id=709 data-nosnippet>709</a>            .fold(<span class="number">0.0f32</span>, f32::max);
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="macro">assert_eq!</span>(densest, <span class="number">1.0</span>);
+<a href=#711 id=711 data-nosnippet>711</a>        <span class="macro">assert_eq!</span>(s.ink(<span class="string">'\u{e000}'</span>), UNKNOWN_INK, <span class="string">"a glyph no atlas has"</span>);
+<a href=#712 id=712 data-nosnippet>712</a>    }
+<a href=#713 id=713 data-nosnippet>713</a>
+<a href=#714 id=714 data-nosnippet>714</a>    <span class="attr">#[test]
+<a href=#715 id=715 data-nosnippet>715</a>    </span><span class="kw">fn </span>an_ascii_text_file_parses_short_lines_as_blank() {
+<a href=#716 id=716 data-nosnippet>716</a>        <span class="kw">let </span>g = grid(<span class="string">"##\r\n#\n"</span>);
+<a href=#717 id=717 data-nosnippet>717</a>        <span class="macro">assert_eq!</span>((g.cols, g.rows), (<span class="number">2</span>, <span class="number">2</span>));
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="macro">assert_eq!</span>(g.ink[<span class="number">3</span>], <span class="number">0.0</span>);
+<a href=#719 id=719 data-nosnippet>719</a>        <span class="macro">assert_eq!</span>(g.blank_share(), <span class="number">0.25</span>);
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="macro">assert_eq!</span>(g.glyphs[<span class="number">0</span>], (<span class="string">'#'</span>, <span class="number">3</span>));
+<a href=#721 id=721 data-nosnippet>721</a>        <span class="macro">assert!</span>(InkGrid::parse(<span class="string">""</span>, <span class="kw-2">&amp;</span>InkScale::builtin()).is_none());
+<a href=#722 id=722 data-nosnippet>722</a>    }
+<a href=#723 id=723 data-nosnippet>723</a>
+<a href=#724 id=724 data-nosnippet>724</a>    <span class="attr">#[test]
+<a href=#725 id=725 data-nosnippet>725</a>    </span><span class="kw">fn </span>a_grid_is_zero_from_itself_and_far_from_blank() {
+<a href=#726 id=726 data-nosnippet>726</a>        <span class="kw">let </span>dense = grid(<span class="string">"@@@@\n@@@@\n"</span>);
+<a href=#727 id=727 data-nosnippet>727</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>dense, <span class="kw-2">&amp;</span>dense);
+<a href=#728 id=728 data-nosnippet>728</a>        <span class="macro">assert_eq!</span>((d.coverage, d.layout), (<span class="number">0.0</span>, <span class="number">0.0</span>));
+<a href=#729 id=729 data-nosnippet>729</a>        <span class="kw">let </span>ink = f64::from(InkScale::builtin().ink(<span class="string">'@'</span>));
+<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>dense, <span class="kw-2">&amp;</span>InkGrid::blank(<span class="number">4</span>, <span class="number">2</span>));
+<a href=#731 id=731 data-nosnippet>731</a>        <span class="macro">assert!</span>((d.coverage - ink).abs() &lt; <span class="number">1e-6</span>, <span class="string">"{d:?}"</span>);
+<a href=#732 id=732 data-nosnippet>732</a>        <span class="macro">assert!</span>((d.layout - ink).abs() &lt; <span class="number">1e-6</span>, <span class="string">"{d:?}"</span>);
+<a href=#733 id=733 data-nosnippet>733</a>    }
+<a href=#734 id=734 data-nosnippet>734</a>
+<a href=#735 id=735 data-nosnippet>735</a>    <span class="attr">#[test]
+<a href=#736 id=736 data-nosnippet>736</a>    </span><span class="kw">fn </span>a_near_letter_is_closer_than_a_far_one() {
+<a href=#737 id=737 data-nosnippet>737</a>        <span class="comment">// Earth mover's: '#' for '@' is a short move, '.' for '@' a long one
+<a href=#738 id=738 data-nosnippet>738</a>        </span><span class="kw">let </span>r = grid(<span class="string">"@@@@\n"</span>);
+<a href=#739 id=739 data-nosnippet>739</a>        <span class="kw">let </span>near = glyph_distance(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>grid(<span class="string">"####\n"</span>)).coverage;
+<a href=#740 id=740 data-nosnippet>740</a>        <span class="kw">let </span>far = glyph_distance(<span class="kw-2">&amp;</span>r, <span class="kw-2">&amp;</span>grid(<span class="string">"....\n"</span>)).coverage;
+<a href=#741 id=741 data-nosnippet>741</a>        <span class="macro">assert!</span>(near &lt; far, <span class="string">"{near} vs {far}"</span>);
+<a href=#742 id=742 data-nosnippet>742</a>    }
+<a href=#743 id=743 data-nosnippet>743</a>
+<a href=#744 id=744 data-nosnippet>744</a>    <span class="attr">#[test]
+<a href=#745 id=745 data-nosnippet>745</a>    </span><span class="kw">fn </span>grids_of_different_cells_compare_by_the_frame() {
+<a href=#746 id=746 data-nosnippet>746</a>        <span class="comment">// The same picture at two cell sizes: dense on the left, blank on the right
+<a href=#747 id=747 data-nosnippet>747</a>        </span><span class="kw">let </span>coarse = grid(<span class="string">"@@  \n@@  \n"</span>);
+<a href=#748 id=748 data-nosnippet>748</a>        <span class="kw">let </span>fine = grid(<span class="string">"@@@@    \n@@@@    \n@@@@    \n@@@@    \n"</span>);
+<a href=#749 id=749 data-nosnippet>749</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>coarse, <span class="kw-2">&amp;</span>fine);
+<a href=#750 id=750 data-nosnippet>750</a>        <span class="macro">assert!</span>(d.coverage &lt; <span class="number">1e-9 </span>&amp;&amp; d.layout &lt; <span class="number">1e-9</span>, <span class="string">"{d:?}"</span>);
+<a href=#751 id=751 data-nosnippet>751</a>        <span class="comment">// Mirrored, the mix is the same and the layout isn't
+<a href=#752 id=752 data-nosnippet>752</a>        </span><span class="kw">let </span>mirrored = grid(<span class="string">"  @@\n  @@\n"</span>);
+<a href=#753 id=753 data-nosnippet>753</a>        <span class="kw">let </span>d = glyph_distance(<span class="kw-2">&amp;</span>coarse, <span class="kw-2">&amp;</span>mirrored);
+<a href=#754 id=754 data-nosnippet>754</a>        <span class="macro">assert!</span>(d.coverage &lt; <span class="number">1e-9 </span>&amp;&amp; d.layout &gt; <span class="number">0.5</span>, <span class="string">"{d:?}"</span>);
+<a href=#755 id=755 data-nosnippet>755</a>    }
+<a href=#756 id=756 data-nosnippet>756</a>
+<a href=#757 id=757 data-nosnippet>757</a>    <span class="attr">#[test]
+<a href=#758 id=758 data-nosnippet>758</a>    </span><span class="kw">fn </span>the_score_is_its_terms_and_pixels_keep_183s_score() {
+<a href=#759 id=759 data-nosnippet>759</a>        <span class="kw">let </span>a = RgbImage::from_pixel(<span class="number">8</span>, <span class="number">8</span>, image::Rgb([<span class="number">200</span>, <span class="number">40</span>, <span class="number">40</span>]));
+<a href=#760 id=760 data-nosnippet>760</a>        <span class="kw">let </span>b = RgbaImage::from_pixel(<span class="number">8</span>, <span class="number">8</span>, Rgba([<span class="number">20</span>, <span class="number">40</span>, <span class="number">90</span>, <span class="number">255</span>]));
+<a href=#761 id=761 data-nosnippet>761</a>        <span class="kw">let </span>pixels = distance_to(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b);
+<a href=#762 id=762 data-nosnippet>762</a>        <span class="kw">let </span>report = distance_report(pixels, <span class="prelude-val">None</span>);
+<a href=#763 id=763 data-nosnippet>763</a>        <span class="macro">assert_eq!</span>(report.metric, Metric::Pixels);
+<a href=#764 id=764 data-nosnippet>764</a>        <span class="macro">assert!</span>((report.score - pixels.score).abs() &lt; <span class="number">1e-9</span>);
+<a href=#765 id=765 data-nosnippet>765</a>        <span class="kw">let </span>sum: f64 = report.terms.iter().map(|t| t.points).sum();
+<a href=#766 id=766 data-nosnippet>766</a>        <span class="macro">assert!</span>((sum - report.score).abs() &lt; <span class="number">1e-9</span>);
+<a href=#767 id=767 data-nosnippet>767</a>
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="comment">// A reference grid scores by glyphs; a frame with none is a blank one
+<a href=#769 id=769 data-nosnippet>769</a>        </span><span class="kw">let </span>reference = Reference {
+<a href=#770 id=770 data-nosnippet>770</a>            image: a,
+<a href=#771 id=771 data-nosnippet>771</a>            ink: <span class="prelude-val">Some</span>(grid(<span class="string">"@@\n@@\n"</span>)),
+<a href=#772 id=772 data-nosnippet>772</a>        };
+<a href=#773 id=773 data-nosnippet>773</a>        <span class="kw">let </span>d = reference.distance(<span class="kw-2">&amp;</span>b, <span class="prelude-val">None</span>);
+<a href=#774 id=774 data-nosnippet>774</a>        <span class="macro">assert_eq!</span>(d.metric, Metric::Glyphs);
+<a href=#775 id=775 data-nosnippet>775</a>        <span class="macro">assert_eq!</span>(
+<a href=#776 id=776 data-nosnippet>776</a>            d.terms.iter().map(|t| t.term).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
+<a href=#777 id=777 data-nosnippet>777</a>            [<span class="string">"mean colour"</span>, <span class="string">"glyph coverage"</span>, <span class="string">"glyph layout"</span>]
+<a href=#778 id=778 data-nosnippet>778</a>        );
+<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">let </span>same = reference.distance(<span class="kw-2">&amp;</span>b, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>grid(<span class="string">"@@\n@@\n"</span>)));
+<a href=#780 id=780 data-nosnippet>780</a>        <span class="macro">assert!</span>(same.score &lt; d.score);
+<a href=#781 id=781 data-nosnippet>781</a>        <span class="macro">assert!</span>(
+<a href=#782 id=782 data-nosnippet>782</a>            (same.score - same.terms[<span class="number">0</span>].points).abs() &lt; <span class="number">1e-9</span>,
+<a href=#783 id=783 data-nosnippet>783</a>            <span class="string">"only colour left"
+<a href=#784 id=784 data-nosnippet>784</a>        </span>);
+<a href=#785 id=785 data-nosnippet>785</a>        <span class="comment">// The pixel terms are still there to read
+<a href=#786 id=786 data-nosnippet>786</a>        </span><span class="macro">assert!</span>((same.histogram - pixels.histogram).abs() &lt; <span class="number">1e-9</span>);
+<a href=#787 id=787 data-nosnippet>787</a>    }
+<a href=#788 id=788 data-nosnippet>788</a>
+<a href=#789 id=789 data-nosnippet>789</a>    <span class="attr">#[test]
+<a href=#790 id=790 data-nosnippet>790</a>    </span><span class="kw">fn </span>ascii_steps_count_cells_on_the_ramp() {
+<a href=#791 id=791 data-nosnippet>791</a>        <span class="kw">use </span>flint_render::stylize::text::{GlyphCell, GlyphText};
+<a href=#792 id=792 data-nosnippet>792</a>        <span class="kw">let </span>cell = |g: char| GlyphCell {
+<a href=#793 id=793 data-nosnippet>793</a>            glyph: <span class="prelude-val">Some</span>(g),
+<a href=#794 id=794 data-nosnippet>794</a>            ink: [<span class="number">255</span>; <span class="number">3</span>],
+<a href=#795 id=795 data-nosnippet>795</a>            ground: [<span class="number">0</span>; <span class="number">3</span>],
+<a href=#796 id=796 data-nosnippet>796</a>        };
+<a href=#797 id=797 data-nosnippet>797</a>        <span class="kw">let </span>text = GlyphText {
+<a href=#798 id=798 data-nosnippet>798</a>            cols: <span class="number">4</span>,
+<a href=#799 id=799 data-nosnippet>799</a>            rows: <span class="number">1</span>,
+<a href=#800 id=800 data-nosnippet>800</a>            cells: <span class="macro">vec!</span>[cell(<span class="string">' '</span>), cell(<span class="string">' '</span>), cell(<span class="string">'#'</span>), cell(<span class="string">'/'</span>)],
+<a href=#801 id=801 data-nosnippet>801</a>        };
+<a href=#802 id=802 data-nosnippet>802</a>        <span class="kw">let </span>a = measure_ascii(<span class="kw-2">&amp;</span>text, <span class="prelude-val">Some</span>((<span class="string">"t"</span>.into(), <span class="macro">vec!</span>[<span class="string">' '</span>, <span class="string">'.'</span>, <span class="string">'#'</span>])));
+<a href=#803 id=803 data-nosnippet>803</a>        <span class="macro">assert_eq!</span>(a.blank, <span class="number">0.5</span>);
+<a href=#804 id=804 data-nosnippet>804</a>        <span class="macro">assert_eq!</span>(
+<a href=#805 id=805 data-nosnippet>805</a>            a.steps.iter().map(|s| s.share).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
+<a href=#806 id=806 data-nosnippet>806</a>            [<span class="number">0.5</span>, <span class="number">0.0</span>, <span class="number">0.25</span>]
+<a href=#807 id=807 data-nosnippet>807</a>        );
+<a href=#808 id=808 data-nosnippet>808</a>        <span class="macro">assert_eq!</span>(a.off_ramp, <span class="number">0.25</span>, <span class="string">"the edge glyph"</span>);
+<a href=#809 id=809 data-nosnippet>809</a>        <span class="macro">assert_eq!</span>(a.glyphs[<span class="number">0</span>].glyph, <span class="string">' '</span>);
+<a href=#810 id=810 data-nosnippet>810</a>    }
+<a href=#811 id=811 data-nosnippet>811</a>}
 </code></pre></div></section></main></body></html>

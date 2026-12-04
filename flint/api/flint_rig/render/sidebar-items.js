@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SKINNING_BIN"],"fn":["posed_aabb","source","upload_skin","wire_source"],"struct":["EchoVeils","RigFeature","RigSection","SkinnedPipeline"]};

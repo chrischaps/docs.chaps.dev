@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PanelLayout"],"struct":["DebugPanels","PanelCtx","PanelHost","PanelScene","ScenePanels","WorldView"],"trait":["DebugPanel"],"type":["ScenePanel"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DISPLAY_IN","DISPLAY_PING","FXAA_IN","HDR","HDR_PING"]};

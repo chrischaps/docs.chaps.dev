@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MODULE"],"fn":["for_scene"],"static":["PACKAGE","PANELS_MODULE"],"struct":["PanelsModule","PanelsPackage","PanelsSubsystem"]};

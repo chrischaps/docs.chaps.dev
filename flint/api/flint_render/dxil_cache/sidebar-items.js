@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_BYTES"],"fn":["configured_dir","flush","install","report","set_adapter"],"struct":["DiskStore","DxilCacheReport"]};

@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The ascii package (#1982, epic #1909, ADR 0143): the ASCII style, the frame drawn in glyphs, with its per-entity component `ascii_style` and its two looks (`ascii_noir`, `matrix`). The last of the built-in style families to leave the kernel, and the largest: it reads the frame’s glyph atlas, palettes, history and held targets, the shared edges, the variant table and the style mask, all of which stay the frame’s (ADR 0143 decision 1), and it answers what the kernel used to ask of it by name: it draws the `edges` debug view with its legend (`StyleDescriptor::debug_view`) and keeps its glyph grid as text (`keeps_text`), which `--ascii-text`, flip counts, text goldens and look measures read."><title>flint_ascii - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_ascii" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_ascii</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_ascii/index.html">flint_<wbr>ascii</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#statics" title="Statics">Statics</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>ascii</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_ascii/lib.rs.html#1-24">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The ascii package (#1982, epic #1909, ADR 0143): the ASCII style, the
+frame drawn in glyphs, with its per-entity component <code>ascii_style</code> and
+its two looks (<code>ascii_noir</code>, <code>matrix</code>). The last of the built-in style
+families to leave the kernel, and the largest: it reads the frame’s
+glyph atlas, palettes, history and held targets, the shared edges, the
+variant table and the style mask, all of which stay the frame’s (ADR
+0143 decision 1), and it answers what the kernel used to ask of it by
+name: it draws the <code>edges</code> debug view with its legend
+(<code>StyleDescriptor::debug_view</code>) and keeps its glyph grid as text
+(<code>keeps_text</code>), which <code>--ascii-text</code>, flip counts, text goldens and look
+measures read.</p>
+<p>The style (<a href="static.STYLE.html" title="static flint_ascii::STYLE"><code>STYLE</code></a>) is a value the kernel’s style frame draws: a
+descriptor and its passes, built through the frame’s kit over its
+public WGSL prelude, with no render feature and no subsystem (decision
+5). The <code>player</code> part registers it and its looks on the Package API
+(<code>Registry::style</code>, <code>Registry::look</code>).</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="player/index.html" title="mod flint_ascii::player">player</a></dt><dd>The ascii package’s player part (#1982): what a launcher lists
+(<a href="player/static.PACKAGE.html" title="static flint_ascii::player::PACKAGE"><code>PACKAGE</code></a>).</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.CELL_FORMAT.html" title="constant flint_ascii::CELL_FORMAT">CELL_<wbr>FORMAT</a></dt><dt><a class="constant" href="constant.COLOR_MODES.html" title="constant flint_ascii::COLOR_MODES">COLOR_<wbr>MODES</a></dt><dd>The colour modes, by their option spelling.</dd><dt><a class="constant" href="constant.COMPONENT.html" title="constant flint_ascii::COMPONENT">COMPONENT</a></dt><dd>The component an entity draws itself in glyphs with (#266), the
+package’s schema’s (<code>schemas/components/ascii_style.toml</code>).</dd><dt><a class="constant" href="constant.DEFAULT_PALETTE.html" title="constant flint_ascii::DEFAULT_PALETTE">DEFAULT_<wbr>PALETTE</a></dt><dd>The palette <code>color = "palette"</code> uses when the scene names none.</dd><dt><a class="constant" href="constant.EDGE_INKS.html" title="constant flint_ascii::EDGE_INKS">EDGE_<wbr>INKS</a></dt><dd>What inks the edges’ line glyphs (#351), by their option spelling:
+as the cell’s tone glyph, one colour, or the near side’s hue.</dd><dt><a class="constant" href="constant.EDGE_VIEW_LEGEND.html" title="constant flint_ascii::EDGE_VIEW_LEGEND">EDGE_<wbr>VIEW_<wbr>LEGEND</a></dt><dd>The edge debug view’s colours (#349), as <code>ascii_edge_view.wgsl</code> paints
+them (display values), each with what it marks: the legend <code>flint render --debug-mode edges</code> draws and F4 lists.</dd><dt><a class="constant" href="constant.GRIDS.html" title="constant flint_ascii::GRIDS">GRIDS</a></dt><dd>Where a variant’s cells line up: one grid centred on the frame, or a
+grid pinned to each styled root’s projected origin (#266).</dd><dt><a class="constant" href="constant.GROUND_MODES.html" title="constant flint_ascii::GROUND_MODES">GROUND_<wbr>MODES</a></dt><dd>The ground (background fill) modes, by their option spelling.</dd><dt><a class="constant" href="constant.LOOKS.html" title="constant flint_ascii::LOOKS">LOOKS</a></dt><dd>Its two looks (#279, #306), registered with the style (<code>Registry::look</code>).</dd><dt><a class="constant" href="constant.MAX_BANDS.html" title="constant flint_ascii::MAX_BANDS">MAX_<wbr>BANDS</a></dt><dd>Grids the variant cell state holds (#313), each a band of rows; a
+variant on another grid samples for itself. <code>MAX_BANDS</code> in
+ascii_common.wgsl.</dd><dt><a class="constant" href="constant.MAX_DISSOLVE.html" title="constant flint_ascii::MAX_DISSOLVE">MAX_<wbr>DISSOLVE</a></dt><dd>Variants whose dissolve is ranked among their own cells (#398); a
+dissolving variant past them takes its cells’ order as it is.
+<code>MAX_DISSOLVE</code> in ascii_common.wgsl.</dd><dt><a class="constant" href="constant.MAX_FONTS.html" title="constant flint_ascii::MAX_FONTS">MAX_<wbr>FONTS</a></dt><dd>Fonts one frame can draw in (#335), the whole frame’s first; a variant
+naming another past these is drawn in the whole frame’s (logged once).</dd><dt><a class="constant" href="constant.MAX_RAMP.html" title="constant flint_ascii::MAX_RAMP">MAX_<wbr>RAMP</a></dt><dd>Ramp steps the uniform holds; a longer ramp is resampled to this many.</dd><dt><a class="constant" href="constant.MAX_SNAP_GRIDS.html" title="constant flint_ascii::MAX_SNAP_GRIDS">MAX_<wbr>SNAP_<wbr>GRIDS</a></dt><dd>Grids the glyph pass asks for a snapped cell (#338); <code>MAX_SNAP_GRIDS</code>
+in ascii_common.wgsl.</dd><dt><a class="constant" href="constant.MAX_VARIANTS.html" title="constant flint_ascii::MAX_VARIANTS">MAX_<wbr>VARIANTS</a></dt><dd>Variants one frame can hold, the whole-frame one included; any more
+are drawn as the whole frame is (logged once). The table is a storage
+buffer sized to the frame (#336), so this is only the tone statistics’
+texture width (a column a variant), well inside every backend’s limit.</dd><dt><a class="constant" href="constant.ORDER.html" title="constant flint_ascii::ORDER">ORDER</a></dt><dd>Where it ran in the display chain as a built-in: registration index 2.
+A scene’s <code>order</code> counts against these (ADR 0143 decision 4).</dd><dt><a class="constant" href="constant.PACKAGE_NAME.html" title="constant flint_ascii::PACKAGE_NAME">PACKAGE_<wbr>NAME</a></dt><dd>The package’s name, as its manifest’s <code>[package] name</code>: the style’s
+own.</dd><dt><a class="constant" href="constant.RAMPS.html" title="constant flint_ascii::RAMPS">RAMPS</a></dt><dd>The built-in glyph set’s ramps, in the order the menu offers them.</dd><dt><a class="constant" href="constant.SCOPES.html" title="constant flint_ascii::SCOPES">SCOPES</a></dt><dd>What a <code>[post_process.styles.ascii]</code> table covers: the whole frame, or
+only the entities that ask (#266), the table then being their preset.</dd><dt><a class="constant" href="constant.SILHOUETTES.html" title="constant flint_ascii::SILHOUETTES">SILHOUETTES</a></dt><dd>How a per-entity variant’s silhouette meets the scene (#338): cut to the
+mask’s pixel, or whole cells, each drawn or not by how much of it the
+entity covers.</dd><dt><a class="constant" href="constant.STATS_CHUNKS.html" title="constant flint_ascii::STATS_CHUNKS">STATS_<wbr>CHUNKS</a></dt><dd>The runs each lattice row is summed in, a texel each (#337);
+<code>STATS_CHUNKS</code> in ascii_common.wgsl.</dd><dt><a class="constant" href="constant.STATS_ROWS.html" title="constant flint_ascii::STATS_ROWS">STATS_<wbr>ROWS</a></dt><dd>The tone statistics lattice’s rows; <code>STATS_ROWS</code> in ascii_common.wgsl.</dd><dt><a class="constant" href="constant.TEMPORAL_MODES.html" title="constant flint_ascii::TEMPORAL_MODES">TEMPORAL_<wbr>MODES</a></dt><dd>The <code>temporal</code> option’s spellings: <code>off</code> draws every frame as if it
+were the first.</dd><dt><a class="constant" href="constant.TRANSITIONS.html" title="constant flint_ascii::TRANSITIONS">TRANSITIONS</a></dt><dd>How an entity part-way into ASCII (<code>blend</code> below 1, #278) shows it:
+every pixel a mix of its shading and its glyph, or that share of its
+cells turned to glyphs whole, in patches that grow as the blend rises.</dd></dl><h2 id="statics" class="section-header">Statics<a href="#statics" class="anchor">§</a></h2><dl class="item-table"><dt><a class="static" href="static.STYLE.html" title="static flint_ascii::STYLE">STYLE</a></dt><dd>The ASCII style (<code>--style ascii</code>, <code>[post_process.styles.ascii]</code>, an
+<code>ascii_style</code> entity).</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.anchored_origin.html" title="fn flint_ascii::anchored_origin">anchored_<wbr>origin</a></dt><dd>Where an anchored grid starts: a cell centred on <code>anchor</code>, folded into
+the first cell so the shader’s arithmetic stays small.</dd><dt><a class="fn" href="fn.cell_grid.html" title="fn flint_ascii::cell_grid">cell_<wbr>grid</a></dt><dd>The cell state texture’s size for a <code>size</code> frame: every whole and part
+cell, plus the one texel left of (above) the origin the shaders offset
+by (<code>CELL_OFFSET</code>).</dd><dt><a class="fn" href="fn.cell_pixels.html" title="fn flint_ascii::cell_pixels">cell_<wbr>pixels</a></dt><dd>The cell, in output pixels, for a cell <code>points</code> wide at
+<code>pixels_per_point</code>, with a font whose glyphs are <code>glyph</code> pixels: whole
+pixels, at least 2 wide, the height keeping the glyph’s aspect.</dd><dt><a class="fn" href="fn.cells_shader.html" title="fn flint_ascii::cells_shader">cells_<wbr>shader</a></dt><dt><a class="fn" href="fn.color_mode.html" title="fn flint_ascii::color_mode">color_<wbr>mode</a></dt><dd>The colour mode’s shader number; an unknown name is source colour.</dd><dt><a class="fn" href="fn.dissolve_order_shader.html" title="fn flint_ascii::dissolve_order_shader">dissolve_<wbr>order_<wbr>shader</a></dt><dt><a class="fn" href="fn.dissolve_rank_shader.html" title="fn flint_ascii::dissolve_rank_shader">dissolve_<wbr>rank_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_cells_shader.html" title="fn flint_ascii::edge_cells_shader">edge_<wbr>cells_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_corner_shader.html" title="fn flint_ascii::edge_corner_shader">edge_<wbr>corner_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_outline_shader.html" title="fn flint_ascii::edge_outline_shader">edge_<wbr>outline_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_thin_shader.html" title="fn flint_ascii::edge_thin_shader">edge_<wbr>thin_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_view_shader.html" title="fn flint_ascii::edge_view_shader">edge_<wbr>view_<wbr>shader</a></dt><dt><a class="fn" href="fn.edge_view_thresholds.html" title="fn flint_ascii::edge_view_thresholds">edge_<wbr>view_<wbr>thresholds</a></dt><dd>The four edge keys the view (#349) is read against, as <code>config</code> sets
+them: <code>edge_threshold 0.5, edge_max 3 (cell widths); edge_depth 0.6, edge_normal 2.5</code>.</dd><dt><a class="fn" href="fn.glyph_shader.html" title="fn flint_ascii::glyph_shader">glyph_<wbr>shader</a></dt><dt><a class="fn" href="fn.grid_origin.html" title="fn flint_ascii::grid_origin">grid_<wbr>origin</a></dt><dd>Where the grid starts so that the part cells at the borders match: half
+of what’s left over on each axis.</dd><dt><a class="fn" href="fn.ground_mode.html" title="fn flint_ascii::ground_mode">ground_<wbr>mode</a></dt><dd>The ground mode’s shader number; an unknown name is <code>dim</code>.</dd><dt><a class="fn" href="fn.snap_owner_shader.html" title="fn flint_ascii::snap_owner_shader">snap_<wbr>owner_<wbr>shader</a></dt><dt><a class="fn" href="fn.stats_resolve_shader.html" title="fn flint_ascii::stats_resolve_shader">stats_<wbr>resolve_<wbr>shader</a></dt><dt><a class="fn" href="fn.stats_shader.html" title="fn flint_ascii::stats_shader">stats_<wbr>shader</a></dt><dt><a class="fn" href="fn.variant_cells_shader.html" title="fn flint_ascii::variant_cells_shader">variant_<wbr>cells_<wbr>shader</a></dt></dl></section></div></main></body></html>

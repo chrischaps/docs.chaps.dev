@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEBUG_KEYS","POLICY","SCRIPT_MODULES"],"fn":["left_out_line","parse_compare","uses"],"mod":["ab","api","props","ramps","subsystem","tuning"],"static":["PACKAGE"],"struct":["CompareArgs","Living","Presets"]};

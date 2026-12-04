@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_ZOOM"],"fn":["linear_sample","sample_gradient"],"struct":["CurveEditor","CurveResponse","CurveView","GradientEditor","Span"],"type":["Sampler"]};

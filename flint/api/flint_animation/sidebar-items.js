@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["animator","blend","clip","ik_pass","loader","node_clip","node_sync","playback_state","player","sampler","sequence","skeletal_clip","skeletal_sampler","skeletal_sync","skeleton","sprite_clip","sprite_sync","sync"],"struct":["AnimationSystem"]};
+window.SIDEBAR_ITEMS = {"constant":["POLICY"],"mod":["animator","clip","kind","loader","playback_state","player","property","sequence","sync","track","tween"],"struct":["AnimationSystem"]};

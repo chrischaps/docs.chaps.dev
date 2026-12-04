@@ -115,7 +115,7 @@
 <a href=#39 id=39 data-nosnippet>39</a>//!
 <a href=#40 id=40 data-nosnippet>40</a>//! [`PostProcessResources`]: crate::postprocess::PostProcessResources
 <a href=#41 id=41 data-nosnippet>41</a>
-<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">use </span><span class="kw">crate</span>::gpu_counts::{CountedDevice, CountedQueue};
+<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">use </span><span class="kw">crate</span>::gpu_counts::{CountedBuffer, CountedDevice, CountedQueue};
 <a href=#43 id=43 data-nosnippet>43</a><span class="kw">use </span>std::collections::HashMap;
 <a href=#44 id=44 data-nosnippet>44</a><span class="kw">use </span>std::sync::atomic::{AtomicU64, Ordering};
 <a href=#45 id=45 data-nosnippet>45</a><span class="kw">use </span>std::sync::{Arc, Mutex};
@@ -501,7 +501,7 @@
 <a href=#425 id=425 data-nosnippet>425</a>}
 <a href=#426 id=426 data-nosnippet>426</a>
 <a href=#427 id=427 data-nosnippet>427</a><span class="kw">struct </span>Page {
-<a href=#428 id=428 data-nosnippet>428</a>    buffer: Arc&lt;wgpu::Buffer&gt;,
+<a href=#428 id=428 data-nosnippet>428</a>    buffer: Arc&lt;CountedBuffer&gt;,
 <a href=#429 id=429 data-nosnippet>429</a>    <span class="doccomment">/// The page's bytes as they'll be uploaded.
 <a href=#430 id=430 data-nosnippet>430</a>    </span>staging: Vec&lt;u8&gt;,
 <a href=#431 id=431 data-nosnippet>431</a>    <span class="doccomment">/// Slots written since the last upload: the first and one past the last.
@@ -521,7 +521,7 @@
 <a href=#445 id=445 data-nosnippet>445</a><span class="kw">impl </span>TransformArena {
 <a href=#446 id=446 data-nosnippet>446</a>    <span class="doccomment">/// A free slot, adding a page when every page is full. Returns the
 <a href=#447 id=447 data-nosnippet>447</a>    /// slot and the buffer it lives in.
-<a href=#448 id=448 data-nosnippet>448</a>    </span><span class="kw">pub fn </span>alloc(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; (ArenaSlot, Arc&lt;wgpu::Buffer&gt;) {
+<a href=#448 id=448 data-nosnippet>448</a>    </span><span class="kw">pub fn </span>alloc(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; (ArenaSlot, Arc&lt;CountedBuffer&gt;) {
 <a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">let </span>slot = <span class="kw">if let </span><span class="prelude-val">Some</span>(slot) = <span class="self">self</span>.free.pop() {
 <a href=#450 id=450 data-nosnippet>450</a>            slot
 <a href=#451 id=451 data-nosnippet>451</a>        } <span class="kw">else </span>{
@@ -795,7 +795,7 @@
 <a href=#719 id=719 data-nosnippet>719</a>            .create_view(<span class="kw-2">&amp;</span>Default::default())
 <a href=#720 id=720 data-nosnippet>720</a>    }
 <a href=#721 id=721 data-nosnippet>721</a>
-<a href=#722 id=722 data-nosnippet>722</a>    <span class="kw">fn </span>uniform(device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; wgpu::Buffer {
+<a href=#722 id=722 data-nosnippet>722</a>    <span class="kw">fn </span>uniform(device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; CountedBuffer {
 <a href=#723 id=723 data-nosnippet>723</a>        device.create_buffer_counted(<span class="kw-2">&amp;</span>wgpu::BufferDescriptor {
 <a href=#724 id=724 data-nosnippet>724</a>            label: <span class="prelude-val">None</span>,
 <a href=#725 id=725 data-nosnippet>725</a>            size: <span class="number">256</span>,

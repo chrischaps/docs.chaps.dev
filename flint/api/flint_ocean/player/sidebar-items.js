@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MODULE"],"fn":["for_scene"],"mod":["panel"],"static":["OCEAN_MODULE","PACKAGE"],"struct":["OceanModule","OceanPackage","OceanSubsystem"]};

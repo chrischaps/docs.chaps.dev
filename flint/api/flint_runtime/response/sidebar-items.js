@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["radial_deadzone"],"struct":["ResponseCurve"]};

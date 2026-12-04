@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["GIF_MAX_FPS"],"fn":["is_gif","write"],"struct":["Spool"]};

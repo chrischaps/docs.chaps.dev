@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["OCEAN_DEBUG_PANEL"],"fn":["for_scene"],"struct":["OceanDebugPanel","OceanPanelConfig"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["COMPONENT","DIRECTIONS","LOOKS","ORDER","PACKAGE_NAME","SCOPES"],"fn":["draw_on_shader","draw_shader","flow_shader","prep_shader"],"mod":["player"],"static":["STYLE"]};

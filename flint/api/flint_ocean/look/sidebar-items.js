@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["OCEAN_GRID_CELLS","TINT_BELOW","TINT_KEEP_LIGHT"],"struct":["OceanTint","OceanVisuals"]};

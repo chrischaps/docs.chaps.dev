@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["generate_heightmap"]};
+window.SIDEBAR_ITEMS = {"fn":["falloff_mask","generate_heightmap"]};

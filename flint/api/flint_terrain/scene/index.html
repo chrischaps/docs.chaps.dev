@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="A scene’s terrains, built into a renderer (#1615, the `render` feature)."><title>flint_terrain::scene - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_terrain" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module scene</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_terrain/index.html">flint_<wbr>terrain</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module scene</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>terrain</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_terrain</a></div><h1>Module <span>scene</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_terrain/scene.rs.html#1-834">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>A scene’s terrains, built into a renderer (#1615, the <code>render</code> feature).</p>
+<p>flint-render built a scene’s terrain itself inside
+<code>SceneRenderer::bind_scene</code> (#739), which made the kernel’s renderer link
+this crate. It now draws only the plain data it’s handed (the chunks’
+<a href="../struct.TerrainChunk.html" title="struct flint_terrain::TerrainChunk"><code>TerrainChunk</code></a>s, flint-geometry’s), and the
+terrain is built here. Its grass is the grass package’s since #1742,
+grown on the ground this hands back (that package’s <code>[with.terrain]</code>
+part, a ground grower), so the terrain names no grass renderer.
+It is the terrain package’s scene binder (#1623,
+<a href="../player/fn.bind.html" title="fn flint_terrain::player::bind"><code>crate::player::bind</code></a>, <code>Registry::scene_binder</code>), which every host that
+binds a scene runs right after <code>bind_scene</code> and before the scene’s
+models: the player, the scene viewer and <code>flint render</code>, as they did when
+the loader was the renderer’s. None of them names this crate.</p>
+<p>Every terrain of the scene is built (#1888; until then only the first):
+a range’s tiles (<a href="../tile/index.html" title="mod flint_terrain::tile"><code>crate::tile</code></a>) side by side, or terrains of their own.
+What each is made of is <a href="../source/index.html" title="mod flint_terrain::source"><code>crate::source</code></a>’s (#1697): its settings and
+maps from its component over its recipe (<a href="../source/fn.make_terrain.html" title="fn flint_terrain::source::make_terrain"><code>make_terrain</code></a>), which needs
+no GPU; this file uploads them (<a href="fn.build_terrain.html" title="fn flint_terrain::scene::build_terrain"><code>build_terrain</code></a>), at the bind and again
+when the player’s subsystem sees the recipe saved.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.LoadedTerrain.html" title="struct flint_terrain::scene::LoadedTerrain">Loaded<wbr>Terrain</a></dt><dd>A terrain <a href="fn.bind_terrain.html" title="fn flint_terrain::scene::bind_terrain"><code>bind_terrain</code></a> loaded: its entity, what it was generated
+from, and the generated chunks (whose collider a host with physics
+registers).</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.bind_terrain.html" title="fn flint_terrain::scene::bind_terrain">bind_<wbr>terrain</a></dt><dd>Load every <code>terrain</code> entity of <code>world</code> into <code>renderer</code>: each one’s
+chunks and material, and the entity a <code>style_mask</code> on it masks (#310).
+Files are found by the project’s one search (<code>AssetKind::Files</code>) from
+the scene’s folder, the scope <code>bind_scene</code> gave the renderer, so call it
+after <code>bind_scene</code>, which unloads the last scene’s terrains first. A
+terrain that names its recipe (<code>spec</code>, #1697) is baked from it; a tile
+(#1888) is cut from its range’s bake. Their grass grows on the ground
+<a href="fn.ground_of.html" title="fn flint_terrain::scene::ground_of"><code>ground_of</code></a> makes of them (the grass package’s, #1742). Empty in a
+scene with none. A terrain that streams is built only near <code>focus</code>
+(#1889, <a href="fn.streams_in_at.html" title="fn flint_terrain::scene::streams_in_at"><code>streams_in_at</code></a>).</dd><dt><a class="fn" href="fn.build_far.html" title="fn flint_terrain::scene::build_far">build_<wbr>far</a></dt><dd>Build a far ring (#1890, <a href="../far/index.html" title="mod flint_terrain::far"><code>crate::far</code></a>) made of <code>made</code> into <code>renderer</code>
+for <code>entity</code>, around the playable <code>ground</code>: one mesh, one draw, a hole
+where the ground is and a stitch to its border, casting no shadow. Its
+recipe’s <code>[[scatter]]</code> isn’t placed and it has no collider. Returns the
+mesh’s numbers, <code>None</code> when the renderer has no terrain feature or the
+ring is a tile (a ring is a recipe of its own).</dd><dt><a class="fn" href="fn.build_terrain.html" title="fn flint_terrain::scene::build_terrain">build_<wbr>terrain</a></dt><dd>Build a terrain made of <code>made</code> into <code>renderer</code> for <code>entity</code>: its chunks
+and material (in place of the ones <code>entity</code> drew before, else beside the
+terrains loaded) and the style mask’s entity. Returns the loaded
+terrain.</dd><dt><a class="fn" href="fn.ground_of.html" title="fn flint_terrain::scene::ground_of">ground_<wbr>of</a></dt><dd>The ground of every terrain loaded, <code>None</code> for none.</dd><dt><a class="fn" href="fn.impostors.html" title="fn flint_terrain::scene::impostors">impostors</a></dt><dd>The far trees of a terrain’s scatter (#1892): each model a rule with an
+<code>impostor</code> places, baked into its atlas ([<code>impostor::bake::atlas_of</code>],
+kept on the disk by the model’s bytes) and handed to the renderer’s
+impostor feature with every one of its placements (<code>placed</code>), in the
+world where the terrain at <code>entity</code> stands. A streamed tile’s are
+handed over at the scene’s bind whether or not it is in (#1893), so its
+far trees stand while it is out, and its meshes hand over to them as
+they come and go. A model that can’t be baked
+(not a file the scene’s search finds, a file with no triangles) is
+warned, and its trees keep their meshes at every distance: their <code>lod</code>
+is taken off. Replaces the impostors this terrain drew before; another
+terrain’s (a scene may hold several, #1888) stay.</dd><dt><a class="fn" href="fn.read_ground.html" title="fn flint_terrain::scene::read_ground">read_<wbr>ground</a></dt><dd>The scene’s ground with no renderer (#1343): the <a href="../struct.SceneGround.html" title="struct flint_terrain::SceneGround"><code>SceneGround</code></a>
+<a href="fn.bind_terrain.html" title="fn flint_terrain::scene::bind_terrain"><code>bind_terrain</code></a> hands back, made from the same terrains, recipes and
+transforms and the same generated chunks, but drawn nowhere. What a host
+that binds no renderer stands its scene on (<code>flint playtest</code> without
+<code>--render</code>): physics’ heightfields and <code>terrain_height</code> are then the
+player’s to the vertex.</dd><dt><a class="fn" href="fn.scatter.html" title="fn flint_terrain::scene::scatter">scatter</a></dt><dd>A terrain’s <code>[[scatter]]</code> placed and spawned as its children
+(<a href="../scatter/index.html" title="mod flint_terrain::scatter"><code>crate::scatter</code></a>), and said: a line with each rule’s count, a warning
+for a rule capped and for names already taken. Nothing for a terrain
+with no recipe or no rule. Its models are looked for from the recipe’s
+folder and the scene’s, <code>scene_dir</code> (#1880). A tile of a range spawns
+what the range’s rules place on its own area (#1888). Returns what it
+placed and spawned, which <a href="fn.impostors.html" title="fn flint_terrain::scene::impostors"><code>impostors</code></a> draws the far trees of.</dd><dt><a class="fn" href="fn.streams_in_at.html" title="fn flint_terrain::scene::streams_in_at">streams_<wbr>in_<wbr>at</a></dt><dd>Whether <code>entity</code>’s terrain is made at the scene’s bind (#1889): always,
+unless it streams and <code>focus</code> is past its load radius. One whose
+footprint doesn’t read is made, so the bind says what is wrong with it.</dd></dl></section></div></main></body></html>

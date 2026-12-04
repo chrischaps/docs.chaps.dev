@@ -554,94 +554,88 @@
 <a href=#478 id=478 data-nosnippet>478</a>
 <a href=#479 id=479 data-nosnippet>479</a>    <span class="attr">#[test]
 <a href=#480 id=480 data-nosnippet>480</a>    </span><span class="kw">fn </span>a_style_in_both_lerps_its_params_from_the_default_and_switches_options() {
-<a href=#481 id=481 data-nosnippet>481</a>        <span class="kw">let </span><span class="kw-2">mut </span>a = PostProcessConfig::default();
-<a href=#482 id=482 data-nosnippet>482</a>        a.styles.set_enabled(<span class="string">"pencil"</span>, <span class="bool-val">true</span>);
-<a href=#483 id=483 data-nosnippet>483</a>        a.styles.set_option(<span class="string">"pencil"</span>, <span class="string">"direction"</span>, <span class="string">"screen"</span>);
-<a href=#484 id=484 data-nosnippet>484</a>        <span class="kw">let </span><span class="kw-2">mut </span>b = a.clone();
-<a href=#485 id=485 data-nosnippet>485</a>        b.styles.set_param(<span class="string">"pencil"</span>, <span class="string">"spacing"</span>, <span class="number">9.0</span>);
-<a href=#486 id=486 data-nosnippet>486</a>        b.styles.set_option(<span class="string">"pencil"</span>, <span class="string">"direction"</span>, <span class="string">"tensor"</span>);
-<a href=#487 id=487 data-nosnippet>487</a>        b.styles.set_blend(<span class="string">"pencil"</span>, <span class="prelude-val">Some</span>(<span class="number">0.5</span>));
-<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">let </span>default = stylize::builtin(<span class="string">"pencil"</span>)
-<a href=#489 id=489 data-nosnippet>489</a>            .and_then(|d| d.params.iter().find(|p| p.name == <span class="string">"spacing"</span>))
-<a href=#490 id=490 data-nosnippet>490</a>            .map(|p| p.default)
-<a href=#491 id=491 data-nosnippet>491</a>            .unwrap();
-<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">let </span><span class="kw-2">mut </span>mid = a.clone();
-<a href=#493 id=493 data-nosnippet>493</a>        lay_between(
-<a href=#494 id=494 data-nosnippet>494</a>            <span class="kw-2">&amp;</span>a,
-<a href=#495 id=495 data-nosnippet>495</a>            <span class="kw-2">&amp;</span>b,
-<a href=#496 id=496 data-nosnippet>496</a>            <span class="number">0.25</span>,
-<a href=#497 id=497 data-nosnippet>497</a>            <span class="kw-2">&amp;mut </span>mid,
-<a href=#498 id=498 data-nosnippet>498</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
-<a href=#499 id=499 data-nosnippet>499</a>        );
-<a href=#500 id=500 data-nosnippet>500</a>        <span class="kw">let </span>want = default + (<span class="number">9.0 </span>- default) * <span class="number">0.25</span>;
-<a href=#501 id=501 data-nosnippet>501</a>        <span class="macro">assert!</span>((mid.styles.param(<span class="string">"pencil"</span>, <span class="string">"spacing"</span>).unwrap() - want).abs() &lt; <span class="number">1e-5</span>);
-<a href=#502 id=502 data-nosnippet>502</a>        <span class="macro">assert_eq!</span>(mid.styles.option(<span class="string">"pencil"</span>, <span class="string">"direction"</span>), <span class="prelude-val">Some</span>(<span class="string">"screen"</span>));
-<a href=#503 id=503 data-nosnippet>503</a>        <span class="macro">assert!</span>((mid.styles.blend(<span class="string">"pencil"</span>) - <span class="number">0.875</span>).abs() &lt; <span class="number">1e-6</span>);
-<a href=#504 id=504 data-nosnippet>504</a>        lay_between(
-<a href=#505 id=505 data-nosnippet>505</a>            <span class="kw-2">&amp;</span>a,
-<a href=#506 id=506 data-nosnippet>506</a>            <span class="kw-2">&amp;</span>b,
-<a href=#507 id=507 data-nosnippet>507</a>            <span class="number">0.75</span>,
-<a href=#508 id=508 data-nosnippet>508</a>            <span class="kw-2">&amp;mut </span>mid,
-<a href=#509 id=509 data-nosnippet>509</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
-<a href=#510 id=510 data-nosnippet>510</a>        );
-<a href=#511 id=511 data-nosnippet>511</a>        <span class="macro">assert_eq!</span>(mid.styles.option(<span class="string">"pencil"</span>, <span class="string">"direction"</span>), <span class="prelude-val">Some</span>(<span class="string">"tensor"</span>));
-<a href=#512 id=512 data-nosnippet>512</a>    }
-<a href=#513 id=513 data-nosnippet>513</a>
-<a href=#514 id=514 data-nosnippet>514</a>    <span class="attr">#[test]
-<a href=#515 id=515 data-nosnippet>515</a>    </span><span class="kw">fn </span>only_what_the_looks_differ_in_is_written() {
-<a href=#516 id=516 data-nosnippet>516</a>        <span class="kw">let </span>(a, b) = looks();
-<a href=#517 id=517 data-nosnippet>517</a>        <span class="kw">let </span><span class="kw-2">mut </span>live = a.clone();
-<a href=#518 id=518 data-nosnippet>518</a>        <span class="comment">// A script's own value on a key both looks leave alone
-<a href=#519 id=519 data-nosnippet>519</a>        </span>live.chromatic_aberration = <span class="number">0.02</span>;
-<a href=#520 id=520 data-nosnippet>520</a>        live.styles.set_enabled(<span class="string">"invert"</span>, <span class="bool-val">true</span>);
-<a href=#521 id=521 data-nosnippet>521</a>        lay_between(
-<a href=#522 id=522 data-nosnippet>522</a>            <span class="kw-2">&amp;</span>a,
-<a href=#523 id=523 data-nosnippet>523</a>            <span class="kw-2">&amp;</span>b,
-<a href=#524 id=524 data-nosnippet>524</a>            <span class="number">0.5</span>,
-<a href=#525 id=525 data-nosnippet>525</a>            <span class="kw-2">&amp;mut </span>live,
-<a href=#526 id=526 data-nosnippet>526</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
-<a href=#527 id=527 data-nosnippet>527</a>        );
-<a href=#528 id=528 data-nosnippet>528</a>        <span class="macro">assert_eq!</span>(live.chromatic_aberration, <span class="number">0.02</span>);
-<a href=#529 id=529 data-nosnippet>529</a>        <span class="macro">assert!</span>(live.styles.is_enabled(<span class="string">"invert"</span>));
-<a href=#530 id=530 data-nosnippet>530</a>    }
-<a href=#531 id=531 data-nosnippet>531</a>
-<a href=#532 id=532 data-nosnippet>532</a>    <span class="attr">#[test]
-<a href=#533 id=533 data-nosnippet>533</a>    </span><span class="kw">fn </span>a_fade_steps_on_its_clock_and_eases() {
-<a href=#534 id=534 data-nosnippet>534</a>        <span class="kw">let </span>(a, b) = looks();
-<a href=#535 id=535 data-nosnippet>535</a>        <span class="kw">let </span><span class="kw-2">mut </span>fade = LookFade::new(
-<a href=#536 id=536 data-nosnippet>536</a>            a.clone(),
-<a href=#537 id=537 data-nosnippet>537</a>            b.clone(),
-<a href=#538 id=538 data-nosnippet>538</a>            <span class="number">2.0</span>,
-<a href=#539 id=539 data-nosnippet>539</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
-<a href=#540 id=540 data-nosnippet>540</a>        );
-<a href=#541 id=541 data-nosnippet>541</a>        <span class="macro">assert_eq!</span>(fade.eased(), <span class="number">0.0</span>);
-<a href=#542 id=542 data-nosnippet>542</a>        fade.step(<span class="number">1.0</span>);
-<a href=#543 id=543 data-nosnippet>543</a>        <span class="macro">assert!</span>((fade.progress() - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-6</span>);
-<a href=#544 id=544 data-nosnippet>544</a>        <span class="macro">assert!</span>((fade.eased() - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-6</span>);
-<a href=#545 id=545 data-nosnippet>545</a>        fade.step(<span class="number">0.5</span>);
-<a href=#546 id=546 data-nosnippet>546</a>        <span class="macro">assert!</span>(fade.eased() &gt; <span class="number">0.75 </span>&amp;&amp; fade.eased() &lt; <span class="number">0.9</span>, <span class="string">"smoothstep"</span>);
-<a href=#547 id=547 data-nosnippet>547</a>        <span class="macro">assert!</span>(!fade.done());
-<a href=#548 id=548 data-nosnippet>548</a>        fade.step(<span class="number">5.0</span>);
-<a href=#549 id=549 data-nosnippet>549</a>        <span class="macro">assert!</span>(fade.done());
-<a href=#550 id=550 data-nosnippet>550</a>        <span class="kw">let </span><span class="kw-2">mut </span>live = a.clone();
-<a href=#551 id=551 data-nosnippet>551</a>        fade.apply(<span class="kw-2">&amp;mut </span>live);
-<a href=#552 id=552 data-nosnippet>552</a>        <span class="macro">assert!</span>(same(<span class="kw-2">&amp;</span>live, <span class="kw-2">&amp;</span>b));
-<a href=#553 id=553 data-nosnippet>553</a>        <span class="macro">assert!</span>(
-<a href=#554 id=554 data-nosnippet>554</a>            LookFade::new(a, b, <span class="number">0.0</span>, <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new()).done(),
-<a href=#555 id=555 data-nosnippet>555</a>            <span class="string">"no length is a cut"
-<a href=#556 id=556 data-nosnippet>556</a>        </span>);
-<a href=#557 id=557 data-nosnippet>557</a>    }
-<a href=#558 id=558 data-nosnippet>558</a>
-<a href=#559 id=559 data-nosnippet>559</a>    <span class="attr">#[test]
-<a href=#560 id=560 data-nosnippet>560</a>    </span><span class="kw">fn </span>every_toggle_names_a_switch_and_a_strength() {
-<a href=#561 id=561 data-nosnippet>561</a>        <span class="kw">for </span>(switch, strength) <span class="kw">in </span>TOGGLE_STRENGTH {
-<a href=#562 id=562 data-nosnippet>562</a>            <span class="kw">let </span>s = post_effects::param(switch).expect(switch);
-<a href=#563 id=563 data-nosnippet>563</a>            <span class="kw">let </span>k = post_effects::param(strength).expect(strength);
-<a href=#564 id=564 data-nosnippet>564</a>            <span class="macro">assert_eq!</span>(s.kind, post_effects::PostKind::Bool, <span class="string">"{switch}"</span>);
-<a href=#565 id=565 data-nosnippet>565</a>            <span class="macro">assert_eq!</span>(k.kind, post_effects::PostKind::F32, <span class="string">"{strength}"</span>);
-<a href=#566 id=566 data-nosnippet>566</a>            <span class="macro">assert_eq!</span>(s.effect, k.effect, <span class="string">"{switch} and {strength}"</span>);
-<a href=#567 id=567 data-nosnippet>567</a>            <span class="macro">assert_eq!</span>(k.min, <span class="number">0.0</span>, <span class="string">"{strength} draws nothing at 0"</span>);
-<a href=#568 id=568 data-nosnippet>568</a>        }
-<a href=#569 id=569 data-nosnippet>569</a>    }
-<a href=#570 id=570 data-nosnippet>570</a>}
+<a href=#481 id=481 data-nosnippet>481</a>        <span class="comment">// The kernel's test style (pencil stood here until #1980 made it
+<a href=#482 id=482 data-nosnippet>482</a>        // the pencil package's)
+<a href=#483 id=483 data-nosnippet>483</a>        </span><span class="kw">let </span>swatch = <span class="kw">crate</span>::style_swatch::NAME;
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="kw">let </span>styles = <span class="kw">crate</span>::style_swatch::registry();
+<a href=#485 id=485 data-nosnippet>485</a>        <span class="kw">let </span><span class="kw-2">mut </span>a = PostProcessConfig::default();
+<a href=#486 id=486 data-nosnippet>486</a>        a.styles.set_enabled(swatch, <span class="bool-val">true</span>);
+<a href=#487 id=487 data-nosnippet>487</a>        a.styles.set_option(swatch, <span class="string">"mode"</span>, <span class="string">"mix"</span>);
+<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">let </span><span class="kw-2">mut </span>b = a.clone();
+<a href=#489 id=489 data-nosnippet>489</a>        b.styles.set_param(swatch, <span class="string">"amount"</span>, <span class="number">0.9</span>);
+<a href=#490 id=490 data-nosnippet>490</a>        b.styles.set_option(swatch, <span class="string">"mode"</span>, <span class="string">"add"</span>);
+<a href=#491 id=491 data-nosnippet>491</a>        b.styles.set_blend(swatch, <span class="prelude-val">Some</span>(<span class="number">0.5</span>));
+<a href=#492 id=492 data-nosnippet>492</a>        <span class="kw">let </span>default = <span class="kw">crate</span>::style_swatch::STYLE
+<a href=#493 id=493 data-nosnippet>493</a>            .params
+<a href=#494 id=494 data-nosnippet>494</a>            .iter()
+<a href=#495 id=495 data-nosnippet>495</a>            .find(|p| p.name == <span class="string">"amount"</span>)
+<a href=#496 id=496 data-nosnippet>496</a>            .map(|p| p.default)
+<a href=#497 id=497 data-nosnippet>497</a>            .unwrap();
+<a href=#498 id=498 data-nosnippet>498</a>        <span class="kw">let </span><span class="kw-2">mut </span>mid = a.clone();
+<a href=#499 id=499 data-nosnippet>499</a>        lay_between(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.25</span>, <span class="kw-2">&amp;mut </span>mid, <span class="kw-2">&amp;</span>styles);
+<a href=#500 id=500 data-nosnippet>500</a>        <span class="kw">let </span>want = default + (<span class="number">0.9 </span>- default) * <span class="number">0.25</span>;
+<a href=#501 id=501 data-nosnippet>501</a>        <span class="macro">assert!</span>((mid.styles.param(swatch, <span class="string">"amount"</span>).unwrap() - want).abs() &lt; <span class="number">1e-5</span>);
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="macro">assert_eq!</span>(mid.styles.option(swatch, <span class="string">"mode"</span>), <span class="prelude-val">Some</span>(<span class="string">"mix"</span>));
+<a href=#503 id=503 data-nosnippet>503</a>        <span class="macro">assert!</span>((mid.styles.blend(swatch) - <span class="number">0.875</span>).abs() &lt; <span class="number">1e-6</span>);
+<a href=#504 id=504 data-nosnippet>504</a>        lay_between(<span class="kw-2">&amp;</span>a, <span class="kw-2">&amp;</span>b, <span class="number">0.75</span>, <span class="kw-2">&amp;mut </span>mid, <span class="kw-2">&amp;</span>styles);
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="macro">assert_eq!</span>(mid.styles.option(swatch, <span class="string">"mode"</span>), <span class="prelude-val">Some</span>(<span class="string">"add"</span>));
+<a href=#506 id=506 data-nosnippet>506</a>    }
+<a href=#507 id=507 data-nosnippet>507</a>
+<a href=#508 id=508 data-nosnippet>508</a>    <span class="attr">#[test]
+<a href=#509 id=509 data-nosnippet>509</a>    </span><span class="kw">fn </span>only_what_the_looks_differ_in_is_written() {
+<a href=#510 id=510 data-nosnippet>510</a>        <span class="kw">let </span>(a, b) = looks();
+<a href=#511 id=511 data-nosnippet>511</a>        <span class="kw">let </span><span class="kw-2">mut </span>live = a.clone();
+<a href=#512 id=512 data-nosnippet>512</a>        <span class="comment">// A script's own value on a key both looks leave alone
+<a href=#513 id=513 data-nosnippet>513</a>        </span>live.chromatic_aberration = <span class="number">0.02</span>;
+<a href=#514 id=514 data-nosnippet>514</a>        live.styles.set_enabled(<span class="string">"invert"</span>, <span class="bool-val">true</span>);
+<a href=#515 id=515 data-nosnippet>515</a>        lay_between(
+<a href=#516 id=516 data-nosnippet>516</a>            <span class="kw-2">&amp;</span>a,
+<a href=#517 id=517 data-nosnippet>517</a>            <span class="kw-2">&amp;</span>b,
+<a href=#518 id=518 data-nosnippet>518</a>            <span class="number">0.5</span>,
+<a href=#519 id=519 data-nosnippet>519</a>            <span class="kw-2">&amp;mut </span>live,
+<a href=#520 id=520 data-nosnippet>520</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
+<a href=#521 id=521 data-nosnippet>521</a>        );
+<a href=#522 id=522 data-nosnippet>522</a>        <span class="macro">assert_eq!</span>(live.chromatic_aberration, <span class="number">0.02</span>);
+<a href=#523 id=523 data-nosnippet>523</a>        <span class="macro">assert!</span>(live.styles.is_enabled(<span class="string">"invert"</span>));
+<a href=#524 id=524 data-nosnippet>524</a>    }
+<a href=#525 id=525 data-nosnippet>525</a>
+<a href=#526 id=526 data-nosnippet>526</a>    <span class="attr">#[test]
+<a href=#527 id=527 data-nosnippet>527</a>    </span><span class="kw">fn </span>a_fade_steps_on_its_clock_and_eases() {
+<a href=#528 id=528 data-nosnippet>528</a>        <span class="kw">let </span>(a, b) = looks();
+<a href=#529 id=529 data-nosnippet>529</a>        <span class="kw">let </span><span class="kw-2">mut </span>fade = LookFade::new(
+<a href=#530 id=530 data-nosnippet>530</a>            a.clone(),
+<a href=#531 id=531 data-nosnippet>531</a>            b.clone(),
+<a href=#532 id=532 data-nosnippet>532</a>            <span class="number">2.0</span>,
+<a href=#533 id=533 data-nosnippet>533</a>            <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new(),
+<a href=#534 id=534 data-nosnippet>534</a>        );
+<a href=#535 id=535 data-nosnippet>535</a>        <span class="macro">assert_eq!</span>(fade.eased(), <span class="number">0.0</span>);
+<a href=#536 id=536 data-nosnippet>536</a>        fade.step(<span class="number">1.0</span>);
+<a href=#537 id=537 data-nosnippet>537</a>        <span class="macro">assert!</span>((fade.progress() - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-6</span>);
+<a href=#538 id=538 data-nosnippet>538</a>        <span class="macro">assert!</span>((fade.eased() - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-6</span>);
+<a href=#539 id=539 data-nosnippet>539</a>        fade.step(<span class="number">0.5</span>);
+<a href=#540 id=540 data-nosnippet>540</a>        <span class="macro">assert!</span>(fade.eased() &gt; <span class="number">0.75 </span>&amp;&amp; fade.eased() &lt; <span class="number">0.9</span>, <span class="string">"smoothstep"</span>);
+<a href=#541 id=541 data-nosnippet>541</a>        <span class="macro">assert!</span>(!fade.done());
+<a href=#542 id=542 data-nosnippet>542</a>        fade.step(<span class="number">5.0</span>);
+<a href=#543 id=543 data-nosnippet>543</a>        <span class="macro">assert!</span>(fade.done());
+<a href=#544 id=544 data-nosnippet>544</a>        <span class="kw">let </span><span class="kw-2">mut </span>live = a.clone();
+<a href=#545 id=545 data-nosnippet>545</a>        fade.apply(<span class="kw-2">&amp;mut </span>live);
+<a href=#546 id=546 data-nosnippet>546</a>        <span class="macro">assert!</span>(same(<span class="kw-2">&amp;</span>live, <span class="kw-2">&amp;</span>b));
+<a href=#547 id=547 data-nosnippet>547</a>        <span class="macro">assert!</span>(
+<a href=#548 id=548 data-nosnippet>548</a>            LookFade::new(a, b, <span class="number">0.0</span>, <span class="kw-2">&amp;</span><span class="kw">crate</span>::stylize::StyleRegistry::new()).done(),
+<a href=#549 id=549 data-nosnippet>549</a>            <span class="string">"no length is a cut"
+<a href=#550 id=550 data-nosnippet>550</a>        </span>);
+<a href=#551 id=551 data-nosnippet>551</a>    }
+<a href=#552 id=552 data-nosnippet>552</a>
+<a href=#553 id=553 data-nosnippet>553</a>    <span class="attr">#[test]
+<a href=#554 id=554 data-nosnippet>554</a>    </span><span class="kw">fn </span>every_toggle_names_a_switch_and_a_strength() {
+<a href=#555 id=555 data-nosnippet>555</a>        <span class="kw">for </span>(switch, strength) <span class="kw">in </span>TOGGLE_STRENGTH {
+<a href=#556 id=556 data-nosnippet>556</a>            <span class="kw">let </span>s = post_effects::param(switch).expect(switch);
+<a href=#557 id=557 data-nosnippet>557</a>            <span class="kw">let </span>k = post_effects::param(strength).expect(strength);
+<a href=#558 id=558 data-nosnippet>558</a>            <span class="macro">assert_eq!</span>(s.kind, post_effects::PostKind::Bool, <span class="string">"{switch}"</span>);
+<a href=#559 id=559 data-nosnippet>559</a>            <span class="macro">assert_eq!</span>(k.kind, post_effects::PostKind::F32, <span class="string">"{strength}"</span>);
+<a href=#560 id=560 data-nosnippet>560</a>            <span class="macro">assert_eq!</span>(s.effect, k.effect, <span class="string">"{switch} and {strength}"</span>);
+<a href=#561 id=561 data-nosnippet>561</a>            <span class="macro">assert_eq!</span>(k.min, <span class="number">0.0</span>, <span class="string">"{strength} draws nothing at 0"</span>);
+<a href=#562 id=562 data-nosnippet>562</a>        }
+<a href=#563 id=563 data-nosnippet>563</a>    }
+<a href=#564 id=564 data-nosnippet>564</a>}
 </code></pre></div></section></main></body></html>

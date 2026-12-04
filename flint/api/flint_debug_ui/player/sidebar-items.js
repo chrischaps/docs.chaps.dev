@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["show_debug_panels"],"static":["PACKAGE"],"struct":["DebugHudPackage","Hud"]};

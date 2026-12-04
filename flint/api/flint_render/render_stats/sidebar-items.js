@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["format_count"],"struct":["RenderStats"]};
+window.SIDEBAR_ITEMS = {"fn":["format_count"],"struct":["KindStats","RenderStats"]};

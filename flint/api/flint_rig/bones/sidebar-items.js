@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BONE"],"fn":["bone_name","rest_of","write_pose"],"struct":["BoneRig"]};

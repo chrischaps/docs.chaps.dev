@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PREVIEW_SIZE"],"struct":["MeshRenderPreviewer"]};

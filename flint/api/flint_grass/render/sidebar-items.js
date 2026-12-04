@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BLADE_TRIANGLES","GRASS_SHADOW_CASCADES","MAX_GRASS_ENTITIES","NAME"],"enum":["GrassHeight"],"fn":["load_grass_ground_in","load_scene_grass_ground","render_source"],"struct":["BoundGrass","GrassEntityPosition","GrassFeature","GrassGround","GrassInput","GrassInstanceGpu","LoadedGrassGround"]};

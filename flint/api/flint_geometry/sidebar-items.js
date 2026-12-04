@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["components","ocean","point_path","ray_mesh","spline","spline_file","sweep"]};
+window.SIDEBAR_ITEMS = {"mod":["components","ground","heightmap","ocean","point_path","ray_mesh","scene_sweep","spline","spline_file","sweep","terrain_chunk","triangles","water_body"]};

@@ -259,576 +259,616 @@
 <a href=#183 id=183 data-nosnippet>183</a><span class="doccomment">/// The value of an image option that names no image.
 <a href=#184 id=184 data-nosnippet>184</a></span><span class="kw">pub const </span>NO_IMAGE: <span class="kw-2">&amp;</span>str = <span class="string">"none"</span>;
 <a href=#185 id=185 data-nosnippet>185</a>
-<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// Whether an image option's value names an image.
-<a href=#187 id=187 data-nosnippet>187</a></span><span class="kw">pub fn </span>names_image(value: <span class="kw-2">&amp;</span>str) -&gt; bool {
-<a href=#188 id=188 data-nosnippet>188</a>    !value.is_empty() &amp;&amp; value != NO_IMAGE
-<a href=#189 id=189 data-nosnippet>189</a>}
-<a href=#190 id=190 data-nosnippet>190</a>
-<a href=#191 id=191 data-nosnippet>191</a><span class="doccomment">/// One layer of a stack as the shader reads it (`StyleImageLayer` in
-<a href=#192 id=192 data-nosnippet>192</a>/// `style_image.wgsl`): what was measured, and how big the image is, since
-<a href=#193 id=193 data-nosnippet>193</a>/// the layers of one stack differ in size.
-<a href=#194 id=194 data-nosnippet>194</a></span><span class="attr">#[repr(C)]
-<a href=#195 id=195 data-nosnippet>195</a>#[derive(Copy, Clone, Pod, Zeroable, Debug, PartialEq)]
-<a href=#196 id=196 data-nosnippet>196</a></span><span class="kw">pub struct </span>LayerInfo {
-<a href=#197 id=197 data-nosnippet>197</a>    <span class="doccomment">/// The image's mean and spread of luma and its ink, then 0.
-<a href=#198 id=198 data-nosnippet>198</a>    </span><span class="kw">pub </span>stats: [f32; <span class="number">4</span>],
-<a href=#199 id=199 data-nosnippet>199</a>    <span class="doccomment">/// Its level-0 width and height, its mip levels, then 0.
-<a href=#200 id=200 data-nosnippet>200</a>    </span><span class="kw">pub </span>size: [u32; <span class="number">4</span>],
-<a href=#201 id=201 data-nosnippet>201</a>}
-<a href=#202 id=202 data-nosnippet>202</a>
-<a href=#203 id=203 data-nosnippet>203</a><span class="kw">impl </span>LayerInfo {
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// A layer no row reads: the stand-in's one white texel.
-<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="kw">pub const </span>BLANK: <span class="self">Self </span>= <span class="self">Self </span>{
-<a href=#206 id=206 data-nosnippet>206</a>        stats: [
-<a href=#207 id=207 data-nosnippet>207</a>            ImageStats::BLANK.mean,
-<a href=#208 id=208 data-nosnippet>208</a>            ImageStats::BLANK.spread,
-<a href=#209 id=209 data-nosnippet>209</a>            ImageStats::BLANK.ink,
-<a href=#210 id=210 data-nosnippet>210</a>            <span class="number">0.0</span>,
-<a href=#211 id=211 data-nosnippet>211</a>        ],
-<a href=#212 id=212 data-nosnippet>212</a>        size: [<span class="number">1</span>, <span class="number">1</span>, <span class="number">1</span>, <span class="number">0</span>],
-<a href=#213 id=213 data-nosnippet>213</a>    };
-<a href=#214 id=214 data-nosnippet>214</a>
-<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">fn </span>of(stats: ImageStats, levels: <span class="kw-2">&amp;</span>[image::RgbaImage]) -&gt; <span class="self">Self </span>{
-<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>(w, h) = levels[<span class="number">0</span>].dimensions();
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="self">Self </span>{
-<a href=#218 id=218 data-nosnippet>218</a>            stats: [stats.mean, stats.spread, stats.ink, <span class="number">0.0</span>],
-<a href=#219 id=219 data-nosnippet>219</a>            size: [w, h, levels.len() <span class="kw">as </span>u32, <span class="number">0</span>],
-<a href=#220 id=220 data-nosnippet>220</a>        }
-<a href=#221 id=221 data-nosnippet>221</a>    }
-<a href=#222 id=222 data-nosnippet>222</a>}
-<a href=#223 id=223 data-nosnippet>223</a>
-<a href=#224 id=224 data-nosnippet>224</a><span class="doccomment">/// The images of one use a frame draws with, on the GPU as one
-<a href=#225 id=225 data-nosnippet>225</a>/// `texture_2d_array` (#547): each image in a layer of its own, at its own
-<a href=#226 id=226 data-nosnippet>226</a>/// size in the layer's top-left corner and with its own mip chain, so a
-<a href=#227 id=227 data-nosnippet>227</a>/// layer reads exactly as the image alone would. The array is as big as
-<a href=#228 id=228 data-nosnippet>228</a>/// the largest of them.
-<a href=#229 id=229 data-nosnippet>229</a></span><span class="kw">pub struct </span>StackedImages {
-<a href=#230 id=230 data-nosnippet>230</a>    _texture: wgpu::Texture,
-<a href=#231 id=231 data-nosnippet>231</a>    <span class="doccomment">/// A `D2Array` view of every layer.
-<a href=#232 id=232 data-nosnippet>232</a>    </span><span class="kw">pub </span>view: wgpu::TextureView,
-<a href=#233 id=233 data-nosnippet>233</a>    <span class="doccomment">/// Each layer's measures and size; [`LayerInfo::BLANK`] past the last.
-<a href=#234 id=234 data-nosnippet>234</a>    </span><span class="kw">pub </span>layers: [LayerInfo; MAX_LAYERS],
-<a href=#235 id=235 data-nosnippet>235</a>    <span class="doccomment">/// Unique to this upload, for bind groups kept over [`view`](Self::view).
-<a href=#236 id=236 data-nosnippet>236</a>    </span><span class="kw">pub </span>generation: u64,
-<a href=#237 id=237 data-nosnippet>237</a>}
-<a href=#238 id=238 data-nosnippet>238</a>
-<a href=#239 id=239 data-nosnippet>239</a><span class="kw">static </span>GENERATION: AtomicU64 = AtomicU64::new(<span class="number">1</span>);
-<a href=#240 id=240 data-nosnippet>240</a>
-<a href=#241 id=241 data-nosnippet>241</a><span class="doccomment">/// Upload `images` (each a mip chain) as one array, a layer each. On GL a
-<a href=#242 id=242 data-nosnippet>242</a>/// texture of one layer is a plain 2D texture, which a `texture_2d_array`
-<a href=#243 id=243 data-nosnippet>243</a>/// binding can't view, so there the array has at least two.
-<a href=#244 id=244 data-nosnippet>244</a></span><span class="kw">fn </span>upload(
-<a href=#245 id=245 data-nosnippet>245</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#246 id=246 data-nosnippet>246</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
-<a href=#247 id=247 data-nosnippet>247</a>    label: <span class="kw-2">&amp;</span>str,
-<a href=#248 id=248 data-nosnippet>248</a>    images: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[image::RgbaImage], ImageStats)],
-<a href=#249 id=249 data-nosnippet>249</a>    min_layers: u32,
-<a href=#250 id=250 data-nosnippet>250</a>) -&gt; Arc&lt;StackedImages&gt; {
-<a href=#251 id=251 data-nosnippet>251</a>    <span class="kw">let </span>width = images.iter().map(|(l, <span class="kw">_</span>)| l[<span class="number">0</span>].width()).max().unwrap_or(<span class="number">1</span>);
-<a href=#252 id=252 data-nosnippet>252</a>    <span class="kw">let </span>height = images.iter().map(|(l, <span class="kw">_</span>)| l[<span class="number">0</span>].height()).max().unwrap_or(<span class="number">1</span>);
-<a href=#253 id=253 data-nosnippet>253</a>    <span class="kw">let </span>levels = images
-<a href=#254 id=254 data-nosnippet>254</a>        .iter()
-<a href=#255 id=255 data-nosnippet>255</a>        .map(|(l, <span class="kw">_</span>)| l.len() <span class="kw">as </span>u32)
-<a href=#256 id=256 data-nosnippet>256</a>        .max()
-<a href=#257 id=257 data-nosnippet>257</a>        .unwrap_or(<span class="number">1</span>);
-<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">let </span>texture = device.create_texture_counted(<span class="kw-2">&amp;</span>wgpu::TextureDescriptor {
-<a href=#259 id=259 data-nosnippet>259</a>        label: <span class="prelude-val">Some</span>(label),
-<a href=#260 id=260 data-nosnippet>260</a>        size: wgpu::Extent3d {
-<a href=#261 id=261 data-nosnippet>261</a>            width,
-<a href=#262 id=262 data-nosnippet>262</a>            height,
-<a href=#263 id=263 data-nosnippet>263</a>            depth_or_array_layers: (images.len() <span class="kw">as </span>u32).max(min_layers).max(<span class="number">1</span>),
-<a href=#264 id=264 data-nosnippet>264</a>        },
-<a href=#265 id=265 data-nosnippet>265</a>        mip_level_count: levels,
-<a href=#266 id=266 data-nosnippet>266</a>        sample_count: <span class="number">1</span>,
-<a href=#267 id=267 data-nosnippet>267</a>        dimension: wgpu::TextureDimension::D2,
-<a href=#268 id=268 data-nosnippet>268</a>        format: IMAGE_FORMAT,
-<a href=#269 id=269 data-nosnippet>269</a>        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-<a href=#270 id=270 data-nosnippet>270</a>        view_formats: <span class="kw-2">&amp;</span>[],
-<a href=#271 id=271 data-nosnippet>271</a>    });
-<a href=#272 id=272 data-nosnippet>272</a>    <span class="kw">let </span><span class="kw-2">mut </span>layers = [LayerInfo::BLANK; MAX_LAYERS];
-<a href=#273 id=273 data-nosnippet>273</a>    <span class="kw">for </span>(layer, (chain, stats)) <span class="kw">in </span>images.iter().enumerate() {
-<a href=#274 id=274 data-nosnippet>274</a>        layers[layer] = LayerInfo::of(<span class="kw-2">*</span>stats, chain);
-<a href=#275 id=275 data-nosnippet>275</a>        <span class="kw">for </span>(level, img) <span class="kw">in </span>chain.iter().enumerate() {
-<a href=#276 id=276 data-nosnippet>276</a>            <span class="kw">let </span>(lw, lh) = img.dimensions();
-<a href=#277 id=277 data-nosnippet>277</a>            queue.write_texture_counted(
-<a href=#278 id=278 data-nosnippet>278</a>                wgpu::TexelCopyTextureInfo {
-<a href=#279 id=279 data-nosnippet>279</a>                    texture: <span class="kw-2">&amp;</span>texture,
-<a href=#280 id=280 data-nosnippet>280</a>                    mip_level: level <span class="kw">as </span>u32,
-<a href=#281 id=281 data-nosnippet>281</a>                    origin: wgpu::Origin3d {
-<a href=#282 id=282 data-nosnippet>282</a>                        x: <span class="number">0</span>,
-<a href=#283 id=283 data-nosnippet>283</a>                        y: <span class="number">0</span>,
-<a href=#284 id=284 data-nosnippet>284</a>                        z: layer <span class="kw">as </span>u32,
-<a href=#285 id=285 data-nosnippet>285</a>                    },
-<a href=#286 id=286 data-nosnippet>286</a>                    aspect: wgpu::TextureAspect::All,
-<a href=#287 id=287 data-nosnippet>287</a>                },
-<a href=#288 id=288 data-nosnippet>288</a>                img.as_raw(),
-<a href=#289 id=289 data-nosnippet>289</a>                wgpu::TexelCopyBufferLayout {
-<a href=#290 id=290 data-nosnippet>290</a>                    offset: <span class="number">0</span>,
-<a href=#291 id=291 data-nosnippet>291</a>                    bytes_per_row: <span class="prelude-val">Some</span>(<span class="number">4 </span>* lw),
-<a href=#292 id=292 data-nosnippet>292</a>                    rows_per_image: <span class="prelude-val">Some</span>(lh),
-<a href=#293 id=293 data-nosnippet>293</a>                },
-<a href=#294 id=294 data-nosnippet>294</a>                wgpu::Extent3d {
-<a href=#295 id=295 data-nosnippet>295</a>                    width: lw,
-<a href=#296 id=296 data-nosnippet>296</a>                    height: lh,
-<a href=#297 id=297 data-nosnippet>297</a>                    depth_or_array_layers: <span class="number">1</span>,
-<a href=#298 id=298 data-nosnippet>298</a>                },
-<a href=#299 id=299 data-nosnippet>299</a>            );
-<a href=#300 id=300 data-nosnippet>300</a>        }
-<a href=#301 id=301 data-nosnippet>301</a>    }
-<a href=#302 id=302 data-nosnippet>302</a>    <span class="kw">let </span>view = texture.create_view(<span class="kw-2">&amp;</span>wgpu::TextureViewDescriptor {
-<a href=#303 id=303 data-nosnippet>303</a>        label: <span class="prelude-val">Some</span>(label),
-<a href=#304 id=304 data-nosnippet>304</a>        dimension: <span class="prelude-val">Some</span>(wgpu::TextureViewDimension::D2Array),
-<a href=#305 id=305 data-nosnippet>305</a>        ..Default::default()
-<a href=#306 id=306 data-nosnippet>306</a>    });
-<a href=#307 id=307 data-nosnippet>307</a>    Arc::new(StackedImages {
-<a href=#308 id=308 data-nosnippet>308</a>        _texture: texture,
-<a href=#309 id=309 data-nosnippet>309</a>        view,
-<a href=#310 id=310 data-nosnippet>310</a>        layers,
-<a href=#311 id=311 data-nosnippet>311</a>        generation: GENERATION.fetch_add(<span class="number">1</span>, Ordering::Relaxed),
-<a href=#312 id=312 data-nosnippet>312</a>    })
-<a href=#313 id=313 data-nosnippet>313</a>}
-<a href=#314 id=314 data-nosnippet>314</a>
-<a href=#315 id=315 data-nosnippet>315</a><span class="doccomment">/// Which layer each row draws from, given which names load: a layer each
-<a href=#316 id=316 data-nosnippet>316</a>/// distinct name that loads, in the order rows first name them, up to
-<a href=#317 id=317 data-nosnippet>317</a>/// [`MAX_LAYERS`].
-<a href=#318 id=318 data-nosnippet>318</a></span><span class="attr">#[derive(Debug, PartialEq)]
-<a href=#319 id=319 data-nosnippet>319</a></span><span class="kw">pub struct </span>Assignment {
-<a href=#320 id=320 data-nosnippet>320</a>    <span class="doccomment">/// Each row's layer plus one; 0 draws procedurally (no image named,
-<a href=#321 id=321 data-nosnippet>321</a>    /// it didn't load, or the stack was full).
-<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">pub </span>layer: Vec&lt;u32&gt;,
-<a href=#323 id=323 data-nosnippet>323</a>    <span class="doccomment">/// The names stacked, a layer each.
-<a href=#324 id=324 data-nosnippet>324</a>    </span><span class="kw">pub </span>stacked: Vec&lt;String&gt;,
-<a href=#325 id=325 data-nosnippet>325</a>    <span class="doccomment">/// The first row whose image didn't fit.
-<a href=#326 id=326 data-nosnippet>326</a>    </span><span class="kw">pub </span>over_cap: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#327 id=327 data-nosnippet>327</a>}
-<a href=#328 id=328 data-nosnippet>328</a>
-<a href=#329 id=329 data-nosnippet>329</a><span class="doccomment">/// Assign `names` (one a row) to layers; `loads` says whether a name's
-<a href=#330 id=330 data-nosnippet>330</a>/// image could be read.
-<a href=#331 id=331 data-nosnippet>331</a></span><span class="kw">pub fn </span>assign_layers(names: <span class="kw-2">&amp;</span>[String], loads: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>FnMut(<span class="kw-2">&amp;</span>str) -&gt; bool) -&gt; Assignment {
-<a href=#332 id=332 data-nosnippet>332</a>    <span class="kw">let </span><span class="kw-2">mut </span>stacked: Vec&lt;String&gt; = Vec::new();
-<a href=#333 id=333 data-nosnippet>333</a>    <span class="kw">let </span><span class="kw-2">mut </span>over_cap = <span class="prelude-val">None</span>;
-<a href=#334 id=334 data-nosnippet>334</a>    <span class="kw">let </span>layer = names
-<a href=#335 id=335 data-nosnippet>335</a>        .iter()
-<a href=#336 id=336 data-nosnippet>336</a>        .enumerate()
-<a href=#337 id=337 data-nosnippet>337</a>        .map(|(row, name)| {
-<a href=#338 id=338 data-nosnippet>338</a>            <span class="kw">if </span>!names_image(name) {
-<a href=#339 id=339 data-nosnippet>339</a>                <span class="kw">return </span><span class="number">0</span>;
-<a href=#340 id=340 data-nosnippet>340</a>            }
-<a href=#341 id=341 data-nosnippet>341</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(at) = stacked.iter().position(|n| n == name) {
-<a href=#342 id=342 data-nosnippet>342</a>                <span class="kw">return </span>at <span class="kw">as </span>u32 + <span class="number">1</span>;
-<a href=#343 id=343 data-nosnippet>343</a>            }
-<a href=#344 id=344 data-nosnippet>344</a>            <span class="kw">if </span>!loads(name) {
-<a href=#345 id=345 data-nosnippet>345</a>                <span class="kw">return </span><span class="number">0</span>;
-<a href=#346 id=346 data-nosnippet>346</a>            }
-<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">if </span>stacked.len() == MAX_LAYERS {
-<a href=#348 id=348 data-nosnippet>348</a>                over_cap = over_cap.or(<span class="prelude-val">Some</span>(row));
-<a href=#349 id=349 data-nosnippet>349</a>                <span class="kw">return </span><span class="number">0</span>;
-<a href=#350 id=350 data-nosnippet>350</a>            }
-<a href=#351 id=351 data-nosnippet>351</a>            stacked.push(name.clone());
-<a href=#352 id=352 data-nosnippet>352</a>            stacked.len() <span class="kw">as </span>u32
-<a href=#353 id=353 data-nosnippet>353</a>        })
-<a href=#354 id=354 data-nosnippet>354</a>        .collect();
-<a href=#355 id=355 data-nosnippet>355</a>    Assignment {
-<a href=#356 id=356 data-nosnippet>356</a>        layer,
-<a href=#357 id=357 data-nosnippet>357</a>        stacked,
-<a href=#358 id=358 data-nosnippet>358</a>        over_cap,
-<a href=#359 id=359 data-nosnippet>359</a>    }
-<a href=#360 id=360 data-nosnippet>360</a>}
-<a href=#361 id=361 data-nosnippet>361</a>
-<a href=#362 id=362 data-nosnippet>362</a><span class="doccomment">/// An image read from its file, kept on the CPU so a stack can be built
-<a href=#363 id=363 data-nosnippet>363</a>/// again when the set of images a frame draws with changes.
-<a href=#364 id=364 data-nosnippet>364</a></span><span class="kw">struct </span>Loaded {
-<a href=#365 id=365 data-nosnippet>365</a>    scope: AssetScope,
-<a href=#366 id=366 data-nosnippet>366</a>    name: String,
-<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// The mip chain; `None` while the name finds nothing that loads.
-<a href=#368 id=368 data-nosnippet>368</a>    </span>levels: <span class="prelude-ty">Option</span>&lt;Arc&lt;Vec&lt;image::RgbaImage&gt;&gt;&gt;,
-<a href=#369 id=369 data-nosnippet>369</a>    stats: ImageStats,
-<a href=#370 id=370 data-nosnippet>370</a>    stamps: FileStamps,
-<a href=#371 id=371 data-nosnippet>371</a>    <span class="doccomment">/// Unique to this read, so a stack over an edited file is rebuilt.
-<a href=#372 id=372 data-nosnippet>372</a>    </span>generation: u64,
-<a href=#373 id=373 data-nosnippet>373</a>    <span class="doccomment">/// When a frame last asked for it, for evicting the oldest.
-<a href=#374 id=374 data-nosnippet>374</a>    </span>used: u64,
-<a href=#375 id=375 data-nosnippet>375</a>}
-<a href=#376 id=376 data-nosnippet>376</a>
-<a href=#377 id=377 data-nosnippet>377</a><span class="doccomment">/// What [`ImageStack::get`] hands a style: the frame's stack, and the
-<a href=#378 id=378 data-nosnippet>378</a>/// layer each row draws from.
-<a href=#379 id=379 data-nosnippet>379</a></span><span class="kw">pub struct </span>Stacked {
-<a href=#380 id=380 data-nosnippet>380</a>    <span class="kw">pub </span>images: Arc&lt;StackedImages&gt;,
-<a href=#381 id=381 data-nosnippet>381</a>    <span class="doccomment">/// See [`Assignment::layer`].
-<a href=#382 id=382 data-nosnippet>382</a>    </span><span class="kw">pub </span>layer: Vec&lt;u32&gt;,
-<a href=#383 id=383 data-nosnippet>383</a>    <span class="doccomment">/// See [`Assignment::over_cap`].
-<a href=#384 id=384 data-nosnippet>384</a>    </span><span class="kw">pub </span>over_cap: <span class="prelude-ty">Option</span>&lt;usize&gt;,
-<a href=#385 id=385 data-nosnippet>385</a>}
-<a href=#386 id=386 data-nosnippet>386</a>
-<a href=#387 id=387 data-nosnippet>387</a><span class="doccomment">/// The images of one use a style draws with, kept with the style (#547;
-<a href=#388 id=388 data-nosnippet>388</a>/// one image a frame since #390): each name's image read once, cached by
-<a href=#389 id=389 data-nosnippet>389</a>/// name and read again when its file changes, and the frame's set of them
-<a href=#390 id=390 data-nosnippet>390</a>/// stacked into one array, rebuilt only when that set (or a file) changes.
-<a href=#391 id=391 data-nosnippet>391</a>/// A name that finds no image is warned about once and draws procedurally.
-<a href=#392 id=392 data-nosnippet>392</a></span><span class="kw">pub struct </span>ImageStack {
-<a href=#393 id=393 data-nosnippet>393</a>    use_: ImageUse,
-<a href=#394 id=394 data-nosnippet>394</a>    label: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
-<a href=#395 id=395 data-nosnippet>395</a>    loaded: Vec&lt;Loaded&gt;,
-<a href=#396 id=396 data-nosnippet>396</a>    clock: u64,
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="doccomment">/// The stack in use, with the reads (generations) it was built from.
-<a href=#398 id=398 data-nosnippet>398</a>    </span>current: <span class="prelude-ty">Option</span>&lt;(Vec&lt;u64&gt;, Arc&lt;StackedImages&gt;)&gt;,
-<a href=#399 id=399 data-nosnippet>399</a>    blank: <span class="prelude-ty">Option</span>&lt;Arc&lt;StackedImages&gt;&gt;,
-<a href=#400 id=400 data-nosnippet>400</a>    <span class="doccomment">/// The fewest layers an array has here: 2 on GL, else 1.
-<a href=#401 id=401 data-nosnippet>401</a>    </span>min_layers: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#402 id=402 data-nosnippet>402</a>    warned: Vec&lt;String&gt;,
-<a href=#403 id=403 data-nosnippet>403</a>}
-<a href=#404 id=404 data-nosnippet>404</a>
-<a href=#405 id=405 data-nosnippet>405</a><span class="doccomment">/// How many images a stack keeps read beyond those a frame uses.
-<a href=#406 id=406 data-nosnippet>406</a></span><span class="kw">const </span>KEPT: usize = <span class="number">2 </span>* MAX_LAYERS;
-<a href=#407 id=407 data-nosnippet>407</a>
-<a href=#408 id=408 data-nosnippet>408</a><span class="kw">impl </span>ImageStack {
-<a href=#409 id=409 data-nosnippet>409</a>    <span class="kw">pub fn </span>new(use_: ImageUse, label: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str) -&gt; <span class="self">Self </span>{
-<a href=#410 id=410 data-nosnippet>410</a>        <span class="self">Self </span>{
-<a href=#411 id=411 data-nosnippet>411</a>            use_,
-<a href=#412 id=412 data-nosnippet>412</a>            label,
-<a href=#413 id=413 data-nosnippet>413</a>            loaded: Vec::new(),
-<a href=#414 id=414 data-nosnippet>414</a>            clock: <span class="number">0</span>,
-<a href=#415 id=415 data-nosnippet>415</a>            current: <span class="prelude-val">None</span>,
-<a href=#416 id=416 data-nosnippet>416</a>            blank: <span class="prelude-val">None</span>,
-<a href=#417 id=417 data-nosnippet>417</a>            min_layers: <span class="prelude-val">None</span>,
-<a href=#418 id=418 data-nosnippet>418</a>            warned: Vec::new(),
-<a href=#419 id=419 data-nosnippet>419</a>        }
-<a href=#420 id=420 data-nosnippet>420</a>    }
-<a href=#421 id=421 data-nosnippet>421</a>
-<a href=#422 id=422 data-nosnippet>422</a>    <span class="kw">fn </span>min_layers(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; u32 {
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw-2">*</span><span class="self">self</span>.min_layers.get_or_insert_with(|| {
-<a href=#424 id=424 data-nosnippet>424</a>            <span class="kw">if </span>device.adapter_info().backend == wgpu::Backend::Gl {
-<a href=#425 id=425 data-nosnippet>425</a>                <span class="number">2
-<a href=#426 id=426 data-nosnippet>426</a>            </span>} <span class="kw">else </span>{
-<a href=#427 id=427 data-nosnippet>427</a>                <span class="number">1
-<a href=#428 id=428 data-nosnippet>428</a>            </span>}
-<a href=#429 id=429 data-nosnippet>429</a>        })
-<a href=#430 id=430 data-nosnippet>430</a>    }
-<a href=#431 id=431 data-nosnippet>431</a>
-<a href=#432 id=432 data-nosnippet>432</a>    <span class="doccomment">/// The stand-in while no row's image loads: one white, opaque texel.
-<a href=#433 id=433 data-nosnippet>433</a>    </span><span class="kw">fn </span>blank(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, queue: <span class="kw-2">&amp;</span>wgpu::Queue) -&gt; Arc&lt;StackedImages&gt; {
-<a href=#434 id=434 data-nosnippet>434</a>        <span class="kw">let </span>min_layers = <span class="self">self</span>.min_layers(device);
-<a href=#435 id=435 data-nosnippet>435</a>        <span class="kw">let </span>label = <span class="self">self</span>.label;
-<a href=#436 id=436 data-nosnippet>436</a>        <span class="self">self</span>.blank
-<a href=#437 id=437 data-nosnippet>437</a>            .get_or_insert_with(|| {
-<a href=#438 id=438 data-nosnippet>438</a>                <span class="kw">let </span>img = image::RgbaImage::from_pixel(<span class="number">1</span>, <span class="number">1</span>, image::Rgba([<span class="number">255</span>; <span class="number">4</span>]));
-<a href=#439 id=439 data-nosnippet>439</a>                <span class="comment">// Its one layer measures as LayerInfo::BLANK
-<a href=#440 id=440 data-nosnippet>440</a>                </span>upload(
-<a href=#441 id=441 data-nosnippet>441</a>                    device,
-<a href=#442 id=442 data-nosnippet>442</a>                    queue,
-<a href=#443 id=443 data-nosnippet>443</a>                    label,
-<a href=#444 id=444 data-nosnippet>444</a>                    <span class="kw-2">&amp;</span>[(std::slice::from_ref(<span class="kw-2">&amp;</span>img), ImageStats::BLANK)],
-<a href=#445 id=445 data-nosnippet>445</a>                    min_layers,
-<a href=#446 id=446 data-nosnippet>446</a>                )
-<a href=#447 id=447 data-nosnippet>447</a>            })
-<a href=#448 id=448 data-nosnippet>448</a>            .clone()
-<a href=#449 id=449 data-nosnippet>449</a>    }
-<a href=#450 id=450 data-nosnippet>450</a>
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="doccomment">/// The frame's stack for `names` (each row's), found by the project's
-<a href=#452 id=452 data-nosnippet>452</a>    /// search from `scope`. With `poll` set, a watched file that changed
-<a href=#453 id=453 data-nosnippet>453</a>    /// (an image, or a nearer place one has appeared at) is read again.
-<a href=#454 id=454 data-nosnippet>454</a>    </span><span class="kw">pub fn </span>get(
-<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#456 id=456 data-nosnippet>456</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
-<a href=#457 id=457 data-nosnippet>457</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
-<a href=#458 id=458 data-nosnippet>458</a>        scope: <span class="kw-2">&amp;</span>AssetScope,
-<a href=#459 id=459 data-nosnippet>459</a>        names: <span class="kw-2">&amp;</span>[String],
-<a href=#460 id=460 data-nosnippet>460</a>        poll: bool,
-<a href=#461 id=461 data-nosnippet>461</a>    ) -&gt; Stacked {
-<a href=#462 id=462 data-nosnippet>462</a>        <span class="self">self</span>.clock += <span class="number">1</span>;
-<a href=#463 id=463 data-nosnippet>463</a>        <span class="kw">let </span>clock = <span class="self">self</span>.clock;
-<a href=#464 id=464 data-nosnippet>464</a>        <span class="kw">let </span>min_layers = <span class="self">self</span>.min_layers(device);
-<a href=#465 id=465 data-nosnippet>465</a>        <span class="kw">let </span><span class="kw-2">mut </span>polled: Vec&lt;String&gt; = Vec::new();
-<a href=#466 id=466 data-nosnippet>466</a>        <span class="kw">let </span>assignment = assign_layers(names, <span class="kw-2">&amp;mut </span>|name| {
-<a href=#467 id=467 data-nosnippet>467</a>            <span class="kw">let </span>at = <span class="self">self</span>.find_or_load(scope, name, poll &amp;&amp; !polled.iter().any(|p| p == name));
-<a href=#468 id=468 data-nosnippet>468</a>            polled.push(name.to_string());
-<a href=#469 id=469 data-nosnippet>469</a>            <span class="self">self</span>.loaded[at].used = clock;
-<a href=#470 id=470 data-nosnippet>470</a>            <span class="self">self</span>.loaded[at].levels.is_some()
-<a href=#471 id=471 data-nosnippet>471</a>        });
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="kw">let </span>chosen: Vec&lt;<span class="kw-2">&amp;</span>Loaded&gt; = assignment
-<a href=#473 id=473 data-nosnippet>473</a>            .stacked
-<a href=#474 id=474 data-nosnippet>474</a>            .iter()
-<a href=#475 id=475 data-nosnippet>475</a>            .map(|name| {
-<a href=#476 id=476 data-nosnippet>476</a>                <span class="self">self</span>.loaded
-<a href=#477 id=477 data-nosnippet>477</a>                    .iter()
-<a href=#478 id=478 data-nosnippet>478</a>                    .find(|l| l.scope == <span class="kw-2">*</span>scope &amp;&amp; l.name == <span class="kw-2">*</span>name)
-<a href=#479 id=479 data-nosnippet>479</a>                    .expect(<span class="string">"loaded above"</span>)
-<a href=#480 id=480 data-nosnippet>480</a>            })
-<a href=#481 id=481 data-nosnippet>481</a>            .collect();
-<a href=#482 id=482 data-nosnippet>482</a>        <span class="kw">let </span>generations: Vec&lt;u64&gt; = chosen.iter().map(|l| l.generation).collect();
-<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">let </span>images = <span class="kw">if </span>chosen.is_empty() {
-<a href=#484 id=484 data-nosnippet>484</a>            <span class="self">self</span>.blank(device, queue)
-<a href=#485 id=485 data-nosnippet>485</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, stack)) = <span class="self">self</span>.current.as_ref().filter(|(g, <span class="kw">_</span>)| <span class="kw-2">*</span>g == generations) {
-<a href=#486 id=486 data-nosnippet>486</a>            stack.clone()
-<a href=#487 id=487 data-nosnippet>487</a>        } <span class="kw">else </span>{
-<a href=#488 id=488 data-nosnippet>488</a>            <span class="kw">let </span>chains: Vec&lt;(<span class="kw-2">&amp;</span>[image::RgbaImage], ImageStats)&gt; = chosen
-<a href=#489 id=489 data-nosnippet>489</a>                .iter()
-<a href=#490 id=490 data-nosnippet>490</a>                .map(|l| (l.levels.as_ref().expect(<span class="string">"loads"</span>).as_slice(), l.stats))
-<a href=#491 id=491 data-nosnippet>491</a>                .collect();
-<a href=#492 id=492 data-nosnippet>492</a>            <span class="kw">let </span>stack = upload(device, queue, <span class="self">self</span>.label, <span class="kw-2">&amp;</span>chains, min_layers);
-<a href=#493 id=493 data-nosnippet>493</a>            <span class="self">self</span>.current = <span class="prelude-val">Some</span>((generations, stack.clone()));
-<a href=#494 id=494 data-nosnippet>494</a>            stack
-<a href=#495 id=495 data-nosnippet>495</a>        };
-<a href=#496 id=496 data-nosnippet>496</a>        <span class="self">self</span>.evict();
-<a href=#497 id=497 data-nosnippet>497</a>        Stacked {
-<a href=#498 id=498 data-nosnippet>498</a>            images,
-<a href=#499 id=499 data-nosnippet>499</a>            layer: assignment.layer,
-<a href=#500 id=500 data-nosnippet>500</a>            over_cap: assignment.over_cap,
-<a href=#501 id=501 data-nosnippet>501</a>        }
-<a href=#502 id=502 data-nosnippet>502</a>    }
-<a href=#503 id=503 data-nosnippet>503</a>
-<a href=#504 id=504 data-nosnippet>504</a>    <span class="doccomment">/// Forget the images read longest ago past [`KEPT`], never one this
-<a href=#505 id=505 data-nosnippet>505</a>    /// frame uses.
-<a href=#506 id=506 data-nosnippet>506</a>    </span><span class="kw">fn </span>evict(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#507 id=507 data-nosnippet>507</a>        <span class="kw">if </span><span class="self">self</span>.loaded.len() &lt;= KEPT {
-<a href=#508 id=508 data-nosnippet>508</a>            <span class="kw">return</span>;
-<a href=#509 id=509 data-nosnippet>509</a>        }
-<a href=#510 id=510 data-nosnippet>510</a>        <span class="self">self</span>.loaded.sort_by_key(|l| std::cmp::Reverse(l.used));
-<a href=#511 id=511 data-nosnippet>511</a>        <span class="self">self</span>.loaded
-<a href=#512 id=512 data-nosnippet>512</a>            .truncate(KEPT.max(<span class="self">self</span>.loaded.iter().filter(|l| l.used == <span class="self">self</span>.clock).count()));
-<a href=#513 id=513 data-nosnippet>513</a>    }
-<a href=#514 id=514 data-nosnippet>514</a>
-<a href=#515 id=515 data-nosnippet>515</a>    <span class="doccomment">/// The index of `name`'s read in [`loaded`](Self::loaded), reading it
-<a href=#516 id=516 data-nosnippet>516</a>    /// first if it isn't there yet or (`poll`) its files changed.
-<a href=#517 id=517 data-nosnippet>517</a>    </span><span class="kw">fn </span>find_or_load(<span class="kw-2">&amp;mut </span><span class="self">self</span>, scope: <span class="kw-2">&amp;</span>AssetScope, name: <span class="kw-2">&amp;</span>str, poll: bool) -&gt; usize {
-<a href=#518 id=518 data-nosnippet>518</a>        <span class="kw">let </span>at = <span class="self">self
-<a href=#519 id=519 data-nosnippet>519</a>            </span>.loaded
-<a href=#520 id=520 data-nosnippet>520</a>            .iter()
-<a href=#521 id=521 data-nosnippet>521</a>            .position(|l| l.scope == <span class="kw-2">*</span>scope &amp;&amp; l.name == name);
-<a href=#522 id=522 data-nosnippet>522</a>        <span class="kw">match </span>at {
-<a href=#523 id=523 data-nosnippet>523</a>            <span class="prelude-val">Some</span>(i) <span class="kw">if </span>!(poll &amp;&amp; <span class="self">self</span>.loaded[i].stamps.changed()) =&gt; i,
-<a href=#524 id=524 data-nosnippet>524</a>            <span class="prelude-val">Some</span>(i) =&gt; {
-<a href=#525 id=525 data-nosnippet>525</a>                <span class="self">self</span>.loaded[i] = <span class="self">self</span>.read(scope, name);
-<a href=#526 id=526 data-nosnippet>526</a>                i
-<a href=#527 id=527 data-nosnippet>527</a>            }
-<a href=#528 id=528 data-nosnippet>528</a>            <span class="prelude-val">None </span>=&gt; {
-<a href=#529 id=529 data-nosnippet>529</a>                <span class="kw">let </span>read = <span class="self">self</span>.read(scope, name);
-<a href=#530 id=530 data-nosnippet>530</a>                <span class="self">self</span>.loaded.push(read);
-<a href=#531 id=531 data-nosnippet>531</a>                <span class="self">self</span>.loaded.len() - <span class="number">1
-<a href=#532 id=532 data-nosnippet>532</a>            </span>}
-<a href=#533 id=533 data-nosnippet>533</a>        }
-<a href=#534 id=534 data-nosnippet>534</a>    }
-<a href=#535 id=535 data-nosnippet>535</a>
-<a href=#536 id=536 data-nosnippet>536</a>    <span class="kw">fn </span>read(<span class="kw-2">&amp;mut </span><span class="self">self</span>, scope: <span class="kw-2">&amp;</span>AssetScope, name: <span class="kw-2">&amp;</span>str) -&gt; Loaded {
-<a href=#537 id=537 data-nosnippet>537</a>        <span class="kw">let </span><span class="kw-2">mut </span>stamps = FileStamps::default();
-<a href=#538 id=538 data-nosnippet>538</a>        <span class="kw">let </span>answer = scope.explain(<span class="self">self</span>.use_.kind(), name);
-<a href=#539 id=539 data-nosnippet>539</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(change) = <span class="kw-2">&amp;</span>answer.order_change {
-<a href=#540 id=540 data-nosnippet>540</a>            change.log();
+<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// The papers to offer: none, then every paper the scene can see
+<a href=#187 id=187 data-nosnippet>187</a>/// (`papers/`, by the project's search). Pencil's and watercolor's
+<a href=#188 id=188 data-nosnippet>188</a>/// `paper_image` offer them (the frame's since #1916, ADR 0143 decision 1).
+<a href=#189 id=189 data-nosnippet>189</a></span><span class="kw">pub fn </span>paper_choices(scope: <span class="kw-2">&amp;</span><span class="kw">super</span>::ChoiceScope&lt;<span class="lifetime">'_</span>&gt;) -&gt; Vec&lt;String&gt; {
+<a href=#190 id=190 data-nosnippet>190</a>    <span class="kw">super</span>::choices_with(
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="kw-2">&amp;</span>[NO_IMAGE],
+<a href=#192 id=192 data-nosnippet>192</a>        scope.files(flint_core::project::AssetKind::Papers),
+<a href=#193 id=193 data-nosnippet>193</a>    )
+<a href=#194 id=194 data-nosnippet>194</a>}
+<a href=#195 id=195 data-nosnippet>195</a>
+<a href=#196 id=196 data-nosnippet>196</a><span class="doccomment">/// A stack of style images' binding (#547, [`StackedImages`]): a
+<a href=#197 id=197 data-nosnippet>197</a>/// `texture_2d_array` read with `textureLoad`, no sampler.
+<a href=#198 id=198 data-nosnippet>198</a></span><span class="kw">pub fn </span>image_stack_entry(binding: u32) -&gt; wgpu::BindGroupLayoutEntry {
+<a href=#199 id=199 data-nosnippet>199</a>    wgpu::BindGroupLayoutEntry {
+<a href=#200 id=200 data-nosnippet>200</a>        binding,
+<a href=#201 id=201 data-nosnippet>201</a>        visibility: wgpu::ShaderStages::FRAGMENT,
+<a href=#202 id=202 data-nosnippet>202</a>        ty: wgpu::BindingType::Texture {
+<a href=#203 id=203 data-nosnippet>203</a>            sample_type: wgpu::TextureSampleType::Float { filterable: <span class="bool-val">true </span>},
+<a href=#204 id=204 data-nosnippet>204</a>            view_dimension: wgpu::TextureViewDimension::D2Array,
+<a href=#205 id=205 data-nosnippet>205</a>            multisampled: <span class="bool-val">false</span>,
+<a href=#206 id=206 data-nosnippet>206</a>        },
+<a href=#207 id=207 data-nosnippet>207</a>        count: <span class="prelude-val">None</span>,
+<a href=#208 id=208 data-nosnippet>208</a>    }
+<a href=#209 id=209 data-nosnippet>209</a>}
+<a href=#210 id=210 data-nosnippet>210</a>
+<a href=#211 id=211 data-nosnippet>211</a><span class="doccomment">/// A texture read with `textureLoad`, no sampler (a style image, or
+<a href=#212 id=212 data-nosnippet>212</a>/// contour's shared edges).
+<a href=#213 id=213 data-nosnippet>213</a></span><span class="kw">pub fn </span>image_entry(binding: u32) -&gt; wgpu::BindGroupLayoutEntry {
+<a href=#214 id=214 data-nosnippet>214</a>    wgpu::BindGroupLayoutEntry {
+<a href=#215 id=215 data-nosnippet>215</a>        binding,
+<a href=#216 id=216 data-nosnippet>216</a>        visibility: wgpu::ShaderStages::FRAGMENT,
+<a href=#217 id=217 data-nosnippet>217</a>        ty: wgpu::BindingType::Texture {
+<a href=#218 id=218 data-nosnippet>218</a>            sample_type: wgpu::TextureSampleType::Float { filterable: <span class="bool-val">true </span>},
+<a href=#219 id=219 data-nosnippet>219</a>            view_dimension: wgpu::TextureViewDimension::D2,
+<a href=#220 id=220 data-nosnippet>220</a>            multisampled: <span class="bool-val">false</span>,
+<a href=#221 id=221 data-nosnippet>221</a>        },
+<a href=#222 id=222 data-nosnippet>222</a>        count: <span class="prelude-val">None</span>,
+<a href=#223 id=223 data-nosnippet>223</a>    }
+<a href=#224 id=224 data-nosnippet>224</a>}
+<a href=#225 id=225 data-nosnippet>225</a>
+<a href=#226 id=226 data-nosnippet>226</a><span class="doccomment">/// Whether an image option's value names an image.
+<a href=#227 id=227 data-nosnippet>227</a></span><span class="kw">pub fn </span>names_image(value: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#228 id=228 data-nosnippet>228</a>    !value.is_empty() &amp;&amp; value != NO_IMAGE
+<a href=#229 id=229 data-nosnippet>229</a>}
+<a href=#230 id=230 data-nosnippet>230</a>
+<a href=#231 id=231 data-nosnippet>231</a><span class="doccomment">/// One layer of a stack as the shader reads it (`StyleImageLayer` in
+<a href=#232 id=232 data-nosnippet>232</a>/// `style_image.wgsl`): what was measured, and how big the image is, since
+<a href=#233 id=233 data-nosnippet>233</a>/// the layers of one stack differ in size.
+<a href=#234 id=234 data-nosnippet>234</a></span><span class="attr">#[repr(C)]
+<a href=#235 id=235 data-nosnippet>235</a>#[derive(Copy, Clone, Pod, Zeroable, Debug, PartialEq)]
+<a href=#236 id=236 data-nosnippet>236</a></span><span class="kw">pub struct </span>LayerInfo {
+<a href=#237 id=237 data-nosnippet>237</a>    <span class="doccomment">/// The image's mean and spread of luma and its ink, then 0.
+<a href=#238 id=238 data-nosnippet>238</a>    </span><span class="kw">pub </span>stats: [f32; <span class="number">4</span>],
+<a href=#239 id=239 data-nosnippet>239</a>    <span class="doccomment">/// Its level-0 width and height, its mip levels, then 0.
+<a href=#240 id=240 data-nosnippet>240</a>    </span><span class="kw">pub </span>size: [u32; <span class="number">4</span>],
+<a href=#241 id=241 data-nosnippet>241</a>}
+<a href=#242 id=242 data-nosnippet>242</a>
+<a href=#243 id=243 data-nosnippet>243</a><span class="kw">impl </span>LayerInfo {
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="doccomment">/// A layer no row reads: the stand-in's one white texel.
+<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">pub const </span>BLANK: <span class="self">Self </span>= <span class="self">Self </span>{
+<a href=#246 id=246 data-nosnippet>246</a>        stats: [
+<a href=#247 id=247 data-nosnippet>247</a>            ImageStats::BLANK.mean,
+<a href=#248 id=248 data-nosnippet>248</a>            ImageStats::BLANK.spread,
+<a href=#249 id=249 data-nosnippet>249</a>            ImageStats::BLANK.ink,
+<a href=#250 id=250 data-nosnippet>250</a>            <span class="number">0.0</span>,
+<a href=#251 id=251 data-nosnippet>251</a>        ],
+<a href=#252 id=252 data-nosnippet>252</a>        size: [<span class="number">1</span>, <span class="number">1</span>, <span class="number">1</span>, <span class="number">0</span>],
+<a href=#253 id=253 data-nosnippet>253</a>    };
+<a href=#254 id=254 data-nosnippet>254</a>
+<a href=#255 id=255 data-nosnippet>255</a>    <span class="kw">fn </span>of(stats: ImageStats, levels: <span class="kw-2">&amp;</span>[image::RgbaImage]) -&gt; <span class="self">Self </span>{
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="kw">let </span>(w, h) = levels[<span class="number">0</span>].dimensions();
+<a href=#257 id=257 data-nosnippet>257</a>        <span class="self">Self </span>{
+<a href=#258 id=258 data-nosnippet>258</a>            stats: [stats.mean, stats.spread, stats.ink, <span class="number">0.0</span>],
+<a href=#259 id=259 data-nosnippet>259</a>            size: [w, h, levels.len() <span class="kw">as </span>u32, <span class="number">0</span>],
+<a href=#260 id=260 data-nosnippet>260</a>        }
+<a href=#261 id=261 data-nosnippet>261</a>    }
+<a href=#262 id=262 data-nosnippet>262</a>}
+<a href=#263 id=263 data-nosnippet>263</a>
+<a href=#264 id=264 data-nosnippet>264</a><span class="doccomment">/// The images of one use a frame draws with, on the GPU as one
+<a href=#265 id=265 data-nosnippet>265</a>/// `texture_2d_array` (#547): each image in a layer of its own, at its own
+<a href=#266 id=266 data-nosnippet>266</a>/// size in the layer's top-left corner and with its own mip chain, so a
+<a href=#267 id=267 data-nosnippet>267</a>/// layer reads exactly as the image alone would. The array is as big as
+<a href=#268 id=268 data-nosnippet>268</a>/// the largest of them.
+<a href=#269 id=269 data-nosnippet>269</a></span><span class="kw">pub struct </span>StackedImages {
+<a href=#270 id=270 data-nosnippet>270</a>    _texture: wgpu::Texture,
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// A `D2Array` view of every layer.
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">pub </span>view: wgpu::TextureView,
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// Each layer's measures and size; [`LayerInfo::BLANK`] past the last.
+<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>layers: [LayerInfo; MAX_LAYERS],
+<a href=#275 id=275 data-nosnippet>275</a>    <span class="doccomment">/// Unique to this upload, for bind groups kept over [`view`](Self::view).
+<a href=#276 id=276 data-nosnippet>276</a>    </span><span class="kw">pub </span>generation: u64,
+<a href=#277 id=277 data-nosnippet>277</a>}
+<a href=#278 id=278 data-nosnippet>278</a>
+<a href=#279 id=279 data-nosnippet>279</a><span class="kw">static </span>GENERATION: AtomicU64 = AtomicU64::new(<span class="number">1</span>);
+<a href=#280 id=280 data-nosnippet>280</a>
+<a href=#281 id=281 data-nosnippet>281</a><span class="doccomment">/// Upload `images` (each a mip chain) as one array, a layer each. On GL a
+<a href=#282 id=282 data-nosnippet>282</a>/// texture of one layer is a plain 2D texture, which a `texture_2d_array`
+<a href=#283 id=283 data-nosnippet>283</a>/// binding can't view, so there the array has at least two.
+<a href=#284 id=284 data-nosnippet>284</a></span><span class="kw">fn </span>upload(
+<a href=#285 id=285 data-nosnippet>285</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#286 id=286 data-nosnippet>286</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#287 id=287 data-nosnippet>287</a>    label: <span class="kw-2">&amp;</span>str,
+<a href=#288 id=288 data-nosnippet>288</a>    images: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[image::RgbaImage], ImageStats)],
+<a href=#289 id=289 data-nosnippet>289</a>    min_layers: u32,
+<a href=#290 id=290 data-nosnippet>290</a>) -&gt; Arc&lt;StackedImages&gt; {
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">let </span>width = images.iter().map(|(l, <span class="kw">_</span>)| l[<span class="number">0</span>].width()).max().unwrap_or(<span class="number">1</span>);
+<a href=#292 id=292 data-nosnippet>292</a>    <span class="kw">let </span>height = images.iter().map(|(l, <span class="kw">_</span>)| l[<span class="number">0</span>].height()).max().unwrap_or(<span class="number">1</span>);
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="kw">let </span>levels = images
+<a href=#294 id=294 data-nosnippet>294</a>        .iter()
+<a href=#295 id=295 data-nosnippet>295</a>        .map(|(l, <span class="kw">_</span>)| l.len() <span class="kw">as </span>u32)
+<a href=#296 id=296 data-nosnippet>296</a>        .max()
+<a href=#297 id=297 data-nosnippet>297</a>        .unwrap_or(<span class="number">1</span>);
+<a href=#298 id=298 data-nosnippet>298</a>    <span class="kw">let </span>texture = device.create_texture_counted(<span class="kw-2">&amp;</span>wgpu::TextureDescriptor {
+<a href=#299 id=299 data-nosnippet>299</a>        label: <span class="prelude-val">Some</span>(label),
+<a href=#300 id=300 data-nosnippet>300</a>        size: wgpu::Extent3d {
+<a href=#301 id=301 data-nosnippet>301</a>            width,
+<a href=#302 id=302 data-nosnippet>302</a>            height,
+<a href=#303 id=303 data-nosnippet>303</a>            depth_or_array_layers: (images.len() <span class="kw">as </span>u32).max(min_layers).max(<span class="number">1</span>),
+<a href=#304 id=304 data-nosnippet>304</a>        },
+<a href=#305 id=305 data-nosnippet>305</a>        mip_level_count: levels,
+<a href=#306 id=306 data-nosnippet>306</a>        sample_count: <span class="number">1</span>,
+<a href=#307 id=307 data-nosnippet>307</a>        dimension: wgpu::TextureDimension::D2,
+<a href=#308 id=308 data-nosnippet>308</a>        format: IMAGE_FORMAT,
+<a href=#309 id=309 data-nosnippet>309</a>        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+<a href=#310 id=310 data-nosnippet>310</a>        view_formats: <span class="kw-2">&amp;</span>[],
+<a href=#311 id=311 data-nosnippet>311</a>    });
+<a href=#312 id=312 data-nosnippet>312</a>    <span class="kw">let </span><span class="kw-2">mut </span>layers = [LayerInfo::BLANK; MAX_LAYERS];
+<a href=#313 id=313 data-nosnippet>313</a>    <span class="kw">for </span>(layer, (chain, stats)) <span class="kw">in </span>images.iter().enumerate() {
+<a href=#314 id=314 data-nosnippet>314</a>        layers[layer] = LayerInfo::of(<span class="kw-2">*</span>stats, chain);
+<a href=#315 id=315 data-nosnippet>315</a>        <span class="kw">for </span>(level, img) <span class="kw">in </span>chain.iter().enumerate() {
+<a href=#316 id=316 data-nosnippet>316</a>            <span class="kw">let </span>(lw, lh) = img.dimensions();
+<a href=#317 id=317 data-nosnippet>317</a>            queue.write_texture_counted(
+<a href=#318 id=318 data-nosnippet>318</a>                wgpu::TexelCopyTextureInfo {
+<a href=#319 id=319 data-nosnippet>319</a>                    texture: <span class="kw-2">&amp;</span>texture,
+<a href=#320 id=320 data-nosnippet>320</a>                    mip_level: level <span class="kw">as </span>u32,
+<a href=#321 id=321 data-nosnippet>321</a>                    origin: wgpu::Origin3d {
+<a href=#322 id=322 data-nosnippet>322</a>                        x: <span class="number">0</span>,
+<a href=#323 id=323 data-nosnippet>323</a>                        y: <span class="number">0</span>,
+<a href=#324 id=324 data-nosnippet>324</a>                        z: layer <span class="kw">as </span>u32,
+<a href=#325 id=325 data-nosnippet>325</a>                    },
+<a href=#326 id=326 data-nosnippet>326</a>                    aspect: wgpu::TextureAspect::All,
+<a href=#327 id=327 data-nosnippet>327</a>                },
+<a href=#328 id=328 data-nosnippet>328</a>                img.as_raw(),
+<a href=#329 id=329 data-nosnippet>329</a>                wgpu::TexelCopyBufferLayout {
+<a href=#330 id=330 data-nosnippet>330</a>                    offset: <span class="number">0</span>,
+<a href=#331 id=331 data-nosnippet>331</a>                    bytes_per_row: <span class="prelude-val">Some</span>(<span class="number">4 </span>* lw),
+<a href=#332 id=332 data-nosnippet>332</a>                    rows_per_image: <span class="prelude-val">Some</span>(lh),
+<a href=#333 id=333 data-nosnippet>333</a>                },
+<a href=#334 id=334 data-nosnippet>334</a>                wgpu::Extent3d {
+<a href=#335 id=335 data-nosnippet>335</a>                    width: lw,
+<a href=#336 id=336 data-nosnippet>336</a>                    height: lh,
+<a href=#337 id=337 data-nosnippet>337</a>                    depth_or_array_layers: <span class="number">1</span>,
+<a href=#338 id=338 data-nosnippet>338</a>                },
+<a href=#339 id=339 data-nosnippet>339</a>            );
+<a href=#340 id=340 data-nosnippet>340</a>        }
+<a href=#341 id=341 data-nosnippet>341</a>    }
+<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">let </span>view = texture.create_view(<span class="kw-2">&amp;</span>wgpu::TextureViewDescriptor {
+<a href=#343 id=343 data-nosnippet>343</a>        label: <span class="prelude-val">Some</span>(label),
+<a href=#344 id=344 data-nosnippet>344</a>        dimension: <span class="prelude-val">Some</span>(wgpu::TextureViewDimension::D2Array),
+<a href=#345 id=345 data-nosnippet>345</a>        ..Default::default()
+<a href=#346 id=346 data-nosnippet>346</a>    });
+<a href=#347 id=347 data-nosnippet>347</a>    Arc::new(StackedImages {
+<a href=#348 id=348 data-nosnippet>348</a>        _texture: texture,
+<a href=#349 id=349 data-nosnippet>349</a>        view,
+<a href=#350 id=350 data-nosnippet>350</a>        layers,
+<a href=#351 id=351 data-nosnippet>351</a>        generation: GENERATION.fetch_add(<span class="number">1</span>, Ordering::Relaxed),
+<a href=#352 id=352 data-nosnippet>352</a>    })
+<a href=#353 id=353 data-nosnippet>353</a>}
+<a href=#354 id=354 data-nosnippet>354</a>
+<a href=#355 id=355 data-nosnippet>355</a><span class="doccomment">/// Which layer each row draws from, given which names load: a layer each
+<a href=#356 id=356 data-nosnippet>356</a>/// distinct name that loads, in the order rows first name them, up to
+<a href=#357 id=357 data-nosnippet>357</a>/// [`MAX_LAYERS`].
+<a href=#358 id=358 data-nosnippet>358</a></span><span class="attr">#[derive(Debug, PartialEq)]
+<a href=#359 id=359 data-nosnippet>359</a></span><span class="kw">pub struct </span>Assignment {
+<a href=#360 id=360 data-nosnippet>360</a>    <span class="doccomment">/// Each row's layer plus one; 0 draws procedurally (no image named,
+<a href=#361 id=361 data-nosnippet>361</a>    /// it didn't load, or the stack was full).
+<a href=#362 id=362 data-nosnippet>362</a>    </span><span class="kw">pub </span>layer: Vec&lt;u32&gt;,
+<a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// The names stacked, a layer each.
+<a href=#364 id=364 data-nosnippet>364</a>    </span><span class="kw">pub </span>stacked: Vec&lt;String&gt;,
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="doccomment">/// The first row whose image didn't fit.
+<a href=#366 id=366 data-nosnippet>366</a>    </span><span class="kw">pub </span>over_cap: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#367 id=367 data-nosnippet>367</a>}
+<a href=#368 id=368 data-nosnippet>368</a>
+<a href=#369 id=369 data-nosnippet>369</a><span class="doccomment">/// Assign `names` (one a row) to layers; `loads` says whether a name's
+<a href=#370 id=370 data-nosnippet>370</a>/// image could be read.
+<a href=#371 id=371 data-nosnippet>371</a></span><span class="kw">pub fn </span>assign_layers(names: <span class="kw-2">&amp;</span>[String], loads: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>FnMut(<span class="kw-2">&amp;</span>str) -&gt; bool) -&gt; Assignment {
+<a href=#372 id=372 data-nosnippet>372</a>    <span class="kw">let </span><span class="kw-2">mut </span>stacked: Vec&lt;String&gt; = Vec::new();
+<a href=#373 id=373 data-nosnippet>373</a>    <span class="kw">let </span><span class="kw-2">mut </span>over_cap = <span class="prelude-val">None</span>;
+<a href=#374 id=374 data-nosnippet>374</a>    <span class="kw">let </span>layer = names
+<a href=#375 id=375 data-nosnippet>375</a>        .iter()
+<a href=#376 id=376 data-nosnippet>376</a>        .enumerate()
+<a href=#377 id=377 data-nosnippet>377</a>        .map(|(row, name)| {
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="kw">if </span>!names_image(name) {
+<a href=#379 id=379 data-nosnippet>379</a>                <span class="kw">return </span><span class="number">0</span>;
+<a href=#380 id=380 data-nosnippet>380</a>            }
+<a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(at) = stacked.iter().position(|n| n == name) {
+<a href=#382 id=382 data-nosnippet>382</a>                <span class="kw">return </span>at <span class="kw">as </span>u32 + <span class="number">1</span>;
+<a href=#383 id=383 data-nosnippet>383</a>            }
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="kw">if </span>!loads(name) {
+<a href=#385 id=385 data-nosnippet>385</a>                <span class="kw">return </span><span class="number">0</span>;
+<a href=#386 id=386 data-nosnippet>386</a>            }
+<a href=#387 id=387 data-nosnippet>387</a>            <span class="kw">if </span>stacked.len() == MAX_LAYERS {
+<a href=#388 id=388 data-nosnippet>388</a>                over_cap = over_cap.or(<span class="prelude-val">Some</span>(row));
+<a href=#389 id=389 data-nosnippet>389</a>                <span class="kw">return </span><span class="number">0</span>;
+<a href=#390 id=390 data-nosnippet>390</a>            }
+<a href=#391 id=391 data-nosnippet>391</a>            stacked.push(name.clone());
+<a href=#392 id=392 data-nosnippet>392</a>            stacked.len() <span class="kw">as </span>u32
+<a href=#393 id=393 data-nosnippet>393</a>        })
+<a href=#394 id=394 data-nosnippet>394</a>        .collect();
+<a href=#395 id=395 data-nosnippet>395</a>    Assignment {
+<a href=#396 id=396 data-nosnippet>396</a>        layer,
+<a href=#397 id=397 data-nosnippet>397</a>        stacked,
+<a href=#398 id=398 data-nosnippet>398</a>        over_cap,
+<a href=#399 id=399 data-nosnippet>399</a>    }
+<a href=#400 id=400 data-nosnippet>400</a>}
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a><span class="doccomment">/// An image read from its file, kept on the CPU so a stack can be built
+<a href=#403 id=403 data-nosnippet>403</a>/// again when the set of images a frame draws with changes.
+<a href=#404 id=404 data-nosnippet>404</a></span><span class="kw">struct </span>Loaded {
+<a href=#405 id=405 data-nosnippet>405</a>    scope: AssetScope,
+<a href=#406 id=406 data-nosnippet>406</a>    name: String,
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="doccomment">/// The mip chain; `None` while the name finds nothing that loads.
+<a href=#408 id=408 data-nosnippet>408</a>    </span>levels: <span class="prelude-ty">Option</span>&lt;Arc&lt;Vec&lt;image::RgbaImage&gt;&gt;&gt;,
+<a href=#409 id=409 data-nosnippet>409</a>    stats: ImageStats,
+<a href=#410 id=410 data-nosnippet>410</a>    stamps: FileStamps,
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="doccomment">/// Unique to this read, so a stack over an edited file is rebuilt.
+<a href=#412 id=412 data-nosnippet>412</a>    </span>generation: u64,
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="doccomment">/// When a frame last asked for it, for evicting the oldest.
+<a href=#414 id=414 data-nosnippet>414</a>    </span>used: u64,
+<a href=#415 id=415 data-nosnippet>415</a>}
+<a href=#416 id=416 data-nosnippet>416</a>
+<a href=#417 id=417 data-nosnippet>417</a><span class="doccomment">/// What [`ImageStack::get`] hands a style: the frame's stack, and the
+<a href=#418 id=418 data-nosnippet>418</a>/// layer each row draws from.
+<a href=#419 id=419 data-nosnippet>419</a></span><span class="kw">pub struct </span>Stacked {
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">pub </span>images: Arc&lt;StackedImages&gt;,
+<a href=#421 id=421 data-nosnippet>421</a>    <span class="doccomment">/// See [`Assignment::layer`].
+<a href=#422 id=422 data-nosnippet>422</a>    </span><span class="kw">pub </span>layer: Vec&lt;u32&gt;,
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// See [`Assignment::over_cap`].
+<a href=#424 id=424 data-nosnippet>424</a>    </span><span class="kw">pub </span>over_cap: <span class="prelude-ty">Option</span>&lt;usize&gt;,
+<a href=#425 id=425 data-nosnippet>425</a>}
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a><span class="doccomment">/// The images of one use a style draws with, kept with the style (#547;
+<a href=#428 id=428 data-nosnippet>428</a>/// one image a frame since #390): each name's image read once, cached by
+<a href=#429 id=429 data-nosnippet>429</a>/// name and read again when its file changes, and the frame's set of them
+<a href=#430 id=430 data-nosnippet>430</a>/// stacked into one array, rebuilt only when that set (or a file) changes.
+<a href=#431 id=431 data-nosnippet>431</a>/// A name that finds no image is warned about once and draws procedurally.
+<a href=#432 id=432 data-nosnippet>432</a></span><span class="kw">pub struct </span>ImageStack {
+<a href=#433 id=433 data-nosnippet>433</a>    use_: ImageUse,
+<a href=#434 id=434 data-nosnippet>434</a>    label: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str,
+<a href=#435 id=435 data-nosnippet>435</a>    loaded: Vec&lt;Loaded&gt;,
+<a href=#436 id=436 data-nosnippet>436</a>    clock: u64,
+<a href=#437 id=437 data-nosnippet>437</a>    <span class="doccomment">/// The stack in use, with the reads (generations) it was built from.
+<a href=#438 id=438 data-nosnippet>438</a>    </span>current: <span class="prelude-ty">Option</span>&lt;(Vec&lt;u64&gt;, Arc&lt;StackedImages&gt;)&gt;,
+<a href=#439 id=439 data-nosnippet>439</a>    blank: <span class="prelude-ty">Option</span>&lt;Arc&lt;StackedImages&gt;&gt;,
+<a href=#440 id=440 data-nosnippet>440</a>    <span class="doccomment">/// The fewest layers an array has here: 2 on GL, else 1.
+<a href=#441 id=441 data-nosnippet>441</a>    </span>min_layers: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#442 id=442 data-nosnippet>442</a>    warned: Vec&lt;String&gt;,
+<a href=#443 id=443 data-nosnippet>443</a>}
+<a href=#444 id=444 data-nosnippet>444</a>
+<a href=#445 id=445 data-nosnippet>445</a><span class="doccomment">/// How many images a stack keeps read beyond those a frame uses.
+<a href=#446 id=446 data-nosnippet>446</a></span><span class="kw">const </span>KEPT: usize = <span class="number">2 </span>* MAX_LAYERS;
+<a href=#447 id=447 data-nosnippet>447</a>
+<a href=#448 id=448 data-nosnippet>448</a><span class="kw">impl </span>ImageStack {
+<a href=#449 id=449 data-nosnippet>449</a>    <span class="kw">pub fn </span>new(use_: ImageUse, label: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str) -&gt; <span class="self">Self </span>{
+<a href=#450 id=450 data-nosnippet>450</a>        <span class="self">Self </span>{
+<a href=#451 id=451 data-nosnippet>451</a>            use_,
+<a href=#452 id=452 data-nosnippet>452</a>            label,
+<a href=#453 id=453 data-nosnippet>453</a>            loaded: Vec::new(),
+<a href=#454 id=454 data-nosnippet>454</a>            clock: <span class="number">0</span>,
+<a href=#455 id=455 data-nosnippet>455</a>            current: <span class="prelude-val">None</span>,
+<a href=#456 id=456 data-nosnippet>456</a>            blank: <span class="prelude-val">None</span>,
+<a href=#457 id=457 data-nosnippet>457</a>            min_layers: <span class="prelude-val">None</span>,
+<a href=#458 id=458 data-nosnippet>458</a>            warned: Vec::new(),
+<a href=#459 id=459 data-nosnippet>459</a>        }
+<a href=#460 id=460 data-nosnippet>460</a>    }
+<a href=#461 id=461 data-nosnippet>461</a>
+<a href=#462 id=462 data-nosnippet>462</a>    <span class="kw">fn </span>min_layers(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device) -&gt; u32 {
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="kw-2">*</span><span class="self">self</span>.min_layers.get_or_insert_with(|| {
+<a href=#464 id=464 data-nosnippet>464</a>            <span class="kw">if </span>device.adapter_info().backend == wgpu::Backend::Gl {
+<a href=#465 id=465 data-nosnippet>465</a>                <span class="number">2
+<a href=#466 id=466 data-nosnippet>466</a>            </span>} <span class="kw">else </span>{
+<a href=#467 id=467 data-nosnippet>467</a>                <span class="number">1
+<a href=#468 id=468 data-nosnippet>468</a>            </span>}
+<a href=#469 id=469 data-nosnippet>469</a>        })
+<a href=#470 id=470 data-nosnippet>470</a>    }
+<a href=#471 id=471 data-nosnippet>471</a>
+<a href=#472 id=472 data-nosnippet>472</a>    <span class="doccomment">/// The stand-in while no row's image loads: one white, opaque texel.
+<a href=#473 id=473 data-nosnippet>473</a>    </span><span class="kw">fn </span>blank(<span class="kw-2">&amp;mut </span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, queue: <span class="kw-2">&amp;</span>wgpu::Queue) -&gt; Arc&lt;StackedImages&gt; {
+<a href=#474 id=474 data-nosnippet>474</a>        <span class="kw">let </span>min_layers = <span class="self">self</span>.min_layers(device);
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw">let </span>label = <span class="self">self</span>.label;
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="self">self</span>.blank
+<a href=#477 id=477 data-nosnippet>477</a>            .get_or_insert_with(|| {
+<a href=#478 id=478 data-nosnippet>478</a>                <span class="kw">let </span>img = image::RgbaImage::from_pixel(<span class="number">1</span>, <span class="number">1</span>, image::Rgba([<span class="number">255</span>; <span class="number">4</span>]));
+<a href=#479 id=479 data-nosnippet>479</a>                <span class="comment">// Its one layer measures as LayerInfo::BLANK
+<a href=#480 id=480 data-nosnippet>480</a>                </span>upload(
+<a href=#481 id=481 data-nosnippet>481</a>                    device,
+<a href=#482 id=482 data-nosnippet>482</a>                    queue,
+<a href=#483 id=483 data-nosnippet>483</a>                    label,
+<a href=#484 id=484 data-nosnippet>484</a>                    <span class="kw-2">&amp;</span>[(std::slice::from_ref(<span class="kw-2">&amp;</span>img), ImageStats::BLANK)],
+<a href=#485 id=485 data-nosnippet>485</a>                    min_layers,
+<a href=#486 id=486 data-nosnippet>486</a>                )
+<a href=#487 id=487 data-nosnippet>487</a>            })
+<a href=#488 id=488 data-nosnippet>488</a>            .clone()
+<a href=#489 id=489 data-nosnippet>489</a>    }
+<a href=#490 id=490 data-nosnippet>490</a>
+<a href=#491 id=491 data-nosnippet>491</a>    <span class="doccomment">/// The frame's stack for `names` (each row's), found by the project's
+<a href=#492 id=492 data-nosnippet>492</a>    /// search from `scope`. With `poll` set, a watched file that changed
+<a href=#493 id=493 data-nosnippet>493</a>    /// (an image, or a nearer place one has appeared at) is read again.
+<a href=#494 id=494 data-nosnippet>494</a>    </span><span class="kw">pub fn </span>get(
+<a href=#495 id=495 data-nosnippet>495</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#496 id=496 data-nosnippet>496</a>        device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#497 id=497 data-nosnippet>497</a>        queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#498 id=498 data-nosnippet>498</a>        scope: <span class="kw-2">&amp;</span>AssetScope,
+<a href=#499 id=499 data-nosnippet>499</a>        names: <span class="kw-2">&amp;</span>[String],
+<a href=#500 id=500 data-nosnippet>500</a>        poll: bool,
+<a href=#501 id=501 data-nosnippet>501</a>    ) -&gt; Stacked {
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="self">self</span>.clock += <span class="number">1</span>;
+<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw">let </span>clock = <span class="self">self</span>.clock;
+<a href=#504 id=504 data-nosnippet>504</a>        <span class="kw">let </span>min_layers = <span class="self">self</span>.min_layers(device);
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="kw">let </span><span class="kw-2">mut </span>polled: Vec&lt;String&gt; = Vec::new();
+<a href=#506 id=506 data-nosnippet>506</a>        <span class="kw">let </span>assignment = assign_layers(names, <span class="kw-2">&amp;mut </span>|name| {
+<a href=#507 id=507 data-nosnippet>507</a>            <span class="kw">let </span>at = <span class="self">self</span>.find_or_load(scope, name, poll &amp;&amp; !polled.iter().any(|p| p == name));
+<a href=#508 id=508 data-nosnippet>508</a>            polled.push(name.to_string());
+<a href=#509 id=509 data-nosnippet>509</a>            <span class="self">self</span>.loaded[at].used = clock;
+<a href=#510 id=510 data-nosnippet>510</a>            <span class="self">self</span>.loaded[at].levels.is_some()
+<a href=#511 id=511 data-nosnippet>511</a>        });
+<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">let </span>chosen: Vec&lt;<span class="kw-2">&amp;</span>Loaded&gt; = assignment
+<a href=#513 id=513 data-nosnippet>513</a>            .stacked
+<a href=#514 id=514 data-nosnippet>514</a>            .iter()
+<a href=#515 id=515 data-nosnippet>515</a>            .map(|name| {
+<a href=#516 id=516 data-nosnippet>516</a>                <span class="self">self</span>.loaded
+<a href=#517 id=517 data-nosnippet>517</a>                    .iter()
+<a href=#518 id=518 data-nosnippet>518</a>                    .find(|l| l.scope == <span class="kw-2">*</span>scope &amp;&amp; l.name == <span class="kw-2">*</span>name)
+<a href=#519 id=519 data-nosnippet>519</a>                    .expect(<span class="string">"loaded above"</span>)
+<a href=#520 id=520 data-nosnippet>520</a>            })
+<a href=#521 id=521 data-nosnippet>521</a>            .collect();
+<a href=#522 id=522 data-nosnippet>522</a>        <span class="kw">let </span>generations: Vec&lt;u64&gt; = chosen.iter().map(|l| l.generation).collect();
+<a href=#523 id=523 data-nosnippet>523</a>        <span class="kw">let </span>images = <span class="kw">if </span>chosen.is_empty() {
+<a href=#524 id=524 data-nosnippet>524</a>            <span class="self">self</span>.blank(device, queue)
+<a href=#525 id=525 data-nosnippet>525</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, stack)) = <span class="self">self</span>.current.as_ref().filter(|(g, <span class="kw">_</span>)| <span class="kw-2">*</span>g == generations) {
+<a href=#526 id=526 data-nosnippet>526</a>            stack.clone()
+<a href=#527 id=527 data-nosnippet>527</a>        } <span class="kw">else </span>{
+<a href=#528 id=528 data-nosnippet>528</a>            <span class="kw">let </span>chains: Vec&lt;(<span class="kw-2">&amp;</span>[image::RgbaImage], ImageStats)&gt; = chosen
+<a href=#529 id=529 data-nosnippet>529</a>                .iter()
+<a href=#530 id=530 data-nosnippet>530</a>                .map(|l| (l.levels.as_ref().expect(<span class="string">"loads"</span>).as_slice(), l.stats))
+<a href=#531 id=531 data-nosnippet>531</a>                .collect();
+<a href=#532 id=532 data-nosnippet>532</a>            <span class="kw">let </span>stack = upload(device, queue, <span class="self">self</span>.label, <span class="kw-2">&amp;</span>chains, min_layers);
+<a href=#533 id=533 data-nosnippet>533</a>            <span class="self">self</span>.current = <span class="prelude-val">Some</span>((generations, stack.clone()));
+<a href=#534 id=534 data-nosnippet>534</a>            stack
+<a href=#535 id=535 data-nosnippet>535</a>        };
+<a href=#536 id=536 data-nosnippet>536</a>        <span class="self">self</span>.evict();
+<a href=#537 id=537 data-nosnippet>537</a>        Stacked {
+<a href=#538 id=538 data-nosnippet>538</a>            images,
+<a href=#539 id=539 data-nosnippet>539</a>            layer: assignment.layer,
+<a href=#540 id=540 data-nosnippet>540</a>            over_cap: assignment.over_cap,
 <a href=#541 id=541 data-nosnippet>541</a>        }
-<a href=#542 id=542 data-nosnippet>542</a>        stamps.watch_all(answer.watched());
-<a href=#543 id=543 data-nosnippet>543</a>        <span class="kw">let </span><span class="kw-2">mut </span>loaded = Loaded {
-<a href=#544 id=544 data-nosnippet>544</a>            scope: scope.clone(),
-<a href=#545 id=545 data-nosnippet>545</a>            name: name.to_string(),
-<a href=#546 id=546 data-nosnippet>546</a>            levels: <span class="prelude-val">None</span>,
-<a href=#547 id=547 data-nosnippet>547</a>            stats: ImageStats::BLANK,
-<a href=#548 id=548 data-nosnippet>548</a>            stamps,
-<a href=#549 id=549 data-nosnippet>549</a>            generation: GENERATION.fetch_add(<span class="number">1</span>, Ordering::Relaxed),
-<a href=#550 id=550 data-nosnippet>550</a>            used: <span class="number">0</span>,
-<a href=#551 id=551 data-nosnippet>551</a>        };
-<a href=#552 id=552 data-nosnippet>552</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(path) = answer.found <span class="kw">else </span>{
-<a href=#553 id=553 data-nosnippet>553</a>            <span class="self">self</span>.warn(name, <span class="kw-2">&amp;</span>not_found_text(<span class="kw-2">&amp;</span>answer.tried));
-<a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">return </span>loaded;
-<a href=#555 id=555 data-nosnippet>555</a>        };
-<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">match </span>open_image(<span class="kw-2">&amp;</span>path) {
-<a href=#557 id=557 data-nosnippet>557</a>            <span class="prelude-val">Ok</span>(img) =&gt; {
-<a href=#558 id=558 data-nosnippet>558</a>                <span class="kw">let </span><span class="kw-2">mut </span>img = img.to_rgba8();
-<a href=#559 id=559 data-nosnippet>559</a>                <span class="kw">if </span><span class="self">self</span>.use_ == ImageUse::Paper {
-<a href=#560 id=560 data-nosnippet>560</a>                    neutralize(<span class="kw-2">&amp;mut </span>img);
-<a href=#561 id=561 data-nosnippet>561</a>                }
-<a href=#562 id=562 data-nosnippet>562</a>                <span class="kw">let </span>stats = measure(<span class="kw-2">&amp;</span>img);
-<a href=#563 id=563 data-nosnippet>563</a>                <span class="kw">let </span>levels = mip_chain(img);
-<a href=#564 id=564 data-nosnippet>564</a>                <span class="macro">tracing::debug!</span>(
-<a href=#565 id=565 data-nosnippet>565</a>                    <span class="string">"{}: {} ({}x{}, mean {:.3}, spread {:.3}, ink {:.3})"</span>,
-<a href=#566 id=566 data-nosnippet>566</a>                    <span class="self">self</span>.label,
-<a href=#567 id=567 data-nosnippet>567</a>                    path.display(),
-<a href=#568 id=568 data-nosnippet>568</a>                    levels[<span class="number">0</span>].width(),
-<a href=#569 id=569 data-nosnippet>569</a>                    levels[<span class="number">0</span>].height(),
-<a href=#570 id=570 data-nosnippet>570</a>                    stats.mean,
-<a href=#571 id=571 data-nosnippet>571</a>                    stats.spread,
-<a href=#572 id=572 data-nosnippet>572</a>                    stats.ink
-<a href=#573 id=573 data-nosnippet>573</a>                );
-<a href=#574 id=574 data-nosnippet>574</a>                loaded.levels = <span class="prelude-val">Some</span>(Arc::new(levels));
-<a href=#575 id=575 data-nosnippet>575</a>                loaded.stats = stats;
-<a href=#576 id=576 data-nosnippet>576</a>            }
-<a href=#577 id=577 data-nosnippet>577</a>            <span class="prelude-val">Err</span>(e) =&gt; <span class="self">self</span>.warn(name, <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{}: {e}"</span>, path.display())),
-<a href=#578 id=578 data-nosnippet>578</a>        }
-<a href=#579 id=579 data-nosnippet>579</a>        loaded
-<a href=#580 id=580 data-nosnippet>580</a>    }
-<a href=#581 id=581 data-nosnippet>581</a>
-<a href=#582 id=582 data-nosnippet>582</a>    <span class="kw">fn </span>warn(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str, why: <span class="kw-2">&amp;</span>str) {
-<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">if </span>!<span class="self">self</span>.warned.iter().any(|w| w == name) {
-<a href=#584 id=584 data-nosnippet>584</a>            <span class="macro">tracing::warn!</span>(
-<a href=#585 id=585 data-nosnippet>585</a>                <span class="string">"{}: image \"{name}\" {why}; drawing the procedural one"</span>,
-<a href=#586 id=586 data-nosnippet>586</a>                <span class="self">self</span>.label
-<a href=#587 id=587 data-nosnippet>587</a>            );
-<a href=#588 id=588 data-nosnippet>588</a>            <span class="self">self</span>.warned.push(name.to_string());
-<a href=#589 id=589 data-nosnippet>589</a>        }
-<a href=#590 id=590 data-nosnippet>590</a>    }
-<a href=#591 id=591 data-nosnippet>591</a>}
-<a href=#592 id=592 data-nosnippet>592</a>
-<a href=#593 id=593 data-nosnippet>593</a><span class="doccomment">/// What a missing image's warning says: that there is no built-in image
-<a href=#594 id=594 data-nosnippet>594</a>/// (the style draws its procedural one), and every path tried.
-<a href=#595 id=595 data-nosnippet>595</a></span><span class="kw">fn </span>not_found_text(tried: <span class="kw-2">&amp;</span>[std::path::PathBuf]) -&gt; String {
-<a href=#596 id=596 data-nosnippet>596</a>    <span class="kw">let </span><span class="kw-2">mut </span>text = String::from(<span class="string">"not found (no image is built in). Tried:"</span>);
-<a href=#597 id=597 data-nosnippet>597</a>    <span class="kw">for </span>path <span class="kw">in </span>tried {
-<a href=#598 id=598 data-nosnippet>598</a>        text.push_str(<span class="string">"\n  "</span>);
-<a href=#599 id=599 data-nosnippet>599</a>        text.push_str(<span class="kw-2">&amp;</span>shown(path));
-<a href=#600 id=600 data-nosnippet>600</a>    }
-<a href=#601 id=601 data-nosnippet>601</a>    text
-<a href=#602 id=602 data-nosnippet>602</a>}
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a><span class="attr">#[cfg(test)]
-<a href=#605 id=605 data-nosnippet>605</a></span><span class="kw">mod </span>tests {
-<a href=#606 id=606 data-nosnippet>606</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#607 id=607 data-nosnippet>607</a>    <span class="kw">use </span>flint_core::vfs::{<span class="self">self</span>, MemorySource};
-<a href=#608 id=608 data-nosnippet>608</a>    <span class="kw">use </span>std::path::{Path, PathBuf};
-<a href=#609 id=609 data-nosnippet>609</a>
-<a href=#610 id=610 data-nosnippet>610</a>    <span class="doccomment">/// ADR 0114: a bare name is `papers/&lt;name&gt;.png` in the scene's folder
-<a href=#611 id=611 data-nosnippet>611</a>    /// and each above it up to the project root, a path is taken from each
-<a href=#612 id=612 data-nosnippet>612</a>    /// of them, and a miss says every place tried.
-<a href=#613 id=613 data-nosnippet>613</a>    </span><span class="attr">#[test]
-<a href=#614 id=614 data-nosnippet>614</a>    </span><span class="kw">fn </span>an_image_is_found_from_a_nested_scene_and_a_miss_says_where_it_looked() {
-<a href=#615 id=615 data-nosnippet>615</a>        <span class="kw">let </span><span class="kw-2">mut </span>files = MemorySource::new();
-<a href=#616 id=616 data-nosnippet>616</a>        files.insert(<span class="string">"game/flint.toml"</span>, <span class="string">""</span>);
-<a href=#617 id=617 data-nosnippet>617</a>        files.insert(<span class="string">"game/papers/cold_press.png"</span>, <span class="string">""</span>);
-<a href=#618 id=618 data-nosnippet>618</a>        files.insert(<span class="string">"game/strokes/hb.png"</span>, <span class="string">""</span>);
-<a href=#619 id=619 data-nosnippet>619</a>        files.insert(<span class="string">"game/scans/linen.jpg"</span>, <span class="string">""</span>);
-<a href=#620 id=620 data-nosnippet>620</a>        files.insert(<span class="string">"game/levels/act1/cave/a.scene.toml"</span>, <span class="string">""</span>);
-<a href=#621 id=621 data-nosnippet>621</a>        vfs::scoped(Arc::new(files), || {
-<a href=#622 id=622 data-nosnippet>622</a>            <span class="kw">let </span>scope = AssetScope::for_dir(Path::new(<span class="string">"game/levels/act1/cave"</span>));
-<a href=#623 id=623 data-nosnippet>623</a>            <span class="kw">let </span>found = |use_: ImageUse, name: <span class="kw-2">&amp;</span>str| scope.explain(use_.kind(), name).found;
-<a href=#624 id=624 data-nosnippet>624</a>            <span class="macro">assert_eq!</span>(
-<a href=#625 id=625 data-nosnippet>625</a>                found(ImageUse::Paper, <span class="string">"cold_press"</span>),
-<a href=#626 id=626 data-nosnippet>626</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/papers/cold_press.png"</span>))
+<a href=#542 id=542 data-nosnippet>542</a>    }
+<a href=#543 id=543 data-nosnippet>543</a>
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="doccomment">/// Forget the images read longest ago past [`KEPT`], never one this
+<a href=#545 id=545 data-nosnippet>545</a>    /// frame uses.
+<a href=#546 id=546 data-nosnippet>546</a>    </span><span class="kw">fn </span>evict(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#547 id=547 data-nosnippet>547</a>        <span class="kw">if </span><span class="self">self</span>.loaded.len() &lt;= KEPT {
+<a href=#548 id=548 data-nosnippet>548</a>            <span class="kw">return</span>;
+<a href=#549 id=549 data-nosnippet>549</a>        }
+<a href=#550 id=550 data-nosnippet>550</a>        <span class="self">self</span>.loaded.sort_by_key(|l| std::cmp::Reverse(l.used));
+<a href=#551 id=551 data-nosnippet>551</a>        <span class="self">self</span>.loaded
+<a href=#552 id=552 data-nosnippet>552</a>            .truncate(KEPT.max(<span class="self">self</span>.loaded.iter().filter(|l| l.used == <span class="self">self</span>.clock).count()));
+<a href=#553 id=553 data-nosnippet>553</a>    }
+<a href=#554 id=554 data-nosnippet>554</a>
+<a href=#555 id=555 data-nosnippet>555</a>    <span class="doccomment">/// The index of `name`'s read in [`loaded`](Self::loaded), reading it
+<a href=#556 id=556 data-nosnippet>556</a>    /// first if it isn't there yet or (`poll`) its files changed.
+<a href=#557 id=557 data-nosnippet>557</a>    </span><span class="kw">fn </span>find_or_load(<span class="kw-2">&amp;mut </span><span class="self">self</span>, scope: <span class="kw-2">&amp;</span>AssetScope, name: <span class="kw-2">&amp;</span>str, poll: bool) -&gt; usize {
+<a href=#558 id=558 data-nosnippet>558</a>        <span class="kw">let </span>at = <span class="self">self
+<a href=#559 id=559 data-nosnippet>559</a>            </span>.loaded
+<a href=#560 id=560 data-nosnippet>560</a>            .iter()
+<a href=#561 id=561 data-nosnippet>561</a>            .position(|l| l.scope == <span class="kw-2">*</span>scope &amp;&amp; l.name == name);
+<a href=#562 id=562 data-nosnippet>562</a>        <span class="kw">match </span>at {
+<a href=#563 id=563 data-nosnippet>563</a>            <span class="prelude-val">Some</span>(i) <span class="kw">if </span>!(poll &amp;&amp; <span class="self">self</span>.loaded[i].stamps.changed()) =&gt; i,
+<a href=#564 id=564 data-nosnippet>564</a>            <span class="prelude-val">Some</span>(i) =&gt; {
+<a href=#565 id=565 data-nosnippet>565</a>                <span class="self">self</span>.loaded[i] = <span class="self">self</span>.read(scope, name);
+<a href=#566 id=566 data-nosnippet>566</a>                i
+<a href=#567 id=567 data-nosnippet>567</a>            }
+<a href=#568 id=568 data-nosnippet>568</a>            <span class="prelude-val">None </span>=&gt; {
+<a href=#569 id=569 data-nosnippet>569</a>                <span class="kw">let </span>read = <span class="self">self</span>.read(scope, name);
+<a href=#570 id=570 data-nosnippet>570</a>                <span class="self">self</span>.loaded.push(read);
+<a href=#571 id=571 data-nosnippet>571</a>                <span class="self">self</span>.loaded.len() - <span class="number">1
+<a href=#572 id=572 data-nosnippet>572</a>            </span>}
+<a href=#573 id=573 data-nosnippet>573</a>        }
+<a href=#574 id=574 data-nosnippet>574</a>    }
+<a href=#575 id=575 data-nosnippet>575</a>
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="kw">fn </span>read(<span class="kw-2">&amp;mut </span><span class="self">self</span>, scope: <span class="kw-2">&amp;</span>AssetScope, name: <span class="kw-2">&amp;</span>str) -&gt; Loaded {
+<a href=#577 id=577 data-nosnippet>577</a>        <span class="kw">let </span><span class="kw-2">mut </span>stamps = FileStamps::default();
+<a href=#578 id=578 data-nosnippet>578</a>        <span class="kw">let </span>answer = scope.explain(<span class="self">self</span>.use_.kind(), name);
+<a href=#579 id=579 data-nosnippet>579</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(change) = <span class="kw-2">&amp;</span>answer.order_change {
+<a href=#580 id=580 data-nosnippet>580</a>            change.log();
+<a href=#581 id=581 data-nosnippet>581</a>        }
+<a href=#582 id=582 data-nosnippet>582</a>        stamps.watch_all(answer.watched());
+<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">let </span><span class="kw-2">mut </span>loaded = Loaded {
+<a href=#584 id=584 data-nosnippet>584</a>            scope: scope.clone(),
+<a href=#585 id=585 data-nosnippet>585</a>            name: name.to_string(),
+<a href=#586 id=586 data-nosnippet>586</a>            levels: <span class="prelude-val">None</span>,
+<a href=#587 id=587 data-nosnippet>587</a>            stats: ImageStats::BLANK,
+<a href=#588 id=588 data-nosnippet>588</a>            stamps,
+<a href=#589 id=589 data-nosnippet>589</a>            generation: GENERATION.fetch_add(<span class="number">1</span>, Ordering::Relaxed),
+<a href=#590 id=590 data-nosnippet>590</a>            used: <span class="number">0</span>,
+<a href=#591 id=591 data-nosnippet>591</a>        };
+<a href=#592 id=592 data-nosnippet>592</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(path) = answer.found <span class="kw">else </span>{
+<a href=#593 id=593 data-nosnippet>593</a>            <span class="self">self</span>.warn(name, <span class="kw-2">&amp;</span>not_found_text(<span class="kw-2">&amp;</span>answer.tried));
+<a href=#594 id=594 data-nosnippet>594</a>            <span class="kw">return </span>loaded;
+<a href=#595 id=595 data-nosnippet>595</a>        };
+<a href=#596 id=596 data-nosnippet>596</a>        <span class="kw">match </span>open_image(<span class="kw-2">&amp;</span>path) {
+<a href=#597 id=597 data-nosnippet>597</a>            <span class="prelude-val">Ok</span>(img) =&gt; {
+<a href=#598 id=598 data-nosnippet>598</a>                <span class="kw">let </span><span class="kw-2">mut </span>img = img.to_rgba8();
+<a href=#599 id=599 data-nosnippet>599</a>                <span class="kw">if </span><span class="self">self</span>.use_ == ImageUse::Paper {
+<a href=#600 id=600 data-nosnippet>600</a>                    neutralize(<span class="kw-2">&amp;mut </span>img);
+<a href=#601 id=601 data-nosnippet>601</a>                }
+<a href=#602 id=602 data-nosnippet>602</a>                <span class="kw">let </span>stats = measure(<span class="kw-2">&amp;</span>img);
+<a href=#603 id=603 data-nosnippet>603</a>                <span class="kw">let </span>levels = mip_chain(img);
+<a href=#604 id=604 data-nosnippet>604</a>                <span class="macro">tracing::debug!</span>(
+<a href=#605 id=605 data-nosnippet>605</a>                    <span class="string">"{}: {} ({}x{}, mean {:.3}, spread {:.3}, ink {:.3})"</span>,
+<a href=#606 id=606 data-nosnippet>606</a>                    <span class="self">self</span>.label,
+<a href=#607 id=607 data-nosnippet>607</a>                    path.display(),
+<a href=#608 id=608 data-nosnippet>608</a>                    levels[<span class="number">0</span>].width(),
+<a href=#609 id=609 data-nosnippet>609</a>                    levels[<span class="number">0</span>].height(),
+<a href=#610 id=610 data-nosnippet>610</a>                    stats.mean,
+<a href=#611 id=611 data-nosnippet>611</a>                    stats.spread,
+<a href=#612 id=612 data-nosnippet>612</a>                    stats.ink
+<a href=#613 id=613 data-nosnippet>613</a>                );
+<a href=#614 id=614 data-nosnippet>614</a>                loaded.levels = <span class="prelude-val">Some</span>(Arc::new(levels));
+<a href=#615 id=615 data-nosnippet>615</a>                loaded.stats = stats;
+<a href=#616 id=616 data-nosnippet>616</a>            }
+<a href=#617 id=617 data-nosnippet>617</a>            <span class="prelude-val">Err</span>(e) =&gt; <span class="self">self</span>.warn(name, <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{}: {e}"</span>, path.display())),
+<a href=#618 id=618 data-nosnippet>618</a>        }
+<a href=#619 id=619 data-nosnippet>619</a>        loaded
+<a href=#620 id=620 data-nosnippet>620</a>    }
+<a href=#621 id=621 data-nosnippet>621</a>
+<a href=#622 id=622 data-nosnippet>622</a>    <span class="kw">fn </span>warn(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>str, why: <span class="kw-2">&amp;</span>str) {
+<a href=#623 id=623 data-nosnippet>623</a>        <span class="kw">if </span>!<span class="self">self</span>.warned.iter().any(|w| w == name) {
+<a href=#624 id=624 data-nosnippet>624</a>            <span class="macro">tracing::warn!</span>(
+<a href=#625 id=625 data-nosnippet>625</a>                <span class="string">"{}: image \"{name}\" {why}; drawing the procedural one"</span>,
+<a href=#626 id=626 data-nosnippet>626</a>                <span class="self">self</span>.label
 <a href=#627 id=627 data-nosnippet>627</a>            );
-<a href=#628 id=628 data-nosnippet>628</a>            <span class="macro">assert_eq!</span>(
-<a href=#629 id=629 data-nosnippet>629</a>                found(ImageUse::Paper, <span class="string">"papers/cold_press.png"</span>),
-<a href=#630 id=630 data-nosnippet>630</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/papers/cold_press.png"</span>))
-<a href=#631 id=631 data-nosnippet>631</a>            );
-<a href=#632 id=632 data-nosnippet>632</a>            <span class="macro">assert_eq!</span>(
-<a href=#633 id=633 data-nosnippet>633</a>                found(ImageUse::Paper, <span class="string">"scans/linen.jpg"</span>),
-<a href=#634 id=634 data-nosnippet>634</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/scans/linen.jpg"</span>))
-<a href=#635 id=635 data-nosnippet>635</a>            );
-<a href=#636 id=636 data-nosnippet>636</a>            <span class="macro">assert_eq!</span>(
-<a href=#637 id=637 data-nosnippet>637</a>                found(ImageUse::Stroke, <span class="string">"hb"</span>),
-<a href=#638 id=638 data-nosnippet>638</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/strokes/hb.png"</span>))
-<a href=#639 id=639 data-nosnippet>639</a>            );
-<a href=#640 id=640 data-nosnippet>640</a>            <span class="comment">// A paper is not a stroke
-<a href=#641 id=641 data-nosnippet>641</a>            </span><span class="macro">assert_eq!</span>(found(ImageUse::Stroke, <span class="string">"cold_press"</span>), <span class="prelude-val">None</span>);
-<a href=#642 id=642 data-nosnippet>642</a>            <span class="kw">let </span>missing = scope.explain(AssetKind::Papers, <span class="string">"vellum"</span>);
-<a href=#643 id=643 data-nosnippet>643</a>            <span class="kw">let </span>text = not_found_text(<span class="kw-2">&amp;</span>missing.tried);
-<a href=#644 id=644 data-nosnippet>644</a>            <span class="kw">let </span>lines: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = text.lines().map(str::trim).collect();
-<a href=#645 id=645 data-nosnippet>645</a>            <span class="macro">assert_eq!</span>(lines[<span class="number">0</span>], <span class="string">"not found (no image is built in). Tried:"</span>);
-<a href=#646 id=646 data-nosnippet>646</a>            <span class="macro">assert_eq!</span>(lines[<span class="number">1</span>], <span class="string">"game/levels/act1/cave/papers/vellum.png"</span>);
-<a href=#647 id=647 data-nosnippet>647</a>            <span class="macro">assert!</span>(lines.contains(<span class="kw-2">&amp;</span><span class="string">"game/papers/vellum.png"</span>), <span class="string">"{text}"</span>);
-<a href=#648 id=648 data-nosnippet>648</a>            <span class="macro">assert!</span>(lines.contains(<span class="kw-2">&amp;</span><span class="string">"game/vellum.jpg"</span>), <span class="string">"{text}"</span>);
-<a href=#649 id=649 data-nosnippet>649</a>        });
-<a href=#650 id=650 data-nosnippet>650</a>    }
-<a href=#651 id=651 data-nosnippet>651</a>
-<a href=#652 id=652 data-nosnippet>652</a>    <span class="doccomment">/// #547: each distinct name that loads gets a layer, in the order rows
-<a href=#653 id=653 data-nosnippet>653</a>    /// first name it; a row repeating a name shares its layer, and past the
-<a href=#654 id=654 data-nosnippet>654</a>    /// cap (or for a name that won't load) a row draws procedurally.
-<a href=#655 id=655 data-nosnippet>655</a>    </span><span class="attr">#[test]
-<a href=#656 id=656 data-nosnippet>656</a>    </span><span class="kw">fn </span>rows_share_a_layer_by_name_up_to_the_cap() {
-<a href=#657 id=657 data-nosnippet>657</a>        <span class="kw">let </span>names: Vec&lt;String&gt; = [
-<a href=#658 id=658 data-nosnippet>658</a>            <span class="string">"none"</span>,
-<a href=#659 id=659 data-nosnippet>659</a>            <span class="string">"cold_press"</span>,
-<a href=#660 id=660 data-nosnippet>660</a>            <span class="string">"kraft"</span>,
-<a href=#661 id=661 data-nosnippet>661</a>            <span class="string">""</span>,
-<a href=#662 id=662 data-nosnippet>662</a>            <span class="string">"cold_press"</span>,
-<a href=#663 id=663 data-nosnippet>663</a>            <span class="string">"missing"</span>,
-<a href=#664 id=664 data-nosnippet>664</a>            <span class="string">"washi"</span>,
-<a href=#665 id=665 data-nosnippet>665</a>            <span class="string">"cotton"</span>,
-<a href=#666 id=666 data-nosnippet>666</a>            <span class="string">"linen"</span>,
-<a href=#667 id=667 data-nosnippet>667</a>            <span class="string">"kraft"</span>,
-<a href=#668 id=668 data-nosnippet>668</a>            <span class="string">"linen"</span>,
-<a href=#669 id=669 data-nosnippet>669</a>        ]
-<a href=#670 id=670 data-nosnippet>670</a>        .iter()
-<a href=#671 id=671 data-nosnippet>671</a>        .map(|s| s.to_string())
-<a href=#672 id=672 data-nosnippet>672</a>        .collect();
-<a href=#673 id=673 data-nosnippet>673</a>        <span class="kw">let </span><span class="kw-2">mut </span>asked = Vec::new();
-<a href=#674 id=674 data-nosnippet>674</a>        <span class="kw">let </span>a = assign_layers(<span class="kw-2">&amp;</span>names, <span class="kw-2">&amp;mut </span>|n| {
-<a href=#675 id=675 data-nosnippet>675</a>            asked.push(n.to_string());
-<a href=#676 id=676 data-nosnippet>676</a>            n != <span class="string">"missing"
-<a href=#677 id=677 data-nosnippet>677</a>        </span>});
-<a href=#678 id=678 data-nosnippet>678</a>        <span class="macro">assert_eq!</span>(a.layer, <span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">0</span>, <span class="number">3</span>, <span class="number">4</span>, <span class="number">0</span>, <span class="number">2</span>, <span class="number">0</span>]);
-<a href=#679 id=679 data-nosnippet>679</a>        <span class="macro">assert_eq!</span>(a.stacked, [<span class="string">"cold_press"</span>, <span class="string">"kraft"</span>, <span class="string">"washi"</span>, <span class="string">"cotton"</span>]);
-<a href=#680 id=680 data-nosnippet>680</a>        <span class="macro">assert_eq!</span>(a.over_cap, <span class="prelude-val">Some</span>(<span class="number">8</span>), <span class="string">"linen is the fifth paper"</span>);
-<a href=#681 id=681 data-nosnippet>681</a>        <span class="macro">assert!</span>(
-<a href=#682 id=682 data-nosnippet>682</a>            !asked.iter().any(|n| n == <span class="string">"none" </span>|| n.is_empty()),
-<a href=#683 id=683 data-nosnippet>683</a>            <span class="string">"no image is looked for: {asked:?}"
-<a href=#684 id=684 data-nosnippet>684</a>        </span>);
-<a href=#685 id=685 data-nosnippet>685</a>        <span class="comment">// One image, whoever names it, is one layer
-<a href=#686 id=686 data-nosnippet>686</a>        </span><span class="kw">let </span>one = assign_layers(<span class="kw-2">&amp;</span>[<span class="string">""</span>.into(), <span class="string">"hb"</span>.into(), <span class="string">"hb"</span>.into()], <span class="kw-2">&amp;mut </span>|<span class="kw">_</span>| <span class="bool-val">true</span>);
-<a href=#687 id=687 data-nosnippet>687</a>        <span class="macro">assert_eq!</span>((one.layer, one.stacked.len()), (<span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">1</span>, <span class="number">1</span>], <span class="number">1</span>));
-<a href=#688 id=688 data-nosnippet>688</a>        <span class="macro">assert_eq!</span>(std::mem::size_of::&lt;LayerInfo&gt;(), <span class="number">32</span>);
-<a href=#689 id=689 data-nosnippet>689</a>    }
-<a href=#690 id=690 data-nosnippet>690</a>
-<a href=#691 id=691 data-nosnippet>691</a>    <span class="attr">#[test]
-<a href=#692 id=692 data-nosnippet>692</a>    </span><span class="kw">fn </span>a_paper_is_measured_by_its_luma() {
-<a href=#693 id=693 data-nosnippet>693</a>        <span class="comment">// Half black, half white: mean 0.5, spread 0.5
-<a href=#694 id=694 data-nosnippet>694</a>        </span><span class="kw">let </span>img = image::RgbaImage::from_fn(<span class="number">4</span>, <span class="number">2</span>, |x, <span class="kw">_</span>| {
-<a href=#695 id=695 data-nosnippet>695</a>            image::Rgba(<span class="kw">if </span>x &lt; <span class="number">2 </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>] } <span class="kw">else </span>{ [<span class="number">255</span>; <span class="number">4</span>] })
-<a href=#696 id=696 data-nosnippet>696</a>        });
-<a href=#697 id=697 data-nosnippet>697</a>        <span class="kw">let </span>s = measure(<span class="kw-2">&amp;</span>img);
-<a href=#698 id=698 data-nosnippet>698</a>        <span class="macro">assert!</span>((s.mean - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#699 id=699 data-nosnippet>699</a>        <span class="macro">assert!</span>((s.spread - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-4</span>);
-<a href=#700 id=700 data-nosnippet>700</a>        <span class="comment">// A flat paper's spread is floored, so dividing by it is safe
-<a href=#701 id=701 data-nosnippet>701</a>        </span><span class="kw">let </span>flat = image::RgbaImage::from_pixel(<span class="number">3</span>, <span class="number">3</span>, image::Rgba([<span class="number">200</span>, <span class="number">200</span>, <span class="number">200</span>, <span class="number">255</span>]));
-<a href=#702 id=702 data-nosnippet>702</a>        <span class="macro">assert!</span>(measure(<span class="kw-2">&amp;</span>flat).spread &gt; <span class="number">0.0</span>);
-<a href=#703 id=703 data-nosnippet>703</a>    }
-<a href=#704 id=704 data-nosnippet>704</a>
-<a href=#705 id=705 data-nosnippet>705</a>    <span class="attr">#[test]
-<a href=#706 id=706 data-nosnippet>706</a>    </span><span class="kw">fn </span>a_stroke_counts_dark_or_opaque_as_ink() {
-<a href=#707 id=707 data-nosnippet>707</a>        <span class="comment">// A light grey stroke on white: its ink is its darkness, so a
-<a href=#708 id=708 data-nosnippet>708</a>        // faint scan still draws at full strength once divided by it
-<a href=#709 id=709 data-nosnippet>709</a>        </span><span class="kw">let </span>img = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
-<a href=#710 id=710 data-nosnippet>710</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">5 </span>{
-<a href=#711 id=711 data-nosnippet>711</a>                [<span class="number">153</span>, <span class="number">153</span>, <span class="number">153</span>, <span class="number">255</span>]
-<a href=#712 id=712 data-nosnippet>712</a>            } <span class="kw">else </span>{
-<a href=#713 id=713 data-nosnippet>713</a>                [<span class="number">255</span>; <span class="number">4</span>]
-<a href=#714 id=714 data-nosnippet>714</a>            })
-<a href=#715 id=715 data-nosnippet>715</a>        });
-<a href=#716 id=716 data-nosnippet>716</a>        <span class="macro">assert!</span>((measure(<span class="kw-2">&amp;</span>img).ink - <span class="number">0.4</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#717 id=717 data-nosnippet>717</a>        <span class="comment">// Black on clear: only the opaque texels are ink
-<a href=#718 id=718 data-nosnippet>718</a>        </span><span class="kw">let </span>clear = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
-<a href=#719 id=719 data-nosnippet>719</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">5 </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>] } <span class="kw">else </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>] })
-<a href=#720 id=720 data-nosnippet>720</a>        });
-<a href=#721 id=721 data-nosnippet>721</a>        <span class="macro">assert!</span>((measure(<span class="kw-2">&amp;</span>clear).ink - <span class="number">1.0</span>).abs() &lt; <span class="number">0.01</span>);
-<a href=#722 id=722 data-nosnippet>722</a>    }
-<a href=#723 id=723 data-nosnippet>723</a>
-<a href=#724 id=724 data-nosnippet>724</a>    <span class="attr">#[test]
-<a href=#725 id=725 data-nosnippet>725</a>    </span><span class="kw">fn </span>a_papers_cast_is_taken_out_and_its_variation_kept() {
-<a href=#726 id=726 data-nosnippet>726</a>        <span class="comment">// A cream paper with one warmer fleck
-<a href=#727 id=727 data-nosnippet>727</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>img = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
-<a href=#728 id=728 data-nosnippet>728</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">0 </span>{
-<a href=#729 id=729 data-nosnippet>729</a>                [<span class="number">250</span>, <span class="number">220</span>, <span class="number">180</span>, <span class="number">255</span>]
-<a href=#730 id=730 data-nosnippet>730</a>            } <span class="kw">else </span>{
-<a href=#731 id=731 data-nosnippet>731</a>                [<span class="number">240</span>, <span class="number">232</span>, <span class="number">214</span>, <span class="number">255</span>]
-<a href=#732 id=732 data-nosnippet>732</a>            })
-<a href=#733 id=733 data-nosnippet>733</a>        });
-<a href=#734 id=734 data-nosnippet>734</a>        neutralize(<span class="kw-2">&amp;mut </span>img);
-<a href=#735 id=735 data-nosnippet>735</a>        <span class="kw">let </span>p = img.get_pixel(<span class="number">5</span>, <span class="number">5</span>);
-<a href=#736 id=736 data-nosnippet>736</a>        <span class="macro">assert!</span>(p[<span class="number">0</span>].abs_diff(p[<span class="number">2</span>]) &lt;= <span class="number">8</span>, <span class="string">"the cast is gone: {p:?}"</span>);
-<a href=#737 id=737 data-nosnippet>737</a>        <span class="kw">let </span>f = img.get_pixel(<span class="number">0</span>, <span class="number">0</span>);
-<a href=#738 id=738 data-nosnippet>738</a>        <span class="macro">assert!</span>(
-<a href=#739 id=739 data-nosnippet>739</a>            f[<span class="number">0</span>] &gt; f[<span class="number">2</span>] + <span class="number">30</span>,
-<a href=#740 id=740 data-nosnippet>740</a>            <span class="string">"the fleck stays warmer than the paper: {f:?}"
-<a href=#741 id=741 data-nosnippet>741</a>        </span>);
-<a href=#742 id=742 data-nosnippet>742</a>    }
-<a href=#743 id=743 data-nosnippet>743</a>
-<a href=#744 id=744 data-nosnippet>744</a>    <span class="attr">#[test]
-<a href=#745 id=745 data-nosnippet>745</a>    </span><span class="kw">fn </span>the_mip_chain_halves_to_one_texel_or_the_cap() {
-<a href=#746 id=746 data-nosnippet>746</a>        <span class="kw">let </span>img = image::RgbaImage::new(<span class="number">64</span>, <span class="number">16</span>);
-<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">let </span>sizes: Vec&lt;<span class="kw">_</span>&gt; = mip_chain(img).iter().map(|l| l.dimensions()).collect();
-<a href=#748 id=748 data-nosnippet>748</a>        <span class="macro">assert_eq!</span>(
-<a href=#749 id=749 data-nosnippet>749</a>            sizes,
-<a href=#750 id=750 data-nosnippet>750</a>            <span class="macro">vec!</span>[(<span class="number">64</span>, <span class="number">16</span>), (<span class="number">32</span>, <span class="number">8</span>), (<span class="number">16</span>, <span class="number">4</span>), (<span class="number">8</span>, <span class="number">2</span>), (<span class="number">4</span>, <span class="number">1</span>), (<span class="number">2</span>, <span class="number">1</span>), (<span class="number">1</span>, <span class="number">1</span>)]
-<a href=#751 id=751 data-nosnippet>751</a>        );
-<a href=#752 id=752 data-nosnippet>752</a>        <span class="kw">let </span>big = image::RgbaImage::new(<span class="number">4096</span>, <span class="number">512</span>);
-<a href=#753 id=753 data-nosnippet>753</a>        <span class="kw">let </span>chain = mip_chain(big);
-<a href=#754 id=754 data-nosnippet>754</a>        <span class="macro">assert_eq!</span>(chain[<span class="number">0</span>].dimensions(), (MAX_SIDE, <span class="number">256</span>));
-<a href=#755 id=755 data-nosnippet>755</a>        <span class="macro">assert_eq!</span>(chain.len(), MAX_LEVELS <span class="kw">as </span>usize);
-<a href=#756 id=756 data-nosnippet>756</a>    }
-<a href=#757 id=757 data-nosnippet>757</a>}
+<a href=#628 id=628 data-nosnippet>628</a>            <span class="self">self</span>.warned.push(name.to_string());
+<a href=#629 id=629 data-nosnippet>629</a>        }
+<a href=#630 id=630 data-nosnippet>630</a>    }
+<a href=#631 id=631 data-nosnippet>631</a>}
+<a href=#632 id=632 data-nosnippet>632</a>
+<a href=#633 id=633 data-nosnippet>633</a><span class="doccomment">/// What a missing image's warning says: that there is no built-in image
+<a href=#634 id=634 data-nosnippet>634</a>/// (the style draws its procedural one), and every path tried.
+<a href=#635 id=635 data-nosnippet>635</a></span><span class="kw">fn </span>not_found_text(tried: <span class="kw-2">&amp;</span>[std::path::PathBuf]) -&gt; String {
+<a href=#636 id=636 data-nosnippet>636</a>    <span class="kw">let </span><span class="kw-2">mut </span>text = String::from(<span class="string">"not found (no image is built in). Tried:"</span>);
+<a href=#637 id=637 data-nosnippet>637</a>    <span class="kw">for </span>path <span class="kw">in </span>tried {
+<a href=#638 id=638 data-nosnippet>638</a>        text.push_str(<span class="string">"\n  "</span>);
+<a href=#639 id=639 data-nosnippet>639</a>        text.push_str(<span class="kw-2">&amp;</span>shown(path));
+<a href=#640 id=640 data-nosnippet>640</a>    }
+<a href=#641 id=641 data-nosnippet>641</a>    text
+<a href=#642 id=642 data-nosnippet>642</a>}
+<a href=#643 id=643 data-nosnippet>643</a>
+<a href=#644 id=644 data-nosnippet>644</a><span class="attr">#[cfg(test)]
+<a href=#645 id=645 data-nosnippet>645</a></span><span class="kw">mod </span>tests {
+<a href=#646 id=646 data-nosnippet>646</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#647 id=647 data-nosnippet>647</a>    <span class="kw">use </span>flint_core::vfs::{<span class="self">self</span>, MemorySource};
+<a href=#648 id=648 data-nosnippet>648</a>    <span class="kw">use </span>std::path::{Path, PathBuf};
+<a href=#649 id=649 data-nosnippet>649</a>
+<a href=#650 id=650 data-nosnippet>650</a>    <span class="doccomment">/// ADR 0114: a bare name is `papers/&lt;name&gt;.png` in the scene's folder
+<a href=#651 id=651 data-nosnippet>651</a>    /// and each above it up to the project root, a path is taken from each
+<a href=#652 id=652 data-nosnippet>652</a>    /// of them, and a miss says every place tried.
+<a href=#653 id=653 data-nosnippet>653</a>    </span><span class="attr">#[test]
+<a href=#654 id=654 data-nosnippet>654</a>    </span><span class="kw">fn </span>an_image_is_found_from_a_nested_scene_and_a_miss_says_where_it_looked() {
+<a href=#655 id=655 data-nosnippet>655</a>        <span class="kw">let </span><span class="kw-2">mut </span>files = MemorySource::new();
+<a href=#656 id=656 data-nosnippet>656</a>        files.insert(<span class="string">"game/flint.toml"</span>, <span class="string">""</span>);
+<a href=#657 id=657 data-nosnippet>657</a>        files.insert(<span class="string">"game/papers/cold_press.png"</span>, <span class="string">""</span>);
+<a href=#658 id=658 data-nosnippet>658</a>        files.insert(<span class="string">"game/strokes/hb.png"</span>, <span class="string">""</span>);
+<a href=#659 id=659 data-nosnippet>659</a>        files.insert(<span class="string">"game/scans/linen.jpg"</span>, <span class="string">""</span>);
+<a href=#660 id=660 data-nosnippet>660</a>        files.insert(<span class="string">"game/levels/act1/cave/a.scene.toml"</span>, <span class="string">""</span>);
+<a href=#661 id=661 data-nosnippet>661</a>        vfs::scoped(Arc::new(files), || {
+<a href=#662 id=662 data-nosnippet>662</a>            <span class="kw">let </span>scope = AssetScope::for_dir(Path::new(<span class="string">"game/levels/act1/cave"</span>));
+<a href=#663 id=663 data-nosnippet>663</a>            <span class="kw">let </span>found = |use_: ImageUse, name: <span class="kw-2">&amp;</span>str| scope.explain(use_.kind(), name).found;
+<a href=#664 id=664 data-nosnippet>664</a>            <span class="macro">assert_eq!</span>(
+<a href=#665 id=665 data-nosnippet>665</a>                found(ImageUse::Paper, <span class="string">"cold_press"</span>),
+<a href=#666 id=666 data-nosnippet>666</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/papers/cold_press.png"</span>))
+<a href=#667 id=667 data-nosnippet>667</a>            );
+<a href=#668 id=668 data-nosnippet>668</a>            <span class="macro">assert_eq!</span>(
+<a href=#669 id=669 data-nosnippet>669</a>                found(ImageUse::Paper, <span class="string">"papers/cold_press.png"</span>),
+<a href=#670 id=670 data-nosnippet>670</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/papers/cold_press.png"</span>))
+<a href=#671 id=671 data-nosnippet>671</a>            );
+<a href=#672 id=672 data-nosnippet>672</a>            <span class="macro">assert_eq!</span>(
+<a href=#673 id=673 data-nosnippet>673</a>                found(ImageUse::Paper, <span class="string">"scans/linen.jpg"</span>),
+<a href=#674 id=674 data-nosnippet>674</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/scans/linen.jpg"</span>))
+<a href=#675 id=675 data-nosnippet>675</a>            );
+<a href=#676 id=676 data-nosnippet>676</a>            <span class="macro">assert_eq!</span>(
+<a href=#677 id=677 data-nosnippet>677</a>                found(ImageUse::Stroke, <span class="string">"hb"</span>),
+<a href=#678 id=678 data-nosnippet>678</a>                <span class="prelude-val">Some</span>(PathBuf::from(<span class="string">"game/strokes/hb.png"</span>))
+<a href=#679 id=679 data-nosnippet>679</a>            );
+<a href=#680 id=680 data-nosnippet>680</a>            <span class="comment">// A paper is not a stroke
+<a href=#681 id=681 data-nosnippet>681</a>            </span><span class="macro">assert_eq!</span>(found(ImageUse::Stroke, <span class="string">"cold_press"</span>), <span class="prelude-val">None</span>);
+<a href=#682 id=682 data-nosnippet>682</a>            <span class="kw">let </span>missing = scope.explain(AssetKind::Papers, <span class="string">"vellum"</span>);
+<a href=#683 id=683 data-nosnippet>683</a>            <span class="kw">let </span>text = not_found_text(<span class="kw-2">&amp;</span>missing.tried);
+<a href=#684 id=684 data-nosnippet>684</a>            <span class="kw">let </span>lines: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = text.lines().map(str::trim).collect();
+<a href=#685 id=685 data-nosnippet>685</a>            <span class="macro">assert_eq!</span>(lines[<span class="number">0</span>], <span class="string">"not found (no image is built in). Tried:"</span>);
+<a href=#686 id=686 data-nosnippet>686</a>            <span class="macro">assert_eq!</span>(lines[<span class="number">1</span>], <span class="string">"game/levels/act1/cave/papers/vellum.png"</span>);
+<a href=#687 id=687 data-nosnippet>687</a>            <span class="macro">assert!</span>(lines.contains(<span class="kw-2">&amp;</span><span class="string">"game/papers/vellum.png"</span>), <span class="string">"{text}"</span>);
+<a href=#688 id=688 data-nosnippet>688</a>            <span class="macro">assert!</span>(lines.contains(<span class="kw-2">&amp;</span><span class="string">"game/vellum.jpg"</span>), <span class="string">"{text}"</span>);
+<a href=#689 id=689 data-nosnippet>689</a>        });
+<a href=#690 id=690 data-nosnippet>690</a>    }
+<a href=#691 id=691 data-nosnippet>691</a>
+<a href=#692 id=692 data-nosnippet>692</a>    <span class="doccomment">/// #547: each distinct name that loads gets a layer, in the order rows
+<a href=#693 id=693 data-nosnippet>693</a>    /// first name it; a row repeating a name shares its layer, and past the
+<a href=#694 id=694 data-nosnippet>694</a>    /// cap (or for a name that won't load) a row draws procedurally.
+<a href=#695 id=695 data-nosnippet>695</a>    </span><span class="attr">#[test]
+<a href=#696 id=696 data-nosnippet>696</a>    </span><span class="kw">fn </span>rows_share_a_layer_by_name_up_to_the_cap() {
+<a href=#697 id=697 data-nosnippet>697</a>        <span class="kw">let </span>names: Vec&lt;String&gt; = [
+<a href=#698 id=698 data-nosnippet>698</a>            <span class="string">"none"</span>,
+<a href=#699 id=699 data-nosnippet>699</a>            <span class="string">"cold_press"</span>,
+<a href=#700 id=700 data-nosnippet>700</a>            <span class="string">"kraft"</span>,
+<a href=#701 id=701 data-nosnippet>701</a>            <span class="string">""</span>,
+<a href=#702 id=702 data-nosnippet>702</a>            <span class="string">"cold_press"</span>,
+<a href=#703 id=703 data-nosnippet>703</a>            <span class="string">"missing"</span>,
+<a href=#704 id=704 data-nosnippet>704</a>            <span class="string">"washi"</span>,
+<a href=#705 id=705 data-nosnippet>705</a>            <span class="string">"cotton"</span>,
+<a href=#706 id=706 data-nosnippet>706</a>            <span class="string">"linen"</span>,
+<a href=#707 id=707 data-nosnippet>707</a>            <span class="string">"kraft"</span>,
+<a href=#708 id=708 data-nosnippet>708</a>            <span class="string">"linen"</span>,
+<a href=#709 id=709 data-nosnippet>709</a>        ]
+<a href=#710 id=710 data-nosnippet>710</a>        .iter()
+<a href=#711 id=711 data-nosnippet>711</a>        .map(|s| s.to_string())
+<a href=#712 id=712 data-nosnippet>712</a>        .collect();
+<a href=#713 id=713 data-nosnippet>713</a>        <span class="kw">let </span><span class="kw-2">mut </span>asked = Vec::new();
+<a href=#714 id=714 data-nosnippet>714</a>        <span class="kw">let </span>a = assign_layers(<span class="kw-2">&amp;</span>names, <span class="kw-2">&amp;mut </span>|n| {
+<a href=#715 id=715 data-nosnippet>715</a>            asked.push(n.to_string());
+<a href=#716 id=716 data-nosnippet>716</a>            n != <span class="string">"missing"
+<a href=#717 id=717 data-nosnippet>717</a>        </span>});
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="macro">assert_eq!</span>(a.layer, <span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>, <span class="number">0</span>, <span class="number">1</span>, <span class="number">0</span>, <span class="number">3</span>, <span class="number">4</span>, <span class="number">0</span>, <span class="number">2</span>, <span class="number">0</span>]);
+<a href=#719 id=719 data-nosnippet>719</a>        <span class="macro">assert_eq!</span>(a.stacked, [<span class="string">"cold_press"</span>, <span class="string">"kraft"</span>, <span class="string">"washi"</span>, <span class="string">"cotton"</span>]);
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="macro">assert_eq!</span>(a.over_cap, <span class="prelude-val">Some</span>(<span class="number">8</span>), <span class="string">"linen is the fifth paper"</span>);
+<a href=#721 id=721 data-nosnippet>721</a>        <span class="macro">assert!</span>(
+<a href=#722 id=722 data-nosnippet>722</a>            !asked.iter().any(|n| n == <span class="string">"none" </span>|| n.is_empty()),
+<a href=#723 id=723 data-nosnippet>723</a>            <span class="string">"no image is looked for: {asked:?}"
+<a href=#724 id=724 data-nosnippet>724</a>        </span>);
+<a href=#725 id=725 data-nosnippet>725</a>        <span class="comment">// One image, whoever names it, is one layer
+<a href=#726 id=726 data-nosnippet>726</a>        </span><span class="kw">let </span>one = assign_layers(<span class="kw-2">&amp;</span>[<span class="string">""</span>.into(), <span class="string">"hb"</span>.into(), <span class="string">"hb"</span>.into()], <span class="kw-2">&amp;mut </span>|<span class="kw">_</span>| <span class="bool-val">true</span>);
+<a href=#727 id=727 data-nosnippet>727</a>        <span class="macro">assert_eq!</span>((one.layer, one.stacked.len()), (<span class="macro">vec!</span>[<span class="number">0</span>, <span class="number">1</span>, <span class="number">1</span>], <span class="number">1</span>));
+<a href=#728 id=728 data-nosnippet>728</a>        <span class="macro">assert_eq!</span>(std::mem::size_of::&lt;LayerInfo&gt;(), <span class="number">32</span>);
+<a href=#729 id=729 data-nosnippet>729</a>    }
+<a href=#730 id=730 data-nosnippet>730</a>
+<a href=#731 id=731 data-nosnippet>731</a>    <span class="attr">#[test]
+<a href=#732 id=732 data-nosnippet>732</a>    </span><span class="kw">fn </span>a_paper_is_measured_by_its_luma() {
+<a href=#733 id=733 data-nosnippet>733</a>        <span class="comment">// Half black, half white: mean 0.5, spread 0.5
+<a href=#734 id=734 data-nosnippet>734</a>        </span><span class="kw">let </span>img = image::RgbaImage::from_fn(<span class="number">4</span>, <span class="number">2</span>, |x, <span class="kw">_</span>| {
+<a href=#735 id=735 data-nosnippet>735</a>            image::Rgba(<span class="kw">if </span>x &lt; <span class="number">2 </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>] } <span class="kw">else </span>{ [<span class="number">255</span>; <span class="number">4</span>] })
+<a href=#736 id=736 data-nosnippet>736</a>        });
+<a href=#737 id=737 data-nosnippet>737</a>        <span class="kw">let </span>s = measure(<span class="kw-2">&amp;</span>img);
+<a href=#738 id=738 data-nosnippet>738</a>        <span class="macro">assert!</span>((s.mean - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#739 id=739 data-nosnippet>739</a>        <span class="macro">assert!</span>((s.spread - <span class="number">0.5</span>).abs() &lt; <span class="number">1e-4</span>);
+<a href=#740 id=740 data-nosnippet>740</a>        <span class="comment">// A flat paper's spread is floored, so dividing by it is safe
+<a href=#741 id=741 data-nosnippet>741</a>        </span><span class="kw">let </span>flat = image::RgbaImage::from_pixel(<span class="number">3</span>, <span class="number">3</span>, image::Rgba([<span class="number">200</span>, <span class="number">200</span>, <span class="number">200</span>, <span class="number">255</span>]));
+<a href=#742 id=742 data-nosnippet>742</a>        <span class="macro">assert!</span>(measure(<span class="kw-2">&amp;</span>flat).spread &gt; <span class="number">0.0</span>);
+<a href=#743 id=743 data-nosnippet>743</a>    }
+<a href=#744 id=744 data-nosnippet>744</a>
+<a href=#745 id=745 data-nosnippet>745</a>    <span class="attr">#[test]
+<a href=#746 id=746 data-nosnippet>746</a>    </span><span class="kw">fn </span>a_stroke_counts_dark_or_opaque_as_ink() {
+<a href=#747 id=747 data-nosnippet>747</a>        <span class="comment">// A light grey stroke on white: its ink is its darkness, so a
+<a href=#748 id=748 data-nosnippet>748</a>        // faint scan still draws at full strength once divided by it
+<a href=#749 id=749 data-nosnippet>749</a>        </span><span class="kw">let </span>img = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
+<a href=#750 id=750 data-nosnippet>750</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">5 </span>{
+<a href=#751 id=751 data-nosnippet>751</a>                [<span class="number">153</span>, <span class="number">153</span>, <span class="number">153</span>, <span class="number">255</span>]
+<a href=#752 id=752 data-nosnippet>752</a>            } <span class="kw">else </span>{
+<a href=#753 id=753 data-nosnippet>753</a>                [<span class="number">255</span>; <span class="number">4</span>]
+<a href=#754 id=754 data-nosnippet>754</a>            })
+<a href=#755 id=755 data-nosnippet>755</a>        });
+<a href=#756 id=756 data-nosnippet>756</a>        <span class="macro">assert!</span>((measure(<span class="kw-2">&amp;</span>img).ink - <span class="number">0.4</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#757 id=757 data-nosnippet>757</a>        <span class="comment">// Black on clear: only the opaque texels are ink
+<a href=#758 id=758 data-nosnippet>758</a>        </span><span class="kw">let </span>clear = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
+<a href=#759 id=759 data-nosnippet>759</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">5 </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">255</span>] } <span class="kw">else </span>{ [<span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>] })
+<a href=#760 id=760 data-nosnippet>760</a>        });
+<a href=#761 id=761 data-nosnippet>761</a>        <span class="macro">assert!</span>((measure(<span class="kw-2">&amp;</span>clear).ink - <span class="number">1.0</span>).abs() &lt; <span class="number">0.01</span>);
+<a href=#762 id=762 data-nosnippet>762</a>    }
+<a href=#763 id=763 data-nosnippet>763</a>
+<a href=#764 id=764 data-nosnippet>764</a>    <span class="attr">#[test]
+<a href=#765 id=765 data-nosnippet>765</a>    </span><span class="kw">fn </span>a_papers_cast_is_taken_out_and_its_variation_kept() {
+<a href=#766 id=766 data-nosnippet>766</a>        <span class="comment">// A cream paper with one warmer fleck
+<a href=#767 id=767 data-nosnippet>767</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>img = image::RgbaImage::from_fn(<span class="number">10</span>, <span class="number">10</span>, |x, <span class="kw">_</span>| {
+<a href=#768 id=768 data-nosnippet>768</a>            image::Rgba(<span class="kw">if </span>x == <span class="number">0 </span>{
+<a href=#769 id=769 data-nosnippet>769</a>                [<span class="number">250</span>, <span class="number">220</span>, <span class="number">180</span>, <span class="number">255</span>]
+<a href=#770 id=770 data-nosnippet>770</a>            } <span class="kw">else </span>{
+<a href=#771 id=771 data-nosnippet>771</a>                [<span class="number">240</span>, <span class="number">232</span>, <span class="number">214</span>, <span class="number">255</span>]
+<a href=#772 id=772 data-nosnippet>772</a>            })
+<a href=#773 id=773 data-nosnippet>773</a>        });
+<a href=#774 id=774 data-nosnippet>774</a>        neutralize(<span class="kw-2">&amp;mut </span>img);
+<a href=#775 id=775 data-nosnippet>775</a>        <span class="kw">let </span>p = img.get_pixel(<span class="number">5</span>, <span class="number">5</span>);
+<a href=#776 id=776 data-nosnippet>776</a>        <span class="macro">assert!</span>(p[<span class="number">0</span>].abs_diff(p[<span class="number">2</span>]) &lt;= <span class="number">8</span>, <span class="string">"the cast is gone: {p:?}"</span>);
+<a href=#777 id=777 data-nosnippet>777</a>        <span class="kw">let </span>f = img.get_pixel(<span class="number">0</span>, <span class="number">0</span>);
+<a href=#778 id=778 data-nosnippet>778</a>        <span class="macro">assert!</span>(
+<a href=#779 id=779 data-nosnippet>779</a>            f[<span class="number">0</span>] &gt; f[<span class="number">2</span>] + <span class="number">30</span>,
+<a href=#780 id=780 data-nosnippet>780</a>            <span class="string">"the fleck stays warmer than the paper: {f:?}"
+<a href=#781 id=781 data-nosnippet>781</a>        </span>);
+<a href=#782 id=782 data-nosnippet>782</a>    }
+<a href=#783 id=783 data-nosnippet>783</a>
+<a href=#784 id=784 data-nosnippet>784</a>    <span class="attr">#[test]
+<a href=#785 id=785 data-nosnippet>785</a>    </span><span class="kw">fn </span>the_mip_chain_halves_to_one_texel_or_the_cap() {
+<a href=#786 id=786 data-nosnippet>786</a>        <span class="kw">let </span>img = image::RgbaImage::new(<span class="number">64</span>, <span class="number">16</span>);
+<a href=#787 id=787 data-nosnippet>787</a>        <span class="kw">let </span>sizes: Vec&lt;<span class="kw">_</span>&gt; = mip_chain(img).iter().map(|l| l.dimensions()).collect();
+<a href=#788 id=788 data-nosnippet>788</a>        <span class="macro">assert_eq!</span>(
+<a href=#789 id=789 data-nosnippet>789</a>            sizes,
+<a href=#790 id=790 data-nosnippet>790</a>            <span class="macro">vec!</span>[(<span class="number">64</span>, <span class="number">16</span>), (<span class="number">32</span>, <span class="number">8</span>), (<span class="number">16</span>, <span class="number">4</span>), (<span class="number">8</span>, <span class="number">2</span>), (<span class="number">4</span>, <span class="number">1</span>), (<span class="number">2</span>, <span class="number">1</span>), (<span class="number">1</span>, <span class="number">1</span>)]
+<a href=#791 id=791 data-nosnippet>791</a>        );
+<a href=#792 id=792 data-nosnippet>792</a>        <span class="kw">let </span>big = image::RgbaImage::new(<span class="number">4096</span>, <span class="number">512</span>);
+<a href=#793 id=793 data-nosnippet>793</a>        <span class="kw">let </span>chain = mip_chain(big);
+<a href=#794 id=794 data-nosnippet>794</a>        <span class="macro">assert_eq!</span>(chain[<span class="number">0</span>].dimensions(), (MAX_SIDE, <span class="number">256</span>));
+<a href=#795 id=795 data-nosnippet>795</a>        <span class="macro">assert_eq!</span>(chain.len(), MAX_LEVELS <span class="kw">as </span>usize);
+<a href=#796 id=796 data-nosnippet>796</a>    }
+<a href=#797 id=797 data-nosnippet>797</a>}
 </code></pre></div></section></main></body></html>

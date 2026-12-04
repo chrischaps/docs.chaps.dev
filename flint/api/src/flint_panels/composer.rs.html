@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `packages\panels\crates\flint-panels\src\composer.rs`."><title>composer.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_panels" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_panels/</div>composer.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! The panels' view composer (ADR 0141 section 13, #1739): a page's
+<a href=#2 id=2 data-nosnippet>2</a>//! layout, each panel's own look resolved, and what the renderer asks of
+<a href=#3 id=3 data-nosnippet>3</a>//! them each frame.
+<a href=#4 id=4 data-nosnippet>4</a>
+<a href=#5 id=5 data-nosnippet>5</a></span><span class="kw">use </span><span class="kw">crate</span>::layout::{panel_camera, PanelCompositor, PanelLayout, PanelRect};
+<a href=#6 id=6 data-nosnippet>6</a><span class="kw">use </span>flint_render::feature::FeatureCx;
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>flint_render::view_composer::{ComposeCx, LayOutCx, Looks, View, ViewComposer, ViewSceneCx};
+<a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>flint_render::{Camera, PostProcessConfig};
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>std::any::Any;
+<a href=#10 id=10 data-nosnippet>10</a>
+<a href=#11 id=11 data-nosnippet>11</a><span class="doccomment">/// The frame laid out as a page of panels, or as one view with no layout.
+<a href=#12 id=12 data-nosnippet>12</a></span><span class="attr">#[derive(Default)]
+<a href=#13 id=13 data-nosnippet>13</a></span><span class="kw">pub struct </span>PanelComposer {
+<a href=#14 id=14 data-nosnippet>14</a>    layout: <span class="prelude-ty">Option</span>&lt;PanelLayout&gt;,
+<a href=#15 id=15 data-nosnippet>15</a>    <span class="doccomment">/// Each panel's own config, in the layout's order; `None` for a panel
+<a href=#16 id=16 data-nosnippet>16</a>    /// that draws with the frame's
+<a href=#17 id=17 data-nosnippet>17</a>    </span>posts: Vec&lt;<span class="prelude-ty">Option</span>&lt;PostProcessConfig&gt;&gt;,
+<a href=#18 id=18 data-nosnippet>18</a>    compositor: <span class="prelude-ty">Option</span>&lt;PanelCompositor&gt;,
+<a href=#19 id=19 data-nosnippet>19</a>    <span class="doccomment">/// This frame's rectangles and cameras, one a panel
+<a href=#20 id=20 data-nosnippet>20</a>    </span>rects: Vec&lt;PanelRect&gt;,
+<a href=#21 id=21 data-nosnippet>21</a>    cameras: Vec&lt;Camera&gt;,
+<a href=#22 id=22 data-nosnippet>22</a>}
+<a href=#23 id=23 data-nosnippet>23</a>
+<a href=#24 id=24 data-nosnippet>24</a><span class="kw">impl </span>PanelComposer {
+<a href=#25 id=25 data-nosnippet>25</a>    <span class="doccomment">/// The maker the package registers.
+<a href=#26 id=26 data-nosnippet>26</a>    </span><span class="kw">pub fn </span>make(_cx: <span class="kw-2">&amp;</span>FeatureCx) -&gt; Box&lt;<span class="kw">dyn </span>ViewComposer&gt; {
+<a href=#27 id=27 data-nosnippet>27</a>        Box::new(<span class="self">Self</span>::default())
+<a href=#28 id=28 data-nosnippet>28</a>    }
+<a href=#29 id=29 data-nosnippet>29</a>
+<a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// The layout the frame is drawn as, if it has panels.
+<a href=#31 id=31 data-nosnippet>31</a>    </span><span class="kw">pub fn </span>layout(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>PanelLayout&gt; {
+<a href=#32 id=32 data-nosnippet>32</a>        <span class="self">self</span>.layout.as_ref()
+<a href=#33 id=33 data-nosnippet>33</a>    }
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="doccomment">/// Lay the frame out as `layout`'s panels, or as one view with `None`,
+<a href=#36 id=36 data-nosnippet>36</a>    /// each panel's `look` and `post_process` resolved through `looks` (a
+<a href=#37 id=37 data-nosnippet>37</a>    /// panel whose look doesn't resolve draws with the frame's, warned).
+<a href=#38 id=38 data-nosnippet>38</a>    </span><span class="kw">pub fn </span>set_layout(<span class="kw-2">&amp;mut </span><span class="self">self</span>, layout: <span class="prelude-ty">Option</span>&lt;PanelLayout&gt;, looks: <span class="kw-2">&amp;</span>Looks) {
+<a href=#39 id=39 data-nosnippet>39</a>        <span class="self">self</span>.posts = layout.as_ref().map_or_else(Vec::new, |l| {
+<a href=#40 id=40 data-nosnippet>40</a>            l.panels
+<a href=#41 id=41 data-nosnippet>41</a>                .iter()
+<a href=#42 id=42 data-nosnippet>42</a>                .map(|spec| {
+<a href=#43 id=43 data-nosnippet>43</a>                    <span class="kw">if </span>!spec.has_own_look() {
+<a href=#44 id=44 data-nosnippet>44</a>                        <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#45 id=45 data-nosnippet>45</a>                    }
+<a href=#46 id=46 data-nosnippet>46</a>                    <span class="kw">match </span>looks.resolve(spec.look.as_deref(), spec.post_process.as_ref()) {
+<a href=#47 id=47 data-nosnippet>47</a>                        <span class="prelude-val">Ok</span>(config) =&gt; <span class="prelude-val">Some</span>(config),
+<a href=#48 id=48 data-nosnippet>48</a>                        <span class="prelude-val">Err</span>(e) =&gt; {
+<a href=#49 id=49 data-nosnippet>49</a>                            <span class="macro">tracing::warn!</span>(
+<a href=#50 id=50 data-nosnippet>50</a>                                <span class="string">"[panels.panel.{}]: {e} (drawn with the frame's look)"</span>,
+<a href=#51 id=51 data-nosnippet>51</a>                                spec.name
+<a href=#52 id=52 data-nosnippet>52</a>                            );
+<a href=#53 id=53 data-nosnippet>53</a>                            <span class="prelude-val">None
+<a href=#54 id=54 data-nosnippet>54</a>                        </span>}
+<a href=#55 id=55 data-nosnippet>55</a>                    }
+<a href=#56 id=56 data-nosnippet>56</a>                })
+<a href=#57 id=57 data-nosnippet>57</a>                .collect()
+<a href=#58 id=58 data-nosnippet>58</a>        });
+<a href=#59 id=59 data-nosnippet>59</a>        <span class="self">self</span>.layout = layout;
+<a href=#60 id=60 data-nosnippet>60</a>    }
+<a href=#61 id=61 data-nosnippet>61</a>}
+<a href=#62 id=62 data-nosnippet>62</a>
+<a href=#63 id=63 data-nosnippet>63</a><span class="doccomment">/// A script's edit of the page (the `panels` module's calls, #880).
+<a href=#64 id=64 data-nosnippet>64</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="kw">pub enum </span>PanelEdit {
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// `set_panels(layout)`: a `[panels]` table in the scene's form.
+<a href=#67 id=67 data-nosnippet>67</a>    </span>SetPanels { layout: toml::Table },
+<a href=#68 id=68 data-nosnippet>68</a>    <span class="doccomment">/// `set_panel(name, keys)`: `keys` merged into one panel, made if new.
+<a href=#69 id=69 data-nosnippet>69</a>    </span>SetPanel { name: String, keys: toml::Table },
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="doccomment">/// `remove_panel(name)`: one panel off the page.
+<a href=#71 id=71 data-nosnippet>71</a>    </span>RemovePanel { name: String },
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// `clear_panels()`: the frame as one view again.
+<a href=#73 id=73 data-nosnippet>73</a>    </span>ClearPanels,
+<a href=#74 id=74 data-nosnippet>74</a>}
+<a href=#75 id=75 data-nosnippet>75</a>
+<a href=#76 id=76 data-nosnippet>76</a><span class="doccomment">/// Lay `panel` on `renderer`'s composer, or warn naming `function` when
+<a href=#77 id=77 data-nosnippet>77</a>/// the edit doesn't parse. The views kept for each panel name stay, so
+<a href=#78 id=78 data-nosnippet>78</a>/// cutting back to a layout draws at once.
+<a href=#79 id=79 data-nosnippet>79</a></span><span class="kw">pub fn </span>edit(renderer: <span class="kw-2">&amp;mut </span>flint_render::SceneRenderer, function: <span class="kw-2">&amp;</span>str, panel: <span class="kw-2">&amp;</span>PanelEdit) {
+<a href=#80 id=80 data-nosnippet>80</a>    renderer.edit_views::&lt;PanelComposer, <span class="kw">_</span>&gt;(|composer, looks| {
+<a href=#81 id=81 data-nosnippet>81</a>        <span class="kw">let </span>edited = <span class="kw">match </span>(panel, composer.layout()) {
+<a href=#82 id=82 data-nosnippet>82</a>            (PanelEdit::SetPanels { layout }, <span class="kw">_</span>) =&gt; PanelLayout::parse(layout),
+<a href=#83 id=83 data-nosnippet>83</a>            (PanelEdit::SetPanel { name, keys }, <span class="prelude-val">Some</span>(layout)) =&gt; {
+<a href=#84 id=84 data-nosnippet>84</a>                layout.with_panel(name, keys).map(<span class="prelude-val">Some</span>)
+<a href=#85 id=85 data-nosnippet>85</a>            }
+<a href=#86 id=86 data-nosnippet>86</a>            (PanelEdit::SetPanel { name, keys }, <span class="prelude-val">None</span>) =&gt; {
+<a href=#87 id=87 data-nosnippet>87</a>                <span class="kw">let </span><span class="kw-2">mut </span>table = toml::Table::new();
+<a href=#88 id=88 data-nosnippet>88</a>                <span class="kw">crate</span>::layout::merge_panel(<span class="kw-2">&amp;mut </span>table, name, keys);
+<a href=#89 id=89 data-nosnippet>89</a>                PanelLayout::parse(<span class="kw-2">&amp;</span>table)
+<a href=#90 id=90 data-nosnippet>90</a>            }
+<a href=#91 id=91 data-nosnippet>91</a>            (PanelEdit::RemovePanel { name }, <span class="prelude-val">Some</span>(layout)) =&gt; layout.without_panel(name),
+<a href=#92 id=92 data-nosnippet>92</a>            (PanelEdit::RemovePanel { .. }, <span class="prelude-val">None</span>) | (PanelEdit::ClearPanels, <span class="kw">_</span>) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>),
+<a href=#93 id=93 data-nosnippet>93</a>        };
+<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">match </span>edited {
+<a href=#95 id=95 data-nosnippet>95</a>            <span class="prelude-val">Ok</span>(layout) =&gt; composer.set_layout(layout, looks),
+<a href=#96 id=96 data-nosnippet>96</a>            <span class="prelude-val">Err</span>(e) =&gt; <span class="macro">tracing::warn!</span>(target: <span class="string">"script"</span>, <span class="string">"{function}: [panels] {e}"</span>),
+<a href=#97 id=97 data-nosnippet>97</a>        }
+<a href=#98 id=98 data-nosnippet>98</a>    });
+<a href=#99 id=99 data-nosnippet>99</a>}
+<a href=#100 id=100 data-nosnippet>100</a>
+<a href=#101 id=101 data-nosnippet>101</a><span class="kw">impl </span>ViewComposer <span class="kw">for </span>PanelComposer {
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">fn </span>name(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
+<a href=#103 id=103 data-nosnippet>103</a>        <span class="kw">crate</span>::PACKAGE_NAME
+<a href=#104 id=104 data-nosnippet>104</a>    }
+<a href=#105 id=105 data-nosnippet>105</a>
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="kw">fn </span>page_pass(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
+<a href=#107 id=107 data-nosnippet>107</a>        <span class="kw">crate</span>::PAGE_PASS
+<a href=#108 id=108 data-nosnippet>108</a>    }
+<a href=#109 id=109 data-nosnippet>109</a>
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="doccomment">/// The scene's `[panels]`, or one view, replacing the last scene's.
+<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">fn </span>bind_scene(<span class="kw-2">&amp;mut </span><span class="self">self</span>, cx: <span class="kw-2">&amp;</span>ViewSceneCx&lt;<span class="lifetime">'_</span>&gt;) {
+<a href=#112 id=112 data-nosnippet>112</a>        <span class="kw">let </span>layout = PanelLayout::from_scene_tables(cx.tables, cx.scene);
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="self">self</span>.set_layout(layout, cx.looks);
+<a href=#114 id=114 data-nosnippet>114</a>    }
+<a href=#115 id=115 data-nosnippet>115</a>
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="kw">fn </span>lay_out(<span class="kw-2">&amp;mut </span><span class="self">self</span>, cx: <span class="kw-2">&amp;</span>LayOutCx&lt;<span class="lifetime">'_</span>&gt;) -&gt; usize {
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(layout) = <span class="kw-2">&amp;</span><span class="self">self</span>.layout <span class="kw">else </span>{
+<a href=#118 id=118 data-nosnippet>118</a>            <span class="kw">return </span><span class="number">0</span>;
+<a href=#119 id=119 data-nosnippet>119</a>        };
+<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">let </span>(width, height) = cx.frame_size;
+<a href=#121 id=121 data-nosnippet>121</a>        <span class="self">self</span>.rects = layout.rects(width, height, cx.pixels_per_point);
+<a href=#122 id=122 data-nosnippet>122</a>        <span class="self">self</span>.compositor = <span class="kw">match </span><span class="self">self</span>.compositor.take() {
+<a href=#123 id=123 data-nosnippet>123</a>            <span class="prelude-val">Some</span>(c) <span class="kw">if </span>c.format() == cx.format =&gt; <span class="prelude-val">Some</span>(c),
+<a href=#124 id=124 data-nosnippet>124</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">Some</span>(PanelCompositor::new(cx.device, cx.format)),
+<a href=#125 id=125 data-nosnippet>125</a>        };
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="self">self</span>.cameras.clear();
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">for </span>(spec, rect) <span class="kw">in </span>layout.panels.iter().zip(<span class="kw-2">&amp;</span><span class="self">self</span>.rects) {
+<a href=#128 id=128 data-nosnippet>128</a>            <span class="kw">let </span>size = rect.size();
+<a href=#129 id=129 data-nosnippet>129</a>            <span class="kw">let </span>followed = spec.follow.as_deref().and_then(|name| {
+<a href=#130 id=130 data-nosnippet>130</a>                <span class="kw">let </span>world = cx.world<span class="question-mark">?</span>;
+<a href=#131 id=131 data-nosnippet>131</a>                <span class="kw">let </span>found = world
+<a href=#132 id=132 data-nosnippet>132</a>                    .get_id(name)
+<a href=#133 id=133 data-nosnippet>133</a>                    .and_then(|id| world.get_world_position(id));
+<a href=#134 id=134 data-nosnippet>134</a>                <span class="kw">if </span>found.is_none() {
+<a href=#135 id=135 data-nosnippet>135</a>                    <span class="macro">tracing::warn!</span>(
+<a href=#136 id=136 data-nosnippet>136</a>                        <span class="string">"[panels.panel.{}] follow = \"{name}\": no such entity"</span>,
+<a href=#137 id=137 data-nosnippet>137</a>                        spec.name
+<a href=#138 id=138 data-nosnippet>138</a>                    );
+<a href=#139 id=139 data-nosnippet>139</a>                }
+<a href=#140 id=140 data-nosnippet>140</a>                found
+<a href=#141 id=141 data-nosnippet>141</a>            });
+<a href=#142 id=142 data-nosnippet>142</a>            <span class="self">self</span>.cameras.push(panel_camera(
+<a href=#143 id=143 data-nosnippet>143</a>                spec,
+<a href=#144 id=144 data-nosnippet>144</a>                cx.camera,
+<a href=#145 id=145 data-nosnippet>145</a>                followed,
+<a href=#146 id=146 data-nosnippet>146</a>                size.<span class="number">0 </span><span class="kw">as </span>f32 / size.<span class="number">1 </span><span class="kw">as </span>f32,
+<a href=#147 id=147 data-nosnippet>147</a>            ));
+<a href=#148 id=148 data-nosnippet>148</a>        }
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="self">self</span>.cameras.len()
+<a href=#150 id=150 data-nosnippet>150</a>    }
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a>    <span class="kw">fn </span>view(<span class="kw-2">&amp;</span><span class="self">self</span>, index: usize) -&gt; View&lt;<span class="lifetime">'_</span>&gt; {
+<a href=#153 id=153 data-nosnippet>153</a>        <span class="kw">let </span>layout = <span class="self">self</span>.layout.as_ref().expect(<span class="string">"laid out"</span>);
+<a href=#154 id=154 data-nosnippet>154</a>        View {
+<a href=#155 id=155 data-nosnippet>155</a>            name: <span class="kw-2">&amp;</span>layout.panels[index].name,
+<a href=#156 id=156 data-nosnippet>156</a>            size: <span class="self">self</span>.rects[index].size(),
+<a href=#157 id=157 data-nosnippet>157</a>            camera: <span class="self">self</span>.cameras[index].clone(),
+<a href=#158 id=158 data-nosnippet>158</a>            post: <span class="self">self</span>.posts.get(index).and_then(Option::as_ref),
+<a href=#159 id=159 data-nosnippet>159</a>        }
+<a href=#160 id=160 data-nosnippet>160</a>    }
+<a href=#161 id=161 data-nosnippet>161</a>
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="kw">fn </span>picture(<span class="kw-2">&amp;</span><span class="self">self</span>, device: <span class="kw-2">&amp;</span>wgpu::Device, picture: <span class="kw-2">&amp;</span>wgpu::TextureView) -&gt; Box&lt;<span class="kw">dyn </span>Any + Send&gt; {
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">let </span>compositor = <span class="self">self</span>.compositor.as_ref().expect(<span class="string">"made at lay_out"</span>);
+<a href=#164 id=164 data-nosnippet>164</a>        Box::new(compositor.picture_bind(device, picture))
+<a href=#165 id=165 data-nosnippet>165</a>    }
+<a href=#166 id=166 data-nosnippet>166</a>
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">fn </span>compose(<span class="kw-2">&amp;mut </span><span class="self">self</span>, cx: <span class="kw-2">&amp;mut </span>ComposeCx&lt;<span class="lifetime">'_</span>&gt;, pictures: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>(<span class="kw">dyn </span>Any + Send)]) {
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(layout), <span class="prelude-val">Some</span>(compositor)) = (<span class="kw-2">&amp;</span><span class="self">self</span>.layout, <span class="kw-2">&amp;</span><span class="self">self</span>.compositor) <span class="kw">else </span>{
+<a href=#169 id=169 data-nosnippet>169</a>            <span class="kw">return</span>;
+<a href=#170 id=170 data-nosnippet>170</a>        };
+<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw">let </span>panels: Vec&lt;(PanelRect, <span class="kw-2">&amp;</span>wgpu::BindGroup)&gt; = <span class="self">self
+<a href=#172 id=172 data-nosnippet>172</a>            </span>.rects
+<a href=#173 id=173 data-nosnippet>173</a>            .iter()
+<a href=#174 id=174 data-nosnippet>174</a>            .zip(pictures)
+<a href=#175 id=175 data-nosnippet>175</a>            .filter_map(|(rect, picture)| <span class="prelude-val">Some</span>((<span class="kw-2">*</span>rect, picture.downcast_ref::&lt;wgpu::BindGroup&gt;()<span class="question-mark">?</span>)))
+<a href=#176 id=176 data-nosnippet>176</a>            .collect();
+<a href=#177 id=177 data-nosnippet>177</a>        compositor.encode(
+<a href=#178 id=178 data-nosnippet>178</a>            cx.queue,
+<a href=#179 id=179 data-nosnippet>179</a>            cx.encoder,
+<a href=#180 id=180 data-nosnippet>180</a>            cx.target,
+<a href=#181 id=181 data-nosnippet>181</a>            cx.frame_size,
+<a href=#182 id=182 data-nosnippet>182</a>            layout,
+<a href=#183 id=183 data-nosnippet>183</a>            <span class="kw-2">&amp;</span>panels,
+<a href=#184 id=184 data-nosnippet>184</a>        );
+<a href=#185 id=185 data-nosnippet>185</a>    }
+<a href=#186 id=186 data-nosnippet>186</a>}
+</code></pre></div></section></main></body></html>

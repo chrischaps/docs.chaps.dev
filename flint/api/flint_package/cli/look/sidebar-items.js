@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Metric"],"struct":["DistanceReport","Drawn","GlyphDistance","ImageMeasures","Look","LookRefines","Term","TuneSweep"],"trait":["LookRefine","RefineHost"]};

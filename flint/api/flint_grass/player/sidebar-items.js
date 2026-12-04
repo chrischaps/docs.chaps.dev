@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["for_scene"],"static":["PACKAGE"],"struct":["GrassDebugPanel","GrassPackage","GrassSubsystem"]};

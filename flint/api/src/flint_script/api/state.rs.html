@@ -162,7 +162,7 @@
 <a href=#86 id=86 data-nosnippet>86</a>
 <a href=#87 id=87 data-nosnippet>87</a>    m.func(
 <a href=#88 id=88 data-nosnippet>88</a>        <span class="string">"register_state"</span>,
-<a href=#89 id=89 data-nosnippet>89</a>        <span class="string">"Make a state: a system's name (physics, scripts, animation, particles, audio, living) to \"run\" or \"pause\"; one left out runs. An unknown name is an error."</span>,
+<a href=#89 id=89 data-nosnippet>89</a>        <span class="string">"Make a state: a system's name (the kernel's physics, scripts, animation, particles and audio, or one a package adds) to \"run\" or \"pause\"; one left out runs. An unknown name is an error naming those there are."</span>,
 <a href=#90 id=90 data-nosnippet>90</a>    )
 <a href=#91 id=91 data-nosnippet>91</a>    .arg(<span class="string">"name"</span>, Str)
 <a href=#92 id=92 data-nosnippet>92</a>    .arg(<span class="string">"config"</span>, Map)
@@ -183,7 +183,7 @@
 <a href=#107 id=107 data-nosnippet>107</a></span><span class="kw">mod </span>tests {
 <a href=#108 id=108 data-nosnippet>108</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
 <a href=#109 id=109 data-nosnippet>109</a>
-<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">use </span>flint_runtime::state::{AUDIO, PHYSICS, SCRIPTS};
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">use </span>flint_runtime::state::{PHYSICS, SCRIPTS};
 <a href=#111 id=111 data-nosnippet>111</a>    <span class="kw">use </span>flint_runtime::{GameStateMachine, PersistentStore};
 <a href=#112 id=112 data-nosnippet>112</a>
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="attr">#[test]
@@ -193,7 +193,7 @@
 <a href=#117 id=117 data-nosnippet>117</a>        config.insert(<span class="string">"audio"</span>.into(), <span class="string">"Run"</span>.into());
 <a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">let </span>c = state_config(<span class="kw-2">&amp;</span>config).unwrap();
 <a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">assert!</span>(!c.runs(PHYSICS));
-<a href=#120 id=120 data-nosnippet>120</a>        <span class="macro">assert!</span>(c.runs(AUDIO));
+<a href=#120 id=120 data-nosnippet>120</a>        <span class="macro">assert!</span>(c.runs(<span class="string">"audio"</span>));
 <a href=#121 id=121 data-nosnippet>121</a>        <span class="macro">assert!</span>(c.runs(SCRIPTS));
 <a href=#122 id=122 data-nosnippet>122</a>    }
 <a href=#123 id=123 data-nosnippet>123</a>
@@ -216,8 +216,8 @@
 <a href=#140 id=140 data-nosnippet>140</a>    </span><span class="kw">fn </span>register_error(sm: <span class="kw-2">&amp;mut </span>GameStateMachine, script: <span class="kw-2">&amp;</span>str) -&gt; String {
 <a href=#141 id=141 data-nosnippet>141</a>        <span class="kw">let </span>engine = <span class="kw">crate</span>::engine::ScriptEngine::new();
 <a href=#142 id=142 data-nosnippet>142</a>        <span class="kw">let </span><span class="kw-2">mut </span>store = PersistentStore::new();
-<a href=#143 id=143 data-nosnippet>143</a>        <span class="kw">let </span>physics = flint_physics::PhysicsSystem::new();
-<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">let </span>_scope = <span class="kw">crate</span>::context::StateScope::new(<span class="kw-2">&amp;</span>engine.ctx, sm, <span class="kw-2">&amp;mut </span>store, <span class="kw-2">&amp;</span>physics);
+<a href=#143 id=143 data-nosnippet>143</a>        <span class="kw">let </span>resources = flint_core::resources::Resources::new();
+<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">let </span>_scope = <span class="kw">crate</span>::context::StateScope::new(<span class="kw-2">&amp;</span>engine.ctx, sm, <span class="kw-2">&amp;mut </span>store, <span class="kw-2">&amp;</span>resources);
 <a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">match </span>engine.rhai_engine().eval::&lt;()&gt;(script) {
 <a href=#146 id=146 data-nosnippet>146</a>            <span class="prelude-val">Ok</span>(()) =&gt; String::new(),
 <a href=#147 id=147 data-nosnippet>147</a>            <span class="prelude-val">Err</span>(e) =&gt; e.to_string(),

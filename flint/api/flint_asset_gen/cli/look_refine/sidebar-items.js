@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MIN_GAIN","PATIENCE"],"fn":["build_agent","default_out","flags","key_catalogue","parse_candidates","point","refine_look","refined_look_toml","run"],"struct":["Ask","Candidate","ClaudeLooks","Edit","Options","RefineArgs","RefineLog","Tried","TuneWalker"],"trait":["LookAgent"]};

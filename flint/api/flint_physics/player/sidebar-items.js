@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["NAV","PACKAGE_NAME","PHYSICS","PHYSICS_2D","PHYSICS_DEBUG_PANEL","VIEW"],"static":["PACKAGE"],"struct":["BodyPush","Colliders","PhysicsDebugPanel","PhysicsPackage","PhysicsSubsystem","SetGravity"]};

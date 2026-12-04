@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["HDR_WORDS","KNEE","MAX_HEADROOM","OUTPUT_WGSL","OVERLAY_FORMAT","PQ_REFERENCE_WHITE_NITS","SCRGB_UNIT_NITS","STAGE_FORMAT","UNKNOWN_HEADROOM"],"enum":["Encoding","HdrWish"],"fn":["aces","choose_output"],"struct":["HdrOutput","HdrSpec","HdrTone","OutputChoice"]};

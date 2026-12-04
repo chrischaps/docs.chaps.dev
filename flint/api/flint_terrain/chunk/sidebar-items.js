@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["generate_chunk"],"struct":["TerrainChunk"]};
+window.SIDEBAR_ITEMS = {"constant":["LOD_STEPS"],"fn":["chunk_levels","chunk_levels_beside","generate_chunk","generate_tile_chunk"],"struct":["ChunkLevels","TerrainChunk"]};

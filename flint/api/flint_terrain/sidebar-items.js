@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["bake","brush","chunk","grass_config","ground","heightmap","procgen","spec","splatgen","terrain"]};
+window.SIDEBAR_ITEMS = {"constant":["PACKAGE_NAME"],"mod":["bake","brush","chunk","cli","far","heightmap","player","procgen","render","scatter","scene","source","spec","splatgen","stand_in","stream","terrain","tile"],"struct":["GroundField","HeightGrid","Heightmap","SceneGround","TerrainChunk","TerrainLiveFields"]};

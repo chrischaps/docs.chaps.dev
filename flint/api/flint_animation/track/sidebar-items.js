@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["make_rotation_track_continuous","slerp"],"struct":["Key","Quat","Stepped","Track"],"trait":["TrackValue"]};

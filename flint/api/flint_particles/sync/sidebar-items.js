@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BUDGET"],"enum":["EffectSource","InstanceKey"],"fn":["decompose","fingerprint_table","fnv1a","mix_seed"],"struct":["EffectInstance","ParticleDrawData","ParticleSync"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BUDGET","PREWARM_DT"],"enum":["EffectSource","InstanceKey"],"fn":["decompose","fingerprint_table","fnv1a","mix_seed","prewarm_plan","prewarm_value"],"struct":["EffectInstance","ParticleSync"]};

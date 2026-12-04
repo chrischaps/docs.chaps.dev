@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_PALETTE","ORDER","PACKAGE_NAME","TABLE_SLOTS"],"fn":["block_pixels","shader"],"mod":["player"],"static":["STYLE"]};

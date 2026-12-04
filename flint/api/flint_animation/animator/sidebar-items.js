@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BLEND_SECONDS","LAYER_MODES"],"fn":["component","edit_layer","layer","layers","publish","write"],"struct":["Animator","AnimatorWrite","LayerEdit"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_BLEND_SECONDS","LAYER_MODES"],"fn":["component","edit_layer","has_animator","layer","layers","publish","write"],"struct":["Animator","AnimatorWrite","LayerEdit"]};

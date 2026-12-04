@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["builtin_names","did_you_mean","find","find_in","list","list_checked","list_checked_in","list_in","merge","overlay","resolve","resolve_in","resolve_read","resolve_scene","resolve_scene_in"],"struct":["Look"]};
+window.SIDEBAR_ITEMS = {"fn":["add_package_look","builtin_names","did_you_mean","find","find_in","leave_out_package_looks","list","list_checked","list_checked_in","list_in","merge","missing_look","note_missing_look","overlay","resolve","resolve_in","resolve_read","resolve_scene","resolve_scene_in"],"struct":["Look"]};

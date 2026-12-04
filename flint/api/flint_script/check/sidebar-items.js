@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["RHAI_KEYWORDS"],"fn":["package_signatures"],"struct":["Api","Checked","Checker","ScriptFile"]};
+window.SIDEBAR_ITEMS = {"constant":["RHAI_KEYWORDS"],"enum":["NameKind"],"fn":["package_signatures"],"struct":["Api","Checked","Checker","Named","ScriptFile"]};

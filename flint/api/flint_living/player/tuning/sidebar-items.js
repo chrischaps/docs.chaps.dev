@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ScriptTune"],"fn":["boil_problem","clear_species","find_preset","replace_species","scene_says","tune_boil","tune_field","tune_global","tune_props","tune_species"],"mod":["panel"],"struct":["AtLoad","KnobRead","LivingTune","LivingView","Unsaved"]};

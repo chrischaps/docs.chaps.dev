@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["SCHEMA_VERSION"],"mod":["analysis","clock_bridge","clocked","components","conductor","event_script","latency","manifest","mixer","offline","probe","scheduler","session","status","tempo","validate"]};
+window.SIDEBAR_ITEMS = {"constant":["SCHEMA_VERSION"],"mod":["analysis","cli","clock_bridge","clocked","components","conductor","event_script","latency","manifest","mixer","offline","player","probe","scheduler","session","status","tempo","validate"]};

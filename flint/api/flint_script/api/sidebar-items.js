@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["dynamic_to_toml","map_to_toml","register_all","toml_to_dynamic"],"mod":["builder","registry"]};
+window.SIDEBAR_ITEMS = {"fn":["dynamic_to_toml","map_to_toml","mode_and_mask","register_all","toml_to_dynamic"],"mod":["builder","registry"]};

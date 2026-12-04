@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["MadeShape","MadeTriangles","ShapeMaker","SurfaceGrid","SurfaceMesh","Surfaces","Triangles"]};

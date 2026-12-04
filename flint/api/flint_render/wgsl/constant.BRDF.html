@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="GGX, Smith, Schlick, `attenuation`, the spot cone, `evaluate_light`."><title>BRDF in flint_render::wgsl - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_render" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc constant"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">BRDF</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><div id="rustdoc-modnav"><h2><a href="index.html">In flint_<wbr>render::<wbr>wgsl</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a>::<wbr><a href="index.html">wgsl</a></div><h1>Constant <span class="constant">BRDF</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/wgsl.rs.html#31">Source</a> </span></div><pre class="rust item-decl"><code>pub const BRDF: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a> = &quot;// The one Cook-Torrance BRDF (metallic-roughness) every lit surface shades\r\n// with (#738): meshes, skinned meshes and terrain. Needs `light_bindings.wgsl`\r\n// (the sheen tint rides `lights`).\r\n\r\nconst PI: f32 = 3.14159265359;\r\n\r\n// GGX/Trowbridge-Reitz Normal Distribution Function\r\nfn distribution_ggx(n_dot_h: f32, roughness: f32) -&gt; f32 {\r\n    let a = roughness * roughness;\r\n    let a2 = a * a;\r\n    let denom_term = n_dot_h * n_dot_h * (a2 - 1.0) + 1.0;\r\n    return a2 / (PI * denom_term * denom_term);\r\n}\r\n\r\n// Smith-Schlick Geometry function (single direction)\r\nfn geometry_schlick(n_dot_v: f32, roughness: f32) -&gt; f32 {\r\n    let r = roughness + 1.0;\r\n    let k = (r * r) / 8.0;\r\n    return n_dot_v / (n_dot_v * (1.0 - k) + k);\r\n}\r\n\r\n// Smith\&#39;s method combining both view and light directions\r\nfn geometry_smith(n_dot_v: f32, n_dot_l: f32, roughness: f32) -&gt; f32 {\r\n    return geometry_schlick(n_dot_v, roughness) * geometry_schlick(n_dot_l, roughness);\r\n}\r\n\r\n// Schlick Fresnel approximation\r\nfn fresnel_schlick(cos_theta: f32, f0: vec3&lt;f32&gt;) -&gt; vec3&lt;f32&gt; {\r\n    return f0 + (vec3&lt;f32&gt;(1.0) - f0) * pow(saturate(1.0 - cos_theta), 5.0);\r\n}\r\n\r\n// Smooth distance attenuation with radius falloff\r\nfn attenuation(distance: f32, radius: f32) -&gt; f32 {\r\n    let d2 = distance * distance;\r\n    let r2 = radius * radius;\r\n    let factor = d2 / r2;\r\n    let falloff = saturate(1.0 - factor * factor);\r\n    return falloff * falloff / max(d2, 0.0001);\r\n}\r\n\r\n// Spotlight cone falloff. `light_to_frag` runs from the light to the surface:\r\n// the way the spot shines (#500 was two callers passing it backwards).\r\nfn spot_cone_factor(light_to_frag: vec3&lt;f32&gt;, spot_dir: vec3&lt;f32&gt;, inner_angle: f32, outer_angle: f32) -&gt; f32 {\r\n    let cos_inner = cos(inner_angle);\r\n    let cos_outer = cos(outer_angle);\r\n    let cos_angle = dot(normalize(light_to_frag), normalize(spot_dir));\r\n    return saturate((cos_angle - cos_outer) / max(cos_inner - cos_outer, 0.0001));\r\n}\r\n\r\n// Evaluate a single light using Cook-Torrance BRDF.\r\n// `wrap` softens only the diffuse terminator (wrap-diffuse, a cheap\r\n// subsurface-ish cue for matte materials); specular keeps the true n\u{b7}l.\r\n// `oren` blends the diffuse magnitude from Lambert toward the Fujii\r\n// qualitative Oren-Nayar approximation (sigma = material roughness) \u{2014}\r\n// a flatter, chalkier falloff for rough matte surfaces. The two levers\r\n// are orthogonal: wrap replaces the diffuse n\u{b7}l, Oren-Nayar scales the\r\n// diffuse magnitude computed from the raw geometric angles.\r\n// wrap = 0 and oren = 0 take the original code path exactly.\r\nfn evaluate_light(\r\n    N: vec3&lt;f32&gt;,\r\n    V: vec3&lt;f32&gt;,\r\n    L: vec3&lt;f32&gt;,\r\n    radiance: vec3&lt;f32&gt;,\r\n    albedo: vec3&lt;f32&gt;,\r\n    f0: vec3&lt;f32&gt;,\r\n    metallic: f32,\r\n    roughness: f32,\r\n    n_dot_v: f32,\r\n    wrap: f32,\r\n    oren: f32,\r\n) -&gt; vec3&lt;f32&gt; {\r\n    let H = normalize(V + L);\r\n\r\n    let n_dot_l = max(dot(N, L), 0.0);\r\n    let n_dot_h = max(dot(N, H), 0.0);\r\n    let h_dot_v = max(dot(H, V), 0.0);\r\n\r\n    let D = distribution_ggx(n_dot_h, roughness);\r\n    let G = geometry_smith(n_dot_v, n_dot_l, roughness);\r\n    let F = fresnel_schlick(h_dot_v, f0);\r\n\r\n    let numerator = D * G * F;\r\n    let denominator = 4.0 * n_dot_v * n_dot_l + 0.0001;\r\n    let specular = numerator / denominator;\r\n\r\n    let kS = F;\r\n    let kD = (vec3&lt;f32&gt;(1.0) - kS) * (1.0 - metallic);\r\n\r\n    let sheen_strength = lights.sheen_color_strength.w;\r\n    if (wrap &lt;= 0.0 &amp;&amp; oren &lt;= 0.0 &amp;&amp; sheen_strength &lt;= 0.0) {\r\n        return (kD * albedo / PI + specular) * radiance * n_dot_l;\r\n    }\r\n    // Charlie sheen rim (Estevez &amp; Kulla 2017 NDF, fixed sheen roughness,\r\n    // no visibility term \u{2014} a velvety grazing response, tinted per scene;\r\n    // masked by n\u{b7}l so it reads as rim under each light, not a screen glow).\r\n    var sheen = vec3&lt;f32&gt;(0.0);\r\n    if (sheen_strength &gt; 0.0) {\r\n        let alpha_s = 0.5;\r\n        let sin2h = max(1.0 - n_dot_h * n_dot_h, 1e-4);\r\n        let d_charlie = (2.0 + 1.0 / alpha_s) * pow(sin2h, 0.5 / alpha_s) / (2.0 * PI);\r\n        sheen = lights.sheen_color_strength.rgb * sheen_strength * d_charlie;\r\n    }\r\n    // Wrap replaces the diffuse n\u{b7}l (terminator softening only).\r\n    var n_dot_l_diffuse = n_dot_l;\r\n    if (wrap &gt; 0.0) {\r\n        n_dot_l_diffuse = max((dot(N, L) + wrap) / (1.0 + wrap), 0.0);\r\n    }\r\n    // Fujii\&#39;s energy-conserving qualitative Oren-Nayar; `oren` blends.\r\n    var diffuse_scale = 1.0;\r\n    if (oren &gt; 0.0) {\r\n        let sigma = roughness;\r\n        let fujii_a = 1.0 / (1.0 + (0.5 - 2.0 / (3.0 * PI)) * sigma);\r\n        let fujii_b = sigma * fujii_a;\r\n        let s = dot(L, V) - n_dot_l * n_dot_v;\r\n        let t = select(1.0, max(n_dot_l, n_dot_v), s &gt; 0.0);\r\n        // Clamp s/t to 1: with normal-mapped grazing angles both n\u{b7}l and\r\n        // n\u{b7}v can approach 0 while s stays positive, exploding the ratio\r\n        // into white fireflies (and wrap-diffuse removes the n\u{b7}l damping\r\n        // that would normally hide them). The physical range is [0, 1].\r\n        let s_over_t = clamp(max(s, 0.0) / max(t, 1e-4), 0.0, 1.0);\r\n        diffuse_scale = mix(1.0, fujii_a + fujii_b * s_over_t, oren);\r\n    }\r\n    return (kD * albedo / PI) * diffuse_scale * radiance * n_dot_l_diffuse\r\n        + (specular + sheen) * radiance * n_dot_l;\r\n}\r\n&quot;;</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>GGX, Smith, Schlick, <code>attenuation</code>, the spot cone, <code>evaluate_light</code>.</p>
+</div></details></section></div></main></body></html>

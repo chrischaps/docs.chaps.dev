@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MusicCommands"],"fn":["extensions","judge_rhythm_suites_with","run"],"struct":["PlaySuiteArgs","RenderSuiteArgs","ValidateSuiteArgs"],"trait":["RhythmSuites"]};

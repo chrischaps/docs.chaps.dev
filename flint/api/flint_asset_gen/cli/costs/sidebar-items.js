@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["cost_report","ledger","meter","meter_at","prices","project_root","spent_line"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DebugChoice"],"fn":["choose"],"struct":["DebugView","DebugViews","ShownViews","ViewCx"],"type":["DrawView"]};

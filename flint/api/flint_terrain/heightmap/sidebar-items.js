@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Heightmap"]};
+window.SIDEBAR_ITEMS = {"struct":["Heightmap"],"trait":["HeightmapFiles"]};

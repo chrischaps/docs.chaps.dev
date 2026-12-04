@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The terrain package’s render half (ADR 0141, #1740): the terrain’s pipeline, shader and draw kind, which flint-render held until this move. Behind the crate’s `render` feature, which its `player` and `cli` parts turn on, so a game with `terrain = false` links no terrain pipeline and its renderer names none."><title>flint_terrain::render - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_terrain" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module render</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_terrain/index.html">flint_<wbr>terrain</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module render</a></h2><h3><a href="#modules">Module Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>terrain</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_terrain</a></div><h1>Module <span>render</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_terrain/render/mod.rs.html#1-1382">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The terrain package’s render half (ADR 0141, #1740): the terrain’s
+pipeline, shader and draw kind, which flint-render held until this move.
+Behind the crate’s <code>render</code> feature, which its <code>player</code> and <code>cli</code> parts
+turn on, so a game with <code>terrain = false</code> links no terrain pipeline and
+its renderer names none.</p>
+<p><a href="struct.TerrainFeature.html" title="struct flint_terrain::render::TerrainFeature"><code>TerrainFeature</code></a> is a <code>RenderFeature</code> with one draw kind, <code>Terrain</code> at
+<code>Ground(10)</code>: the rank the core’s terrain layer had, first in the scene
+pass and before the grass, so the pass’s order and every pixel are what
+they were. Its items are one a chunk, in chunk order (<code>Sort::Kept</code>),
+culled by their bounds (<code>Cull::Bounds</code>, the frustum test each pass made
+of a chunk), cast and masked as meshes (<code>Redraw::AsMesh</code>: the core’s
+shadow, style mask and selection passes draw a chunk’s <code>MeshRef</code> through
+their own pipelines, as they drew the chunk), styled and selectable, and
+draw their own lines in the wireframe views (<code>Lines::Own</code>, #1692).</p>
+<p>It has no input: the scene binds it (<a href="../scene/fn.bind_terrain.html" title="fn flint_terrain::scene::bind_terrain"><code>crate::scene::bind_terrain</code></a>, the
+package’s scene binder), and the package’s own parts reach it with
+<code>renderer.feature_mut::&lt;TerrainFeature&gt;()</code> (its material at run time, the
+terrain editor’s uploads). It binds the core’s groups 0 (a chunk’s
+transform) and 2 (the lights) and its own group 1 (the material).</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="impostor/index.html" title="mod flint_terrain::render::impostor">impostor</a></dt><dd>Impostors for distant trees (#1892): a render feature that draws every
+scattered tree of a kind past its handover distance as one card a tree,
+in one instanced draw a kind, with no item and no entity walked.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.TerrainFeature.html" title="struct flint_terrain::render::TerrainFeature">Terrain<wbr>Feature</a></dt><dd>The terrain’s render feature: the bound terrains’ chunks and materials,
+and the pipelines they draw through. A scene’s every terrain (#1888: a
+range’s tiles side by side), each with its own material and maps.</dd><dt><a class="struct" href="struct.TerrainFrameFlags.html" title="struct flint_terrain::render::TerrainFrameFlags">Terrain<wbr>Frame<wbr>Flags</a></dt><dd>The tail of <a href="struct.TerrainUniforms.html" title="struct flint_terrain::render::TerrainUniforms"><code>TerrainUniforms</code></a> a frame writes (byte offset 12): the
+tonemapping flag, the debug view and the chunk grid (#1692).</dd><dt><a class="struct" href="struct.TerrainLayerUniforms.html" title="struct flint_terrain::render::TerrainLayerUniforms">Terrain<wbr>Layer<wbr>Uniforms</a></dt><dd>The four layers’ surfaces (#1823), as the layered stages read them.</dd><dt><a class="struct" href="struct.TerrainUniforms.html" title="struct flint_terrain::render::TerrainUniforms">Terrain<wbr>Uniforms</a></dt><dd>Terrain-specific uniform data (bind group 1, binding 0)</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.TerrainSplat.html" title="enum flint_terrain::render::TerrainSplat">Terrain<wbr>Splat</a></dt><dd>Where a terrain’s splat map comes from (#1697): a file the scene names,
+found by the project’s search, or the pixels a recipe’s bake made.
+Both reach the cache as the same texture (sRGB, one level), so a terrain
+made from its recipe draws as one made from the PNG its bake wrote.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.LAYER_NORMAL.html" title="constant flint_terrain::render::LAYER_NORMAL">LAYER_<wbr>NORMAL</a></dt><dd>A layer’s flag: its normal map is loaded (binding <code>11 + layer</code>).</dd><dt><a class="constant" href="constant.LAYER_TRIPLANAR.html" title="constant flint_terrain::render::LAYER_TRIPLANAR">LAYER_<wbr>TRIPLANAR</a></dt><dd>A layer’s flag: it is sampled from all three world axes.</dd><dt><a class="constant" href="constant.SWITCH_MARGIN.html" title="constant flint_terrain::render::SWITCH_MARGIN">SWITCH_<wbr>MARGIN</a></dt><dd>How far past a switch distance, as a share of <code>lod_distance</code>, a chunk
+keeps the level it was drawn at (#1861): 10 m at the usual 160. The
+pick keeps no memory, so without it a camera sitting on a switch could
+flip a chunk between two levels frame to frame.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.band.html" title="fn flint_terrain::render::band">band</a></dt><dd>The camera distances level <code>level</code> of <code>levels</code> draws at, for a terrain
+whose full level reaches <code>lod_distance</code> (#1822): the full level within
+it, each next one out to twice the last one’s reach, the coarsest to any
+distance. Each switch moves by <a href="constant.SWITCH_MARGIN.html" title="constant flint_terrain::render::SWITCH_MARGIN"><code>SWITCH_MARGIN</code></a> in the favour of the
+level the chunk was <code>held</code> at last frame: out while it was this side’s
+finer level or finer still, in while it was coarser, where it stays
+with no level held. The two bands of a switch read the same distance,
+so exactly one level draws from anywhere.</dd><dt><a class="fn" href="fn.source.html" title="fn flint_terrain::render::source">source</a></dt><dd>The terrain’s module (ADR 0141 section 7): the meshes’ lighting and
+vertex side from the core’s prelude, then <code>terrain_shader.wgsl</code>. The
+same bytes flint-render’s <code>wgsl!</code> made of the same pieces (#1740), so
+the drivers compile what they did.</dd></dl></section></div></main></body></html>

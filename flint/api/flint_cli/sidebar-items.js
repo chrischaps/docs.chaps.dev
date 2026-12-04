@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["run_with"],"mod":["extension"]};
+window.SIDEBAR_ITEMS = {"fn":["run_with","stock"],"mod":["extension"],"trait":["CliExtension"]};

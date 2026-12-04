@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_BONES"],"fn":["find_bone","skin_matrix"],"struct":["MeshSpec","Vertex2d"]};

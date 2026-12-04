@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["batch","calls","config","human_task","job","manifest","provider","providers","registration","semantic","style","time","validate"]};
+window.SIDEBAR_ITEMS = {"mod":["batch","calls","cli","config","human_task","job","manifest","provider","providers","registration","semantic","style","time","validate"]};

@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The procgen package’s part of the player (#1557): what flint-player did behind its `procgen` feature, built against the Package API (`flint-package`) instead, so the player names none of it."><title>flint_procgen::player - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_procgen" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module player</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_procgen/index.html">flint_<wbr>procgen</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module player</a></h2><h3><a href="#modules">Module Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#statics" title="Statics">Statics</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>procgen</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_procgen</a></div><h1>Module <span>player</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_procgen/player/mod.rs.html#1-118">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The procgen package’s part of the player (#1557): what flint-player
+did behind its <code>procgen</code> feature, built against the Package API
+(<code>flint-package</code>) instead, so the player names none of it.</p>
+<ul>
+<li><a href="static.PACKAGE.html" title="static flint_procgen::player::PACKAGE"><code>PACKAGE</code></a>: what a launcher lists. It puts the run’s
+<a href="../resolver/struct.ProcGenResolver.html" title="struct flint_procgen::resolver::ProcGenResolver"><code>ProcGenResolver</code></a> in the resources and
+registers the <a href="../../flint_package/assets/trait.AssetMaker.html" title="trait flint_package::assets::AssetMaker"><code>AssetMaker</code></a> the
+kernel calls at a scene’s load, for spawned entities, each frame and
+at a teardown, and the <a href="struct.LoadSteps.html" title="struct flint_procgen::player::LoadSteps"><code>LoadSteps</code></a> point another package’s load
+step goes in (living’s props).</li>
+<li><a href="trait.AssetSink.html" title="trait flint_procgen::player::AssetSink"><code>AssetSink</code></a>, <a href="struct.GpuSink.html" title="struct flint_procgen::player::GpuSink"><code>GpuSink</code></a>, the resolution order (catalog &gt; procgen &gt;
+file &gt; placeholder) and the upload of what a generator made.</li>
+<li><a href="fn.resolver.html" title="fn flint_procgen::player::resolver"><code>resolver</code></a> / <a href="fn.resolver_mut.html" title="fn flint_procgen::player::resolver_mut"><code>resolver_mut</code></a> / <a href="fn.generators_mut.html" title="fn flint_procgen::player::generators_mut"><code>generators_mut</code></a>: the run’s
+resolver in a context’s resources, for living’s code and a game’s
+generators (ADR 0119).</li>
+</ul>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="recorder/index.html" title="mod flint_procgen::player::recorder">recorder</a></dt><dd>A sink that writes down what it was asked, in order, for tests of the
+code that feeds a sink: procgen’s own resolution order, and the living
+props’ load in the player, which hands their lineages to the same sink.
+No renderer stands behind it.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.AssetRequest.html" title="struct flint_procgen::player::AssetRequest">Asset<wbr>Request</a></dt><dd>One asset name the scene asks for, with somewhere to stand for queue priority.</dd><dt><a class="struct" href="struct.GpuSink.html" title="struct flint_procgen::player::GpuSink">GpuSink</a></dt><dd><a href="trait.AssetSink.html" title="trait flint_procgen::player::AssetSink"><code>AssetSink</code></a> over the scene renderer.</dd><dt><a class="struct" href="struct.LoadCtx.html" title="struct flint_procgen::player::LoadCtx">LoadCtx</a></dt><dd>What a <a href="type.LoadStep.html" title="type flint_procgen::player::LoadStep"><code>LoadStep</code></a> is lent. The resolver is in <code>resources</code>, beside what
+the step’s package keeps there.</dd><dt><a class="struct" href="struct.LoadSteps.html" title="struct flint_procgen::player::LoadSteps">Load<wbr>Steps</a></dt><dd>The steps of a scene’s load, in the order they were added.</dd><dt><a class="struct" href="struct.Procgen.html" title="struct flint_procgen::player::Procgen">Procgen</a></dt><dd>The procgen package, as a launcher lists it.</dd><dt><a class="struct" href="struct.Recording.html" title="struct flint_procgen::player::Recording">Recording</a></dt><dd>An <a href="trait.AssetSink.html" title="trait flint_procgen::player::AssetSink"><code>AssetSink</code></a> that keeps the triangles of each mesh it passes on for
+the colliders that name it (#1222), and forgets a name a placeholder or
+a file takes: the kernel’s <a href="../../flint_package/assets/trait.MadeMeshes.html" title="trait flint_package::assets::MadeMeshes"><code>MadeMeshes</code></a>.</dd><dt><a class="struct" href="struct.TrianglesOnly.html" title="struct flint_procgen::player::TrianglesOnly">Triangles<wbr>Only</a></dt><dd><a href="trait.AssetSink.html" title="trait flint_procgen::player::AssetSink"><code>AssetSink</code></a> for a scene nothing draws (#1769): it uploads nothing, so
+under <a href="struct.Recording.html" title="struct flint_procgen::player::Recording"><code>Recording</code></a> only the triangles of what a spec made are kept.
+The file loader’s search still says whether a failed spec has a file to
+fall back to, which physics then reads for itself.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Outcome.html" title="enum flint_procgen::player::Outcome">Outcome</a></dt><dd>What became of one request.</dd><dt><a class="enum" href="enum.ProcGenMode.html" title="enum flint_procgen::player::ProcGenMode">Proc<wbr>GenMode</a></dt><dd>When a scene’s procgen assets are made: the kernel’s
+<a href="enum.ProcGenMode.html" title="enum flint_procgen::player::ProcGenMode"><code>MakeMode</code></a>, the player’s
+<code>LaunchOptions::procgen_mode</code>.
+When a scene’s made assets are made (<code>LaunchOptions::procgen_mode</code>).</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.PLACEHOLDER_RGBA.html" title="constant flint_procgen::player::PLACEHOLDER_RGBA">PLACEHOLDER_<wbr>RGBA</a></dt><dd>The magenta of “this asset is missing or still coming”, in linear RGB.</dd><dt><a class="constant" href="constant.PLACEHOLDER_TEXEL.html" title="constant flint_procgen::player::PLACEHOLDER_TEXEL">PLACEHOLDER_<wbr>TEXEL</a></dt><dd>The 1x1 placeholder texel (sRGB bytes).</dd></dl><h2 id="statics" class="section-header">Statics<a href="#statics" class="anchor">§</a></h2><dl class="item-table"><dt><a class="static" href="static.PACKAGE.html" title="static flint_procgen::player::PACKAGE">PACKAGE</a></dt><dd>What the player’s launcher lists for the procgen package.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.AssetSink.html" title="trait flint_procgen::player::AssetSink">Asset<wbr>Sink</a></dt><dd>Where the resolved assets go. The player’s is <a href="struct.GpuSink.html" title="struct flint_procgen::player::GpuSink"><code>GpuSink</code></a>.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.apply_completed.html" title="fn flint_procgen::player::apply_completed">apply_<wbr>completed</a></dt><dd>Swap queued assets in over their placeholders as they finish.</dd><dt><a class="fn" href="fn.apply_failures.html" title="fn flint_procgen::player::apply_failures">apply_<wbr>failures</a></dt><dd>Queued assets that failed: load the file in place of the placeholder,
+or keep the placeholder when there is none.</dd><dt><a class="fn" href="fn.collect_requests.html" title="fn flint_procgen::player::collect_requests">collect_<wbr>requests</a></dt><dd>The names in <code>world</code> that procgen should provide: those with a spec, not
+in the catalog (<code>config.overrides</code>), and (for models) not already uploaded.
+Each (name, kind) once, at the first entity that asks.</dd><dt><a class="fn" href="fn.collect_requests_of.html" title="fn flint_procgen::player::collect_requests_of">collect_<wbr>requests_<wbr>of</a></dt><dd><a href="fn.collect_requests.html" title="fn flint_procgen::player::collect_requests"><code>collect_requests</code></a> for the entities <code>ids</code> alone: a chunk’s, or a
+script’s spawns (#1107).</dd><dt><a class="fn" href="fn.collider_requests.html" title="fn flint_procgen::player::collider_requests">collider_<wbr>requests</a></dt><dd>The names the <code>mesh</code> and <code>convex</code> colliders of <code>ids</code> take their
+triangles from (<code>None</code>: every entity), for a scene no renderer binds
+(#1769): each collider’s <code>collider.model</code>, else its entity’s
+<code>model.asset</code> (physics’ own rule, <code>collider_mesh_requests</code>), when a spec
+makes it, the catalog doesn’t name it and no triangles of it are made
+yet. A runtime model with no <code>collider.model</code> is a game’s upload, never
+a spec’s. Each name once, at the first entity that asks.</dd><dt><a class="fn" href="fn.discover_specs.html" title="fn flint_procgen::player::discover_specs">discover_<wbr>specs</a></dt><dd>Index the specs the scene can see into <code>resolver</code>: every
+<code>*.procgen.toml</code> the project’s one search lists (<code>AssetKind::Specs</code>:
+<code>specs/</code> and <code>models/</code>, with their subfolders, beside the scene, in each
+directory above it up to the project root, then in the engine), each
+under its <code>[meta] name</code>, the nearest of a name winning.</dd><dt><a class="fn" href="fn.disk_config.html" title="fn flint_procgen::player::disk_config">disk_<wbr>config</a></dt><dd>Where the disk tier goes for a scene in <code>scene_dir</code> (#181):
+<code>FLINT_PROCGEN_CACHE=&lt;dir&gt;</code> if set (<code>0</code>, <code>off</code>, <code>false</code>, <code>no</code>: no disk
+tier), else <code>.flint/procgen-cache/</code> at the scene’s project root
+(<code>Project::root_for</code>, ADR 0114), so every scene of a project shares one
+cache and the <code>.flint/</code> it makes marks the root that was already in use.</dd><dt><a class="fn" href="fn.generators_mut.html" title="fn flint_procgen::player::generators_mut">generators_<wbr>mut</a></dt><dd>The generators the run’s specs are made by, for a game to add its own
+to (ADR 0119): <code>None</code> in a run without the procgen package.</dd><dt><a class="fn" href="fn.image_set_name.html" title="fn flint_procgen::player::image_set_name">image_<wbr>set_<wbr>name</a></dt><dd>The texture name each map of an image set goes under: the first (the
+colour) under the spec’s own name, the rest as <code>&lt;name&gt;_&lt;map&gt;</code>, which is
+how the material path finds companion maps.</dd><dt><a class="fn" href="fn.import_of.html" title="fn flint_procgen::player::import_of">import_<wbr>of</a></dt><dd>A rig’s rest mesh as a model import, split by sub-mesh, so a procgen skeleton
+goes up the same path as a skinned GLB. Each part keeps only the vertices it
+uses, not the whole shared buffer: a tree has six parts.</dd><dt><a class="fn" href="fn.resolve.html" title="fn flint_procgen::player::resolve">resolve</a></dt><dd>Resolve each request through procgen, falling through to the file and
+then to a placeholder. Returns each request’s outcome, in order.</dd><dt><a class="fn" href="fn.resolver.html" title="fn flint_procgen::player::resolver">resolver</a></dt><dd>The run’s procgen resolver, which the package’s registration puts in.</dd><dt><a class="fn" href="fn.resolver_mut.html" title="fn flint_procgen::player::resolver_mut">resolver_<wbr>mut</a></dt><dd><a href="fn.resolver.html" title="fn flint_procgen::player::resolver"><code>resolver</code></a>, to change.</dd><dt><a class="fn" href="fn.upload_output.html" title="fn flint_procgen::player::upload_output">upload_<wbr>output</a></dt><dd>Upload one generator output under <code>name</code>, or say why it can’t be drawn.</dd><dt><a class="fn" href="fn.use_disk.html" title="fn flint_procgen::player::use_disk">use_<wbr>disk</a></dt><dd>Give the resolver a disk tier (#181): rebuilt around it, its generators
+moved across (built-ins and a game’s alike, #195). Never rebuild it with
+<code>with_config</code>, which drops a game’s generators.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.LoadStep.html" title="type flint_procgen::player::LoadStep">Load<wbr>Step</a></dt><dd>A step another package adds to a scene’s procgen load, run after the
+scene’s specs are found and before its names are made: living’s props,
+which take their <code>living_prop</code> entities’ names off the plain path
+(ADR 0137 section 4, “procgen’s resolve steps”). Added at registration:
+<code>registry.point_mut::&lt;LoadSteps&gt;()</code>.</dd></dl></section></div></main></body></html>

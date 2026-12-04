@@ -1,0 +1,1133 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `packages\terrain\crates\flint-terrain\src\far.rs`."><title>far.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_terrain" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_terrain/</div>far.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-4"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! A far ring (#1890): the mountains past the playable ground, seen and
+<a href=#2 id=2 data-nosnippet>2</a>//! never touched.
+<a href=#3 id=3 data-nosnippet>3</a>//!
+<a href=#4 id=4 data-nosnippet>4</a>//! A terrain whose component says `far = true` is made from its recipe as
+<a href=#5 id=5 data-nosnippet>5</a>//! any other, but it is drawn as **one mesh**, and it is nobody's ground: no
+<a href=#6 id=6 data-nosnippet>6</a>//! collider, no `SceneGround` tile (so no `terrain_height`, no grass), no
+<a href=#7 id=7 data-nosnippet>7</a>//! scatter, and it casts no shadow. What it has to do is be seen, out to the
+<a href=#8 id=8 data-nosnippet>8</a>//! horizon, at one draw's cost.
+<a href=#9 id=9 data-nosnippet>9</a>//!
+<a href=#10 id=10 data-nosnippet>10</a>//! **Coarser with distance.** The ring is cut into chunks of
+<a href=#11 id=11 data-nosnippet>11</a>//! `chunk_resolution` quads, as a terrain is, and each chunk takes one step
+<a href=#12 id=12 data-nosnippet>12</a>//! through its samples for good, by how far it lies from the playable
+<a href=#13 id=13 data-nosnippet>13</a>//! ground ([`Footprint`]): every sample within `lod_distance`, every second
+<a href=#14 id=14 data-nosnippet>14</a>//! to twice that, every fourth to four times, every eighth past it, so a
+<a href=#15 id=15 data-nosnippet>15</a>//! cell covers about the same share of the screen near and far. Where two
+<a href=#16 id=16 data-nosnippet>16</a>//! steps meet, each side hangs a skirt as deep as the slit can open
+<a href=#17 id=17 data-nosnippet>17</a>//! ([`chunk.rs`](crate::chunk)'s rule, #1822). The camera never leaves the
+<a href=#18 id=18 data-nosnippet>18</a>//! playable ground, so the steps can be fixed at the load.
+<a href=#19 id=19 data-nosnippet>19</a>//!
+<a href=#20 id=20 data-nosnippet>20</a>//! **A hole where the playable ground is.** Every cell of the ring over the
+<a href=#21 id=21 data-nosnippet>21</a>//! [`Footprint`] is left out, so the two never draw over each other and
+<a href=#22 id=22 data-nosnippet>22</a>//! nothing fights in depth. The ring's inner edge then stands half a cell
+<a href=#23 id=23 data-nosnippet>23</a>//! to a cell and a half outside the footprint, and a strip stitches it to
+<a href=#24 id=24 data-nosnippet>24</a>//! the playable ground's own border vertices, at their heights, so the two
+<a href=#25 id=25 data-nosnippet>25</a>//! surfaces meet at one line with no slit.
+<a href=#26 id=26 data-nosnippet>26</a>//!
+<a href=#27 id=27 data-nosnippet>27</a>//! **Its heights lean on the border.** Near the playable ground the ring
+<a href=#28 id=28 data-nosnippet>28</a>//! takes the height of the border's nearest point, and it rises (or falls)
+<a href=#29 id=29 data-nosnippet>29</a>//! to its own recipe's heights over `far_blend` metres, eased by a
+<a href=#30 id=30 data-nosnippet>30</a>//! smoothstep: the playable ground's ridges run on into the ring, and the
+<a href=#31 id=31 data-nosnippet>31</a>//! ring's mountains stand up behind them.
+<a href=#32 id=32 data-nosnippet>32</a>
+<a href=#33 id=33 data-nosnippet>33</a></span><span class="kw">use </span><span class="kw">crate</span>::heightmap::Heightmap;
+<a href=#34 id=34 data-nosnippet>34</a><span class="kw">use </span><span class="kw">crate</span>::terrain::TerrainConfig;
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span>flint_geometry::ground::SceneGround;
+<a href=#36 id=36 data-nosnippet>36</a><span class="kw">use </span>flint_geometry::terrain_chunk::TerrainChunk;
+<a href=#37 id=37 data-nosnippet>37</a>
+<a href=#38 id=38 data-nosnippet>38</a><span class="doccomment">/// The steps a far ring's chunks take through its samples, nearest first.
+<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">pub const </span>FAR_STEPS: [u32; <span class="number">4</span>] = [<span class="number">1</span>, <span class="number">2</span>, <span class="number">4</span>, <span class="number">8</span>];
+<a href=#40 id=40 data-nosnippet>40</a>
+<a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// How far the ring's heights take to rise from the playable ground's
+<a href=#42 id=42 data-nosnippet>42</a>/// border to their own, when the component says nothing (metres).
+<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">pub const </span>DEFAULT_BLEND: f32 = <span class="number">1000.0</span>;
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a><span class="doccomment">/// What a terrain's component says about being a far ring: `far = true`,
+<a href=#46 id=46 data-nosnippet>46</a>/// and `far_blend`. `None` for a terrain that is ground.
+<a href=#47 id=47 data-nosnippet>47</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq)]
+<a href=#48 id=48 data-nosnippet>48</a></span><span class="kw">pub struct </span>FarRing {
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="doccomment">/// Metres from the playable ground's border over which the ring's
+<a href=#50 id=50 data-nosnippet>50</a>    /// heights rise from the border's to the recipe's.
+<a href=#51 id=51 data-nosnippet>51</a>    </span><span class="kw">pub </span>blend: f32,
+<a href=#52 id=52 data-nosnippet>52</a>}
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a><span class="kw">impl </span>FarRing {
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// Read from a `terrain` component: `Some` when it says `far = true`.
+<a href=#56 id=56 data-nosnippet>56</a>    </span><span class="kw">pub fn </span>of(view: <span class="kw-2">&amp;</span>flint_ecs::ComponentView&lt;<span class="lifetime">'_</span>&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>&gt; {
+<a href=#57 id=57 data-nosnippet>57</a>        view.bool(<span class="string">"far"</span>, <span class="bool-val">false</span>).then(|| <span class="self">Self </span>{
+<a href=#58 id=58 data-nosnippet>58</a>            blend: view.f32(<span class="string">"far_blend"</span>, DEFAULT_BLEND).max(<span class="number">0.0</span>),
+<a href=#59 id=59 data-nosnippet>59</a>        })
+<a href=#60 id=60 data-nosnippet>60</a>    }
+<a href=#61 id=61 data-nosnippet>61</a>}
+<a href=#62 id=62 data-nosnippet>62</a>
+<a href=#63 id=63 data-nosnippet>63</a><span class="doccomment">/// Where the playable ground lies, in world x and z: the box around every
+<a href=#64 id=64 data-nosnippet>64</a>/// tile of the scene's ground. The far ring leaves a hole over it.
+<a href=#65 id=65 data-nosnippet>65</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq)]
+<a href=#66 id=66 data-nosnippet>66</a></span><span class="kw">pub struct </span>Footprint {
+<a href=#67 id=67 data-nosnippet>67</a>    <span class="kw">pub </span>min: [f32; <span class="number">2</span>],
+<a href=#68 id=68 data-nosnippet>68</a>    <span class="kw">pub </span>max: [f32; <span class="number">2</span>],
+<a href=#69 id=69 data-nosnippet>69</a>}
+<a href=#70 id=70 data-nosnippet>70</a>
+<a href=#71 id=71 data-nosnippet>71</a><span class="kw">impl </span>Footprint {
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// The box around every tile of `ground`.
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub fn </span>of(ground: <span class="kw-2">&amp;</span>SceneGround) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>&gt; {
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">let </span><span class="kw-2">mut </span>tiles = ground.tiles.iter();
+<a href=#75 id=75 data-nosnippet>75</a>        <span class="kw">let </span>first = tiles.next()<span class="question-mark">?</span>;
+<a href=#76 id=76 data-nosnippet>76</a>        <span class="kw">let </span>corner = |t: <span class="kw-2">&amp;</span>flint_geometry::ground::GroundTile| {
+<a href=#77 id=77 data-nosnippet>77</a>            (
+<a href=#78 id=78 data-nosnippet>78</a>                [t.origin[<span class="number">0</span>], t.origin[<span class="number">2</span>]],
+<a href=#79 id=79 data-nosnippet>79</a>                [t.origin[<span class="number">0</span>] + t.size[<span class="number">0</span>], t.origin[<span class="number">2</span>] + t.size[<span class="number">1</span>]],
+<a href=#80 id=80 data-nosnippet>80</a>            )
+<a href=#81 id=81 data-nosnippet>81</a>        };
+<a href=#82 id=82 data-nosnippet>82</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>min, <span class="kw-2">mut </span>max) = corner(first);
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="kw">for </span>(lo, hi) <span class="kw">in </span>tiles.map(|t| corner(t)) {
+<a href=#84 id=84 data-nosnippet>84</a>            min = [min[<span class="number">0</span>].min(lo[<span class="number">0</span>]), min[<span class="number">1</span>].min(lo[<span class="number">1</span>])];
+<a href=#85 id=85 data-nosnippet>85</a>            max = [max[<span class="number">0</span>].max(hi[<span class="number">0</span>]), max[<span class="number">1</span>].max(hi[<span class="number">1</span>])];
+<a href=#86 id=86 data-nosnippet>86</a>        }
+<a href=#87 id=87 data-nosnippet>87</a>        <span class="prelude-val">Some</span>(<span class="self">Self </span>{ min, max })
+<a href=#88 id=88 data-nosnippet>88</a>    }
+<a href=#89 id=89 data-nosnippet>89</a>
+<a href=#90 id=90 data-nosnippet>90</a>    <span class="doccomment">/// How far world (x, z) is from the box: 0 inside it.
+<a href=#91 id=91 data-nosnippet>91</a>    </span><span class="kw">pub fn </span>distance(<span class="kw-2">&amp;</span><span class="self">self</span>, x: f32, z: f32) -&gt; f32 {
+<a href=#92 id=92 data-nosnippet>92</a>        <span class="kw">let </span>dx = (<span class="self">self</span>.min[<span class="number">0</span>] - x).max(x - <span class="self">self</span>.max[<span class="number">0</span>]).max(<span class="number">0.0</span>);
+<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">let </span>dz = (<span class="self">self</span>.min[<span class="number">1</span>] - z).max(z - <span class="self">self</span>.max[<span class="number">1</span>]).max(<span class="number">0.0</span>);
+<a href=#94 id=94 data-nosnippet>94</a>        dx.hypot(dz)
+<a href=#95 id=95 data-nosnippet>95</a>    }
+<a href=#96 id=96 data-nosnippet>96</a>
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="doccomment">/// The box's nearest point to world (x, z).
+<a href=#98 id=98 data-nosnippet>98</a>    </span><span class="kw">pub fn </span>nearest(<span class="kw-2">&amp;</span><span class="self">self</span>, x: f32, z: f32) -&gt; (f32, f32) {
+<a href=#99 id=99 data-nosnippet>99</a>        (
+<a href=#100 id=100 data-nosnippet>100</a>            x.clamp(<span class="self">self</span>.min[<span class="number">0</span>], <span class="self">self</span>.max[<span class="number">0</span>]),
+<a href=#101 id=101 data-nosnippet>101</a>            z.clamp(<span class="self">self</span>.min[<span class="number">1</span>], <span class="self">self</span>.max[<span class="number">1</span>]),
+<a href=#102 id=102 data-nosnippet>102</a>        )
+<a href=#103 id=103 data-nosnippet>103</a>    }
+<a href=#104 id=104 data-nosnippet>104</a>
+<a href=#105 id=105 data-nosnippet>105</a>    <span class="doccomment">/// How far the box `[lo, hi]` (world x, z) is from this one: 0 when
+<a href=#106 id=106 data-nosnippet>106</a>    /// they touch.
+<a href=#107 id=107 data-nosnippet>107</a>    </span><span class="kw">fn </span>distance_to_box(<span class="kw-2">&amp;</span><span class="self">self</span>, lo: [f32; <span class="number">2</span>], hi: [f32; <span class="number">2</span>]) -&gt; f32 {
+<a href=#108 id=108 data-nosnippet>108</a>        <span class="kw">let </span>dx = (<span class="self">self</span>.min[<span class="number">0</span>] - hi[<span class="number">0</span>]).max(lo[<span class="number">0</span>] - <span class="self">self</span>.max[<span class="number">0</span>]).max(<span class="number">0.0</span>);
+<a href=#109 id=109 data-nosnippet>109</a>        <span class="kw">let </span>dz = (<span class="self">self</span>.min[<span class="number">1</span>] - hi[<span class="number">1</span>]).max(lo[<span class="number">1</span>] - <span class="self">self</span>.max[<span class="number">1</span>]).max(<span class="number">0.0</span>);
+<a href=#110 id=110 data-nosnippet>110</a>        dx.hypot(dz)
+<a href=#111 id=111 data-nosnippet>111</a>    }
+<a href=#112 id=112 data-nosnippet>112</a>}
+<a href=#113 id=113 data-nosnippet>113</a>
+<a href=#114 id=114 data-nosnippet>114</a><span class="doccomment">/// A far ring's mesh, and what it is made of.
+<a href=#115 id=115 data-nosnippet>115</a></span><span class="kw">pub struct </span>FarMesh {
+<a href=#116 id=116 data-nosnippet>116</a>    <span class="doccomment">/// The whole ring as one chunk: one draw.
+<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="kw">pub </span>chunk: TerrainChunk,
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// How many chunks took each of [`FAR_STEPS`].
+<a href=#119 id=119 data-nosnippet>119</a>    </span><span class="kw">pub </span>chunks_at: [usize; <span class="number">4</span>],
+<a href=#120 id=120 data-nosnippet>120</a>    <span class="doccomment">/// Triangles in all, skirts and the stitch included.
+<a href=#121 id=121 data-nosnippet>121</a>    </span><span class="kw">pub </span>triangles: usize,
+<a href=#122 id=122 data-nosnippet>122</a>    <span class="doccomment">/// Triangles a full-resolution ring would have had, with no hole.
+<a href=#123 id=123 data-nosnippet>123</a>    </span><span class="kw">pub </span>full_triangles: usize,
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="doccomment">/// The stitch's triangles, between the ring's inner edge and the
+<a href=#125 id=125 data-nosnippet>125</a>    /// playable ground's border.
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">pub </span>stitched: usize,
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="doccomment">/// Where the ring's hole is, in its cells: `[x0, x1) x [z0, z1)`; empty
+<a href=#128 id=128 data-nosnippet>128</a>    /// with no playable ground under it.
+<a href=#129 id=129 data-nosnippet>129</a>    </span><span class="kw">pub </span>hole: [usize; <span class="number">4</span>],
+<a href=#130 id=130 data-nosnippet>130</a>}
+<a href=#131 id=131 data-nosnippet>131</a>
+<a href=#132 id=132 data-nosnippet>132</a><span class="doccomment">/// The ring's mesh (what the module's doc says): `heightmap` drawn as
+<a href=#133 id=133 data-nosnippet>133</a>/// `config` sizes it, its first corner at world `origin`, around the
+<a href=#134 id=134 data-nosnippet>134</a>/// playable `near` ground (`None`: a ring with no hole, every step measured
+<a href=#135 id=135 data-nosnippet>135</a>/// from its own middle).
+<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">pub fn </span>far_mesh(
+<a href=#137 id=137 data-nosnippet>137</a>    heightmap: <span class="kw-2">&amp;</span>Heightmap,
+<a href=#138 id=138 data-nosnippet>138</a>    config: <span class="kw-2">&amp;</span>TerrainConfig,
+<a href=#139 id=139 data-nosnippet>139</a>    origin: [f32; <span class="number">3</span>],
+<a href=#140 id=140 data-nosnippet>140</a>    near: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>SceneGround&gt;,
+<a href=#141 id=141 data-nosnippet>141</a>    ring: FarRing,
+<a href=#142 id=142 data-nosnippet>142</a>) -&gt; FarMesh {
+<a href=#143 id=143 data-nosnippet>143</a>    <span class="macro">flint_core::scope!</span>(<span class="string">"terrain::far_mesh"</span>);
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">let </span>(nx, nz) = (heightmap.width <span class="kw">as </span>usize, heightmap.depth <span class="kw">as </span>usize);
+<a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span>(cells_x, cells_z) = (nx.saturating_sub(<span class="number">1</span>).max(<span class="number">1</span>), nz.saturating_sub(<span class="number">1</span>).max(<span class="number">1</span>));
+<a href=#146 id=146 data-nosnippet>146</a>    <span class="kw">let </span>(dx, dz) = (config.width / cells_x <span class="kw">as </span>f32, config.depth / cells_z <span class="kw">as </span>f32);
+<a href=#147 id=147 data-nosnippet>147</a>    <span class="kw">let </span>cell = dx.max(dz);
+<a href=#148 id=148 data-nosnippet>148</a>    <span class="kw">let </span>world = |i: usize, j: usize| (origin[<span class="number">0</span>] + i <span class="kw">as </span>f32 * dx, origin[<span class="number">2</span>] + j <span class="kw">as </span>f32 * dz);
+<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">let </span>footprint = near.and_then(Footprint::of);
+<a href=#150 id=150 data-nosnippet>150</a>
+<a href=#151 id=151 data-nosnippet>151</a>    <span class="kw">let </span>border = <span class="kw">match </span>(footprint, near) {
+<a href=#152 id=152 data-nosnippet>152</a>        (<span class="prelude-val">Some</span>(fp), <span class="prelude-val">Some</span>(ground)) =&gt; <span class="prelude-val">Some</span>(Border::of(ground, fp)),
+<a href=#153 id=153 data-nosnippet>153</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#154 id=154 data-nosnippet>154</a>    };
+<a href=#155 id=155 data-nosnippet>155</a>
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="comment">// The heights: the recipe's, leaning on the border near it. What it
+<a href=#157 id=157 data-nosnippet>157</a>    // leans on is the border's height averaged along it over as far as the
+<a href=#158 id=158 data-nosnippet>158</a>    // sample is from it, so at the border it is the border's own and a
+<a href=#159 id=159 data-nosnippet>159</a>    // kilometre out it is the lie of the land, not each bump of the edge
+<a href=#160 id=160 data-nosnippet>160</a>    // drawn out into a streak
+<a href=#161 id=161 data-nosnippet>161</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>h = <span class="macro">vec!</span>[<span class="number">0.0f32</span>; nx * nz];
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="kw">for </span>j <span class="kw">in </span><span class="number">0</span>..nz {
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..nx {
+<a href=#164 id=164 data-nosnippet>164</a>            <span class="kw">let </span>own = heightmap.get(i <span class="kw">as </span>u32, j <span class="kw">as </span>u32) * config.height_scale;
+<a href=#165 id=165 data-nosnippet>165</a>            <span class="kw">let </span>(x, z) = world(i, j);
+<a href=#166 id=166 data-nosnippet>166</a>            h[j * nx + i] = <span class="kw">match </span>(footprint, <span class="kw-2">&amp;</span>border) {
+<a href=#167 id=167 data-nosnippet>167</a>                (<span class="prelude-val">Some</span>(fp), <span class="prelude-val">Some</span>(border)) <span class="kw">if </span>fp.distance(x, z) &lt; ring.blend =&gt; {
+<a href=#168 id=168 data-nosnippet>168</a>                    <span class="kw">let </span>d = fp.distance(x, z);
+<a href=#169 id=169 data-nosnippet>169</a>                    <span class="kw">let </span>under = border.leaned_on(fp, x, z, d) - origin[<span class="number">1</span>];
+<a href=#170 id=170 data-nosnippet>170</a>                    <span class="kw">let </span>t = d / ring.blend;
+<a href=#171 id=171 data-nosnippet>171</a>                    under + (own - under) * t * t * (<span class="number">3.0 </span>- <span class="number">2.0 </span>* t)
+<a href=#172 id=172 data-nosnippet>172</a>                }
+<a href=#173 id=173 data-nosnippet>173</a>                <span class="kw">_ </span>=&gt; own,
+<a href=#174 id=174 data-nosnippet>174</a>            };
+<a href=#175 id=175 data-nosnippet>175</a>        }
+<a href=#176 id=176 data-nosnippet>176</a>    }
+<a href=#177 id=177 data-nosnippet>177</a>    <span class="kw">let </span>at = |i: usize, j: usize| h[j * nx + i];
+<a href=#178 id=178 data-nosnippet>178</a>    <span class="kw">let </span>normal = |i: usize, j: usize| {
+<a href=#179 id=179 data-nosnippet>179</a>        <span class="kw">let </span>(i0, i1) = (i.saturating_sub(<span class="number">1</span>), (i + <span class="number">1</span>).min(nx - <span class="number">1</span>));
+<a href=#180 id=180 data-nosnippet>180</a>        <span class="kw">let </span>(j0, j1) = (j.saturating_sub(<span class="number">1</span>), (j + <span class="number">1</span>).min(nz - <span class="number">1</span>));
+<a href=#181 id=181 data-nosnippet>181</a>        <span class="kw">let </span>sx = (at(i1, j) - at(i0, j)) / ((i1 - i0).max(<span class="number">1</span>) <span class="kw">as </span>f32 * dx);
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="kw">let </span>sz = (at(i, j1) - at(i, j0)) / ((j1 - j0).max(<span class="number">1</span>) <span class="kw">as </span>f32 * dz);
+<a href=#183 id=183 data-nosnippet>183</a>        normalize([-sx, <span class="number">1.0</span>, -sz])
+<a href=#184 id=184 data-nosnippet>184</a>    };
+<a href=#185 id=185 data-nosnippet>185</a>
+<a href=#186 id=186 data-nosnippet>186</a>    <span class="comment">// The hole: every cell over the footprint, widened until the ring's
+<a href=#187 id=187 data-nosnippet>187</a>    // inner edge stands at least half a cell off it, so the stitch has room
+<a href=#188 id=188 data-nosnippet>188</a>    </span><span class="kw">let </span>hole = footprint.map(|fp| {
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="kw">let </span>span = |lo: f32, hi: f32, o: f32, d: f32, cells: usize| {
+<a href=#190 id=190 data-nosnippet>190</a>            <span class="kw">let </span>(lo, hi) = ((lo - o) / d, (hi - o) / d);
+<a href=#191 id=191 data-nosnippet>191</a>            <span class="kw">let </span><span class="kw-2">mut </span>a = lo.floor();
+<a href=#192 id=192 data-nosnippet>192</a>            <span class="kw">let </span><span class="kw-2">mut </span>b = hi.ceil();
+<a href=#193 id=193 data-nosnippet>193</a>            <span class="kw">if </span>lo - a &lt; <span class="number">0.5 </span>{
+<a href=#194 id=194 data-nosnippet>194</a>                a -= <span class="number">1.0</span>;
+<a href=#195 id=195 data-nosnippet>195</a>            }
+<a href=#196 id=196 data-nosnippet>196</a>            <span class="kw">if </span>b - hi &lt; <span class="number">0.5 </span>{
+<a href=#197 id=197 data-nosnippet>197</a>                b += <span class="number">1.0</span>;
+<a href=#198 id=198 data-nosnippet>198</a>            }
+<a href=#199 id=199 data-nosnippet>199</a>            <span class="kw">let </span>a = a.clamp(<span class="number">0.0</span>, cells <span class="kw">as </span>f32) <span class="kw">as </span>usize;
+<a href=#200 id=200 data-nosnippet>200</a>            <span class="kw">let </span>b = b.clamp(<span class="number">0.0</span>, cells <span class="kw">as </span>f32) <span class="kw">as </span>usize;
+<a href=#201 id=201 data-nosnippet>201</a>            (a, b.max(a))
+<a href=#202 id=202 data-nosnippet>202</a>        };
+<a href=#203 id=203 data-nosnippet>203</a>        <span class="kw">let </span>(x0, x1) = span(fp.min[<span class="number">0</span>], fp.max[<span class="number">0</span>], origin[<span class="number">0</span>], dx, cells_x);
+<a href=#204 id=204 data-nosnippet>204</a>        <span class="kw">let </span>(z0, z1) = span(fp.min[<span class="number">1</span>], fp.max[<span class="number">1</span>], origin[<span class="number">2</span>], dz, cells_z);
+<a href=#205 id=205 data-nosnippet>205</a>        [x0, x1, z0, z1]
+<a href=#206 id=206 data-nosnippet>206</a>    });
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="kw">let </span>hole_box = hole.unwrap_or([<span class="number">0</span>; <span class="number">4</span>]);
+<a href=#208 id=208 data-nosnippet>208</a>    <span class="kw">let </span>in_hole = |i: usize, j: usize| {
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="kw">let </span>[x0, x1, z0, z1] = hole_box;
+<a href=#210 id=210 data-nosnippet>210</a>        (x0..x1).contains(<span class="kw-2">&amp;</span>i) &amp;&amp; (z0..z1).contains(<span class="kw-2">&amp;</span>j)
+<a href=#211 id=211 data-nosnippet>211</a>    };
+<a href=#212 id=212 data-nosnippet>212</a>
+<a href=#213 id=213 data-nosnippet>213</a>    <span class="comment">// The chunks and their steps: one step a chunk, by its distance from
+<a href=#214 id=214 data-nosnippet>214</a>    // the playable ground (its own middle with none)
+<a href=#215 id=215 data-nosnippet>215</a>    </span><span class="kw">let </span>c = config.chunk_resolution.max(<span class="number">1</span>) <span class="kw">as </span>usize;
+<a href=#216 id=216 data-nosnippet>216</a>    <span class="kw">let </span>even = cells_x % c == <span class="number">0 </span>&amp;&amp; cells_z % c == <span class="number">0</span>;
+<a href=#217 id=217 data-nosnippet>217</a>    <span class="kw">let </span>c = <span class="kw">if </span>even { c } <span class="kw">else </span>{ cells_x.max(cells_z) };
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">let </span>(chunks_x, chunks_z) = (cells_x.div_ceil(c), cells_z.div_ceil(c));
+<a href=#219 id=219 data-nosnippet>219</a>    <span class="kw">let </span>from = footprint.unwrap_or_else(|| {
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="kw">let </span>mid = [
+<a href=#221 id=221 data-nosnippet>221</a>            origin[<span class="number">0</span>] + config.width * <span class="number">0.5</span>,
+<a href=#222 id=222 data-nosnippet>222</a>            origin[<span class="number">2</span>] + config.depth * <span class="number">0.5</span>,
+<a href=#223 id=223 data-nosnippet>223</a>        ];
+<a href=#224 id=224 data-nosnippet>224</a>        Footprint { min: mid, max: mid }
+<a href=#225 id=225 data-nosnippet>225</a>    });
+<a href=#226 id=226 data-nosnippet>226</a>    <span class="kw">let </span><span class="kw-2">mut </span>steps = <span class="macro">vec!</span>[<span class="number">1usize</span>; chunks_x * chunks_z];
+<a href=#227 id=227 data-nosnippet>227</a>    <span class="kw">let </span><span class="kw-2">mut </span>chunks_at = [<span class="number">0usize</span>; <span class="number">4</span>];
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="kw">for </span>cz <span class="kw">in </span><span class="number">0</span>..chunks_z {
+<a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">for </span>cx <span class="kw">in </span><span class="number">0</span>..chunks_x {
+<a href=#230 id=230 data-nosnippet>230</a>            <span class="kw">let </span>(lo, hi) = (
+<a href=#231 id=231 data-nosnippet>231</a>                world(cx * c, cz * c),
+<a href=#232 id=232 data-nosnippet>232</a>                world(((cx + <span class="number">1</span>) * c).min(cells_x), ((cz + <span class="number">1</span>) * c).min(cells_z)),
+<a href=#233 id=233 data-nosnippet>233</a>            );
+<a href=#234 id=234 data-nosnippet>234</a>            <span class="comment">// A chunk the hole reaches, or that touches its box, is always
+<a href=#235 id=235 data-nosnippet>235</a>            // whole: the stitch meets every sample of the ring's inner edge
+<a href=#236 id=236 data-nosnippet>236</a>            </span><span class="kw">let </span>[x0, x1, z0, z1] = hole_box;
+<a href=#237 id=237 data-nosnippet>237</a>            <span class="kw">let </span>touches = hole.is_some()
+<a href=#238 id=238 data-nosnippet>238</a>                &amp;&amp; cx * c &lt;= x1
+<a href=#239 id=239 data-nosnippet>239</a>                &amp;&amp; x0 &lt;= (cx + <span class="number">1</span>) * c
+<a href=#240 id=240 data-nosnippet>240</a>                &amp;&amp; cz * c &lt;= z1
+<a href=#241 id=241 data-nosnippet>241</a>                &amp;&amp; z0 &lt;= (cz + <span class="number">1</span>) * c;
+<a href=#242 id=242 data-nosnippet>242</a>            <span class="kw">let </span>d = from.distance_to_box([lo.<span class="number">0</span>, lo.<span class="number">1</span>], [hi.<span class="number">0</span>, hi.<span class="number">1</span>]);
+<a href=#243 id=243 data-nosnippet>243</a>            <span class="kw">let </span><span class="kw-2">mut </span>level = <span class="kw">if </span>touches || config.lod_distance &lt;= <span class="number">0.0 </span>|| !even {
+<a href=#244 id=244 data-nosnippet>244</a>                <span class="number">0
+<a href=#245 id=245 data-nosnippet>245</a>            </span>} <span class="kw">else </span>{
+<a href=#246 id=246 data-nosnippet>246</a>                <span class="kw">let </span><span class="kw-2">mut </span>level = <span class="number">0</span>;
+<a href=#247 id=247 data-nosnippet>247</a>                <span class="kw">while </span>level + <span class="number">1 </span>&lt; FAR_STEPS.len()
+<a href=#248 id=248 data-nosnippet>248</a>                    &amp;&amp; d &gt;= config.lod_distance * (<span class="number">1u32 </span>&lt;&lt; level) <span class="kw">as </span>f32
+<a href=#249 id=249 data-nosnippet>249</a>                {
+<a href=#250 id=250 data-nosnippet>250</a>                    level += <span class="number">1</span>;
+<a href=#251 id=251 data-nosnippet>251</a>                }
+<a href=#252 id=252 data-nosnippet>252</a>                level
+<a href=#253 id=253 data-nosnippet>253</a>            };
+<a href=#254 id=254 data-nosnippet>254</a>            <span class="kw">while </span>c % FAR_STEPS[level] <span class="kw">as </span>usize != <span class="number">0 </span>{
+<a href=#255 id=255 data-nosnippet>255</a>                level -= <span class="number">1</span>;
+<a href=#256 id=256 data-nosnippet>256</a>            }
+<a href=#257 id=257 data-nosnippet>257</a>            steps[cz * chunks_x + cx] = FAR_STEPS[level] <span class="kw">as </span>usize;
+<a href=#258 id=258 data-nosnippet>258</a>            chunks_at[level] += <span class="number">1</span>;
+<a href=#259 id=259 data-nosnippet>259</a>        }
+<a href=#260 id=260 data-nosnippet>260</a>    }
+<a href=#261 id=261 data-nosnippet>261</a>    <span class="kw">let </span>step_of = |cx: usize, cz: usize| steps[cz * chunks_x + cx];
+<a href=#262 id=262 data-nosnippet>262</a>
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span><span class="kw-2">mut </span>out = Builder::default();
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="kw">let </span>uv = |x: f32, z: f32| {
+<a href=#265 id=265 data-nosnippet>265</a>        [
+<a href=#266 id=266 data-nosnippet>266</a>            (x - origin[<span class="number">0</span>]) / config.width,
+<a href=#267 id=267 data-nosnippet>267</a>            (z - origin[<span class="number">2</span>]) / config.depth,
+<a href=#268 id=268 data-nosnippet>268</a>        ]
+<a href=#269 id=269 data-nosnippet>269</a>    };
+<a href=#270 id=270 data-nosnippet>270</a>    <span class="comment">// Each chunk's grid at its step, its own copy of its edge vertices (a
+<a href=#271 id=271 data-nosnippet>271</a>    // neighbour of the same step has them at the same place to the bit)
+<a href=#272 id=272 data-nosnippet>272</a>    </span><span class="kw">for </span>cz <span class="kw">in </span><span class="number">0</span>..chunks_z {
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">for </span>cx <span class="kw">in </span><span class="number">0</span>..chunks_x {
+<a href=#274 id=274 data-nosnippet>274</a>            <span class="kw">let </span>s = step_of(cx, cz);
+<a href=#275 id=275 data-nosnippet>275</a>            <span class="kw">let </span>(i0, j0) = (cx * c, cz * c);
+<a href=#276 id=276 data-nosnippet>276</a>            <span class="kw">let </span>(i1, j1) = ((i0 + c).min(cells_x), (j0 + c).min(cells_z));
+<a href=#277 id=277 data-nosnippet>277</a>            <span class="kw">let </span>(wx, wz) = ((i1 - i0) / s + <span class="number">1</span>, (j1 - j0) / s + <span class="number">1</span>);
+<a href=#278 id=278 data-nosnippet>278</a>            <span class="kw">let </span>base = out.positions.len() <span class="kw">as </span>u32;
+<a href=#279 id=279 data-nosnippet>279</a>            <span class="kw">for </span>b <span class="kw">in </span><span class="number">0</span>..wz {
+<a href=#280 id=280 data-nosnippet>280</a>                <span class="kw">for </span>a <span class="kw">in </span><span class="number">0</span>..wx {
+<a href=#281 id=281 data-nosnippet>281</a>                    <span class="kw">let </span>(i, j) = (i0 + a * s, j0 + b * s);
+<a href=#282 id=282 data-nosnippet>282</a>                    <span class="kw">let </span>(x, z) = world(i, j);
+<a href=#283 id=283 data-nosnippet>283</a>                    out.vertex(
+<a href=#284 id=284 data-nosnippet>284</a>                        [x - origin[<span class="number">0</span>], at(i, j), z - origin[<span class="number">2</span>]],
+<a href=#285 id=285 data-nosnippet>285</a>                        normal(i, j),
+<a href=#286 id=286 data-nosnippet>286</a>                        uv(x, z),
+<a href=#287 id=287 data-nosnippet>287</a>                    );
+<a href=#288 id=288 data-nosnippet>288</a>                }
+<a href=#289 id=289 data-nosnippet>289</a>            }
+<a href=#290 id=290 data-nosnippet>290</a>            <span class="kw">for </span>b <span class="kw">in </span><span class="number">0</span>..wz - <span class="number">1 </span>{
+<a href=#291 id=291 data-nosnippet>291</a>                <span class="kw">for </span>a <span class="kw">in </span><span class="number">0</span>..wx - <span class="number">1 </span>{
+<a href=#292 id=292 data-nosnippet>292</a>                    <span class="kw">let </span>(i, j) = (i0 + a * s, j0 + b * s);
+<a href=#293 id=293 data-nosnippet>293</a>                    <span class="kw">if </span>(i..i + s).any(|i| (j..j + s).any(|j| in_hole(i, j))) {
+<a href=#294 id=294 data-nosnippet>294</a>                        <span class="kw">continue</span>;
+<a href=#295 id=295 data-nosnippet>295</a>                    }
+<a href=#296 id=296 data-nosnippet>296</a>                    <span class="kw">let </span>tl = base + (b * wx + a) <span class="kw">as </span>u32;
+<a href=#297 id=297 data-nosnippet>297</a>                    <span class="kw">let </span>(tr, bl) = (tl + <span class="number">1</span>, tl + wx <span class="kw">as </span>u32);
+<a href=#298 id=298 data-nosnippet>298</a>                    <span class="kw">let </span>br = bl + <span class="number">1</span>;
+<a href=#299 id=299 data-nosnippet>299</a>                    out.indices.extend_from_slice(<span class="kw-2">&amp;</span>[tl, bl, br, tl, br, tr]);
+<a href=#300 id=300 data-nosnippet>300</a>                }
+<a href=#301 id=301 data-nosnippet>301</a>            }
+<a href=#302 id=302 data-nosnippet>302</a>            <span class="comment">// A skirt under each edge whose neighbour takes another step,
+<a href=#303 id=303 data-nosnippet>303</a>            // deep enough to close the slit whichever side is higher
+<a href=#304 id=304 data-nosnippet>304</a>            </span><span class="kw">let </span>edges: [(isize, isize); <span class="number">4</span>] = [(<span class="number">0</span>, -<span class="number">1</span>), (<span class="number">0</span>, <span class="number">1</span>), (-<span class="number">1</span>, <span class="number">0</span>), (<span class="number">1</span>, <span class="number">0</span>)];
+<a href=#305 id=305 data-nosnippet>305</a>            <span class="kw">for </span>(ex, ez) <span class="kw">in </span>edges {
+<a href=#306 id=306 data-nosnippet>306</a>                <span class="kw">let </span>(nxc, nzc) = (cx <span class="kw">as </span>isize + ex, cz <span class="kw">as </span>isize + ez);
+<a href=#307 id=307 data-nosnippet>307</a>                <span class="kw">if </span>nxc &lt; <span class="number">0 </span>|| nzc &lt; <span class="number">0 </span>|| nxc &gt;= chunks_x <span class="kw">as </span>isize || nzc &gt;= chunks_z <span class="kw">as </span>isize {
+<a href=#308 id=308 data-nosnippet>308</a>                    <span class="kw">continue</span>;
+<a href=#309 id=309 data-nosnippet>309</a>                }
+<a href=#310 id=310 data-nosnippet>310</a>                <span class="kw">let </span>other = step_of(nxc <span class="kw">as </span>usize, nzc <span class="kw">as </span>usize);
+<a href=#311 id=311 data-nosnippet>311</a>                <span class="kw">if </span>other == s {
+<a href=#312 id=312 data-nosnippet>312</a>                    <span class="kw">continue</span>;
+<a href=#313 id=313 data-nosnippet>313</a>                }
+<a href=#314 id=314 data-nosnippet>314</a>                <span class="comment">// The edge's samples, fine, from one corner to the other
+<a href=#315 id=315 data-nosnippet>315</a>                </span><span class="kw">let </span>line: Vec&lt;(usize, usize)&gt; = <span class="kw">match </span>(ex, ez) {
+<a href=#316 id=316 data-nosnippet>316</a>                    (<span class="number">0</span>, -<span class="number">1</span>) =&gt; (i0..=i1).map(|i| (i, j0)).collect(),
+<a href=#317 id=317 data-nosnippet>317</a>                    (<span class="number">0</span>, <span class="kw">_</span>) =&gt; (i0..=i1).map(|i| (i, j1)).collect(),
+<a href=#318 id=318 data-nosnippet>318</a>                    (-<span class="number">1</span>, <span class="kw">_</span>) =&gt; (j0..=j1).map(|j| (i0, j)).collect(),
+<a href=#319 id=319 data-nosnippet>319</a>                    <span class="kw">_ </span>=&gt; (j0..=j1).map(|j| (i1, j)).collect(),
+<a href=#320 id=320 data-nosnippet>320</a>                };
+<a href=#321 id=321 data-nosnippet>321</a>                <span class="kw">let </span>heights: Vec&lt;f32&gt; = line.iter().map(|<span class="kw-2">&amp;</span>(i, j)| at(i, j)).collect();
+<a href=#322 id=322 data-nosnippet>322</a>                <span class="kw">let </span>skirt = deviation(<span class="kw-2">&amp;</span>heights, s) + deviation(<span class="kw-2">&amp;</span>heights, other) + cell;
+<a href=#323 id=323 data-nosnippet>323</a>                <span class="comment">// (A chunk the hole reaches, and every chunk beside it, is
+<a href=#324 id=324 data-nosnippet>324</a>                // whole, so a seam between two steps never meets the hole)
+<a href=#325 id=325 data-nosnippet>325</a>                </span><span class="kw">let </span>outward = [ex <span class="kw">as </span>f32, <span class="number">0.0</span>, ez <span class="kw">as </span>f32];
+<a href=#326 id=326 data-nosnippet>326</a>                <span class="kw">for </span>k <span class="kw">in </span>(<span class="number">0</span>..line.len() - <span class="number">1</span>).step_by(s) {
+<a href=#327 id=327 data-nosnippet>327</a>                    <span class="kw">let </span>(a, b) = (line[k], line[(k + s).min(line.len() - <span class="number">1</span>)]);
+<a href=#328 id=328 data-nosnippet>328</a>                    <span class="kw">let </span>top = |p: (usize, usize)| {
+<a href=#329 id=329 data-nosnippet>329</a>                        <span class="kw">let </span>(x, z) = world(p.<span class="number">0</span>, p.<span class="number">1</span>);
+<a href=#330 id=330 data-nosnippet>330</a>                        (
+<a href=#331 id=331 data-nosnippet>331</a>                            [x - origin[<span class="number">0</span>], at(p.<span class="number">0</span>, p.<span class="number">1</span>), z - origin[<span class="number">2</span>]],
+<a href=#332 id=332 data-nosnippet>332</a>                            normal(p.<span class="number">0</span>, p.<span class="number">1</span>),
+<a href=#333 id=333 data-nosnippet>333</a>                            uv(x, z),
+<a href=#334 id=334 data-nosnippet>334</a>                        )
+<a href=#335 id=335 data-nosnippet>335</a>                    };
+<a href=#336 id=336 data-nosnippet>336</a>                    <span class="kw">let </span>(pa, na, ua) = top(a);
+<a href=#337 id=337 data-nosnippet>337</a>                    <span class="kw">let </span>(pb, nb, ub) = top(b);
+<a href=#338 id=338 data-nosnippet>338</a>                    <span class="kw">let </span>low = |p: [f32; <span class="number">3</span>]| [p[<span class="number">0</span>], p[<span class="number">1</span>] - skirt, p[<span class="number">2</span>]];
+<a href=#339 id=339 data-nosnippet>339</a>                    <span class="kw">let </span>ia = out.vertex(pa, na, ua);
+<a href=#340 id=340 data-nosnippet>340</a>                    <span class="kw">let </span>ib = out.vertex(pb, nb, ub);
+<a href=#341 id=341 data-nosnippet>341</a>                    <span class="kw">let </span>la = out.vertex(low(pa), na, ua);
+<a href=#342 id=342 data-nosnippet>342</a>                    <span class="kw">let </span>lb = out.vertex(low(pb), nb, ub);
+<a href=#343 id=343 data-nosnippet>343</a>                    out.facing([ia, la, lb], outward);
+<a href=#344 id=344 data-nosnippet>344</a>                    out.facing([ia, lb, ib], outward);
+<a href=#345 id=345 data-nosnippet>345</a>                }
+<a href=#346 id=346 data-nosnippet>346</a>            }
+<a href=#347 id=347 data-nosnippet>347</a>        }
+<a href=#348 id=348 data-nosnippet>348</a>    }
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">let </span>ring_triangles = out.indices.len() / <span class="number">3</span>;
+<a href=#350 id=350 data-nosnippet>350</a>
+<a href=#351 id=351 data-nosnippet>351</a>    <span class="comment">// The stitch: the ring's inner edge to the playable ground's border
+<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="kw">if let </span>(<span class="prelude-val">Some</span>(fp), <span class="prelude-val">Some</span>(ground), <span class="prelude-val">Some</span>(border), <span class="prelude-val">Some</span>([x0, x1, z0, z1])) =
+<a href=#353 id=353 data-nosnippet>353</a>        (footprint, near, <span class="kw-2">&amp;</span>border, hole)
+<a href=#354 id=354 data-nosnippet>354</a>    {
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span>ring_point = |i: usize, j: usize| {
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="kw">let </span>(x, z) = world(i, j);
+<a href=#357 id=357 data-nosnippet>357</a>            (
+<a href=#358 id=358 data-nosnippet>358</a>                [x - origin[<span class="number">0</span>], at(i, j), z - origin[<span class="number">2</span>]],
+<a href=#359 id=359 data-nosnippet>359</a>                normal(i, j),
+<a href=#360 id=360 data-nosnippet>360</a>                uv(x, z),
+<a href=#361 id=361 data-nosnippet>361</a>            )
+<a href=#362 id=362 data-nosnippet>362</a>        };
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">let </span>ground_point = |x: f32, z: f32, y: f32| {
+<a href=#364 id=364 data-nosnippet>364</a>            (
+<a href=#365 id=365 data-nosnippet>365</a>                [x - origin[<span class="number">0</span>], y - origin[<span class="number">1</span>], z - origin[<span class="number">2</span>]],
+<a href=#366 id=366 data-nosnippet>366</a>                ground.normal(x, z),
+<a href=#367 id=367 data-nosnippet>367</a>                uv(x, z),
+<a href=#368 id=368 data-nosnippet>368</a>            )
+<a href=#369 id=369 data-nosnippet>369</a>        };
+<a href=#370 id=370 data-nosnippet>370</a>        <span class="comment">// Each side, corner to corner, where the ring has an edge there
+<a href=#371 id=371 data-nosnippet>371</a>        </span><span class="kw">let </span>sides = [
+<a href=#372 id=372 data-nosnippet>372</a>            (z0 &gt; <span class="number">0</span>, Side::MinZ),
+<a href=#373 id=373 data-nosnippet>373</a>            (z1 &lt; cells_z, Side::MaxZ),
+<a href=#374 id=374 data-nosnippet>374</a>            (x0 &gt; <span class="number">0</span>, Side::MinX),
+<a href=#375 id=375 data-nosnippet>375</a>            (x1 &lt; cells_x, Side::MaxX),
+<a href=#376 id=376 data-nosnippet>376</a>        ];
+<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">for </span>(inside, side) <span class="kw">in </span>sides {
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="kw">if </span>!inside {
+<a href=#379 id=379 data-nosnippet>379</a>                <span class="kw">continue</span>;
+<a href=#380 id=380 data-nosnippet>380</a>            }
+<a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">let </span>ring_line: Vec&lt;(usize, usize)&gt; = <span class="kw">match </span>side {
+<a href=#382 id=382 data-nosnippet>382</a>                Side::MinZ =&gt; (x0..=x1).map(|i| (i, z0)).collect(),
+<a href=#383 id=383 data-nosnippet>383</a>                Side::MaxZ =&gt; (x0..=x1).map(|i| (i, z1)).collect(),
+<a href=#384 id=384 data-nosnippet>384</a>                Side::MinX =&gt; (z0..=z1).map(|j| (x0, j)).collect(),
+<a href=#385 id=385 data-nosnippet>385</a>                Side::MaxX =&gt; (z0..=z1).map(|j| (x1, j)).collect(),
+<a href=#386 id=386 data-nosnippet>386</a>            };
+<a href=#387 id=387 data-nosnippet>387</a>            <span class="kw">let </span>ground_line = border.side(side);
+<a href=#388 id=388 data-nosnippet>388</a>            <span class="kw">let </span>ring_t: Vec&lt;f32&gt; = (<span class="number">0</span>..ring_line.len())
+<a href=#389 id=389 data-nosnippet>389</a>                .map(|k| k <span class="kw">as </span>f32 / (ring_line.len() - <span class="number">1</span>).max(<span class="number">1</span>) <span class="kw">as </span>f32)
+<a href=#390 id=390 data-nosnippet>390</a>                .collect();
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">let </span>(lo, hi) = side.span(fp);
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="kw">let </span>ground_t: Vec&lt;f32&gt; = ground_line
+<a href=#393 id=393 data-nosnippet>393</a>                .iter()
+<a href=#394 id=394 data-nosnippet>394</a>                .map(|p| (side.along(p.<span class="number">0</span>, p.<span class="number">1</span>) - lo) / (hi - lo).max(f32::EPSILON))
+<a href=#395 id=395 data-nosnippet>395</a>                .collect();
+<a href=#396 id=396 data-nosnippet>396</a>            <span class="kw">let </span>ring_ids: Vec&lt;u32&gt; = ring_line
+<a href=#397 id=397 data-nosnippet>397</a>                .iter()
+<a href=#398 id=398 data-nosnippet>398</a>                .map(|<span class="kw-2">&amp;</span>(i, j)| {
+<a href=#399 id=399 data-nosnippet>399</a>                    <span class="kw">let </span>(p, n, u) = ring_point(i, j);
+<a href=#400 id=400 data-nosnippet>400</a>                    out.vertex(p, n, u)
+<a href=#401 id=401 data-nosnippet>401</a>                })
+<a href=#402 id=402 data-nosnippet>402</a>                .collect();
+<a href=#403 id=403 data-nosnippet>403</a>            <span class="kw">let </span>ground_ids: Vec&lt;u32&gt; = ground_line
+<a href=#404 id=404 data-nosnippet>404</a>                .iter()
+<a href=#405 id=405 data-nosnippet>405</a>                .map(|<span class="kw-2">&amp;</span>(x, z, y)| {
+<a href=#406 id=406 data-nosnippet>406</a>                    <span class="kw">let </span>(p, n, u) = ground_point(x, z, y);
+<a href=#407 id=407 data-nosnippet>407</a>                    out.vertex(p, n, u)
+<a href=#408 id=408 data-nosnippet>408</a>                })
+<a href=#409 id=409 data-nosnippet>409</a>                .collect();
+<a href=#410 id=410 data-nosnippet>410</a>            <span class="kw">let </span>(<span class="kw-2">mut </span>a, <span class="kw-2">mut </span>b) = (<span class="number">0usize</span>, <span class="number">0usize</span>);
+<a href=#411 id=411 data-nosnippet>411</a>            <span class="kw">while </span>a + <span class="number">1 </span>&lt; ground_ids.len() || b + <span class="number">1 </span>&lt; ring_ids.len() {
+<a href=#412 id=412 data-nosnippet>412</a>                <span class="kw">let </span>ground_next = a + <span class="number">1 </span>&lt; ground_ids.len()
+<a href=#413 id=413 data-nosnippet>413</a>                    &amp;&amp; (b + <span class="number">1 </span>&gt;= ring_ids.len() || ground_t[a + <span class="number">1</span>] &lt;= ring_t[b + <span class="number">1</span>]);
+<a href=#414 id=414 data-nosnippet>414</a>                <span class="kw">if </span>ground_next {
+<a href=#415 id=415 data-nosnippet>415</a>                    out.up([ground_ids[a], ground_ids[a + <span class="number">1</span>], ring_ids[b]]);
+<a href=#416 id=416 data-nosnippet>416</a>                    a += <span class="number">1</span>;
+<a href=#417 id=417 data-nosnippet>417</a>                } <span class="kw">else </span>{
+<a href=#418 id=418 data-nosnippet>418</a>                    out.up([ground_ids[a], ring_ids[b + <span class="number">1</span>], ring_ids[b]]);
+<a href=#419 id=419 data-nosnippet>419</a>                    b += <span class="number">1</span>;
+<a href=#420 id=420 data-nosnippet>420</a>                }
+<a href=#421 id=421 data-nosnippet>421</a>            }
+<a href=#422 id=422 data-nosnippet>422</a>        }
+<a href=#423 id=423 data-nosnippet>423</a>    }
+<a href=#424 id=424 data-nosnippet>424</a>    <span class="kw">let </span>triangles = out.indices.len() / <span class="number">3</span>;
+<a href=#425 id=425 data-nosnippet>425</a>    FarMesh {
+<a href=#426 id=426 data-nosnippet>426</a>        chunks_at,
+<a href=#427 id=427 data-nosnippet>427</a>        triangles,
+<a href=#428 id=428 data-nosnippet>428</a>        full_triangles: cells_x * cells_z * <span class="number">2</span>,
+<a href=#429 id=429 data-nosnippet>429</a>        stitched: triangles - ring_triangles,
+<a href=#430 id=430 data-nosnippet>430</a>        hole: hole.unwrap_or([<span class="number">0</span>; <span class="number">4</span>]),
+<a href=#431 id=431 data-nosnippet>431</a>        chunk: out.finish(),
+<a href=#432 id=432 data-nosnippet>432</a>    }
+<a href=#433 id=433 data-nosnippet>433</a>}
+<a href=#434 id=434 data-nosnippet>434</a>
+<a href=#435 id=435 data-nosnippet>435</a><span class="doccomment">/// The most a line of `heights` (one a sample) parts from itself drawn
+<a href=#436 id=436 data-nosnippet>436</a>/// through every `step`th sample: how far that edge's slit can open.
+<a href=#437 id=437 data-nosnippet>437</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>deviation(heights: <span class="kw-2">&amp;</span>[f32], step: usize) -&gt; f32 {
+<a href=#438 id=438 data-nosnippet>438</a>    <span class="kw">if </span>step &lt;= <span class="number">1 </span>|| heights.len() &lt; <span class="number">2 </span>{
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">return </span><span class="number">0.0</span>;
+<a href=#440 id=440 data-nosnippet>440</a>    }
+<a href=#441 id=441 data-nosnippet>441</a>    <span class="kw">let </span>last = heights.len() - <span class="number">1</span>;
+<a href=#442 id=442 data-nosnippet>442</a>    <span class="kw">let </span><span class="kw-2">mut </span>most = <span class="number">0.0f32</span>;
+<a href=#443 id=443 data-nosnippet>443</a>    <span class="kw">for </span>k <span class="kw">in </span><span class="number">0</span>..=last {
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="kw">let </span>a = (k / step) * step;
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">let </span>b = (a + step).min(last);
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">let </span>t = <span class="kw">if </span>b &gt; a {
+<a href=#447 id=447 data-nosnippet>447</a>            (k - a) <span class="kw">as </span>f32 / (b - a) <span class="kw">as </span>f32
+<a href=#448 id=448 data-nosnippet>448</a>        } <span class="kw">else </span>{
+<a href=#449 id=449 data-nosnippet>449</a>            <span class="number">0.0
+<a href=#450 id=450 data-nosnippet>450</a>        </span>};
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">let </span>line = heights[a] + (heights[b] - heights[a]) * t;
+<a href=#452 id=452 data-nosnippet>452</a>        most = most.max((heights[k] - line).abs());
+<a href=#453 id=453 data-nosnippet>453</a>    }
+<a href=#454 id=454 data-nosnippet>454</a>    most
+<a href=#455 id=455 data-nosnippet>455</a>}
+<a href=#456 id=456 data-nosnippet>456</a>
+<a href=#457 id=457 data-nosnippet>457</a><span class="kw">fn </span>normalize(v: [f32; <span class="number">3</span>]) -&gt; [f32; <span class="number">3</span>] {
+<a href=#458 id=458 data-nosnippet>458</a>    <span class="kw">let </span>len = (v[<span class="number">0</span>] * v[<span class="number">0</span>] + v[<span class="number">1</span>] * v[<span class="number">1</span>] + v[<span class="number">2</span>] * v[<span class="number">2</span>])
+<a href=#459 id=459 data-nosnippet>459</a>        .sqrt()
+<a href=#460 id=460 data-nosnippet>460</a>        .max(f32::EPSILON);
+<a href=#461 id=461 data-nosnippet>461</a>    [v[<span class="number">0</span>] / len, v[<span class="number">1</span>] / len, v[<span class="number">2</span>] / len]
+<a href=#462 id=462 data-nosnippet>462</a>}
+<a href=#463 id=463 data-nosnippet>463</a>
+<a href=#464 id=464 data-nosnippet>464</a><span class="doccomment">/// A side of the footprint.
+<a href=#465 id=465 data-nosnippet>465</a></span><span class="attr">#[derive(Debug, Clone, Copy, PartialEq)]
+<a href=#466 id=466 data-nosnippet>466</a></span><span class="kw">enum </span>Side {
+<a href=#467 id=467 data-nosnippet>467</a>    MinZ,
+<a href=#468 id=468 data-nosnippet>468</a>    MaxZ,
+<a href=#469 id=469 data-nosnippet>469</a>    MinX,
+<a href=#470 id=470 data-nosnippet>470</a>    MaxX,
+<a href=#471 id=471 data-nosnippet>471</a>}
+<a href=#472 id=472 data-nosnippet>472</a>
+<a href=#473 id=473 data-nosnippet>473</a><span class="kw">impl </span>Side {
+<a href=#474 id=474 data-nosnippet>474</a>    <span class="doccomment">/// The coordinate that runs along it.
+<a href=#475 id=475 data-nosnippet>475</a>    </span><span class="kw">fn </span>along(<span class="self">self</span>, x: f32, z: f32) -&gt; f32 {
+<a href=#476 id=476 data-nosnippet>476</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#477 id=477 data-nosnippet>477</a>            Side::MinZ | Side::MaxZ =&gt; x,
+<a href=#478 id=478 data-nosnippet>478</a>            Side::MinX | Side::MaxX =&gt; z,
+<a href=#479 id=479 data-nosnippet>479</a>        }
+<a href=#480 id=480 data-nosnippet>480</a>    }
+<a href=#481 id=481 data-nosnippet>481</a>
+<a href=#482 id=482 data-nosnippet>482</a>    <span class="doccomment">/// Where it starts and ends, in [`along`](Self::along).
+<a href=#483 id=483 data-nosnippet>483</a>    </span><span class="kw">fn </span>span(<span class="self">self</span>, fp: Footprint) -&gt; (f32, f32) {
+<a href=#484 id=484 data-nosnippet>484</a>        <span class="kw">match </span><span class="self">self </span>{
+<a href=#485 id=485 data-nosnippet>485</a>            Side::MinZ | Side::MaxZ =&gt; (fp.min[<span class="number">0</span>], fp.max[<span class="number">0</span>]),
+<a href=#486 id=486 data-nosnippet>486</a>            Side::MinX | Side::MaxX =&gt; (fp.min[<span class="number">1</span>], fp.max[<span class="number">1</span>]),
+<a href=#487 id=487 data-nosnippet>487</a>        }
+<a href=#488 id=488 data-nosnippet>488</a>    }
+<a href=#489 id=489 data-nosnippet>489</a>}
+<a href=#490 id=490 data-nosnippet>490</a>
+<a href=#491 id=491 data-nosnippet>491</a><span class="doccomment">/// The playable ground's border vertices, side by side: every tile's edge
+<a href=#492 id=492 data-nosnippet>492</a>/// vertex that lies on the footprint's edge, at its drawn height (the tile's
+<a href=#493 id=493 data-nosnippet>493</a>/// own vertex grid, so the stitch meets the tile's mesh exactly), and the
+<a href=#494 id=494 data-nosnippet>494</a>/// footprint's corners.
+<a href=#495 id=495 data-nosnippet>495</a></span><span class="kw">struct </span>Border {
+<a href=#496 id=496 data-nosnippet>496</a>    sides: [Vec&lt;(f32, f32, f32)&gt;; <span class="number">4</span>],
+<a href=#497 id=497 data-nosnippet>497</a>}
+<a href=#498 id=498 data-nosnippet>498</a>
+<a href=#499 id=499 data-nosnippet>499</a><span class="kw">impl </span>Border {
+<a href=#500 id=500 data-nosnippet>500</a>    <span class="kw">fn </span>of(ground: <span class="kw-2">&amp;</span>SceneGround, fp: Footprint) -&gt; <span class="self">Self </span>{
+<a href=#501 id=501 data-nosnippet>501</a>        <span class="kw">let </span><span class="kw-2">mut </span>sides: [Vec&lt;(f32, f32, f32)&gt;; <span class="number">4</span>] = Default::default();
+<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">let </span>eps = <span class="number">1e-3 </span>* (fp.max[<span class="number">0</span>] - fp.min[<span class="number">0</span>]).max(fp.max[<span class="number">1</span>] - fp.min[<span class="number">1</span>]).max(<span class="number">1.0</span>);
+<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw">for </span>tile <span class="kw">in </span><span class="kw-2">&amp;</span>ground.tiles {
+<a href=#504 id=504 data-nosnippet>504</a>            <span class="kw">let </span>(columns, rows) = (tile.grid.columns, tile.grid.rows);
+<a href=#505 id=505 data-nosnippet>505</a>            <span class="kw">if </span>columns &lt; <span class="number">2 </span>|| rows &lt; <span class="number">2 </span>{
+<a href=#506 id=506 data-nosnippet>506</a>                <span class="kw">continue</span>;
+<a href=#507 id=507 data-nosnippet>507</a>            }
+<a href=#508 id=508 data-nosnippet>508</a>            <span class="kw">let </span>vertex = |c: usize, r: usize| {
+<a href=#509 id=509 data-nosnippet>509</a>                <span class="kw">let </span>x = tile.origin[<span class="number">0</span>] + c <span class="kw">as </span>f32 / (columns - <span class="number">1</span>) <span class="kw">as </span>f32 * tile.size[<span class="number">0</span>];
+<a href=#510 id=510 data-nosnippet>510</a>                <span class="kw">let </span>z = tile.origin[<span class="number">2</span>] + r <span class="kw">as </span>f32 / (rows - <span class="number">1</span>) <span class="kw">as </span>f32 * tile.size[<span class="number">1</span>];
+<a href=#511 id=511 data-nosnippet>511</a>                (x, z, tile.grid.heights[r * columns + c] + tile.origin[<span class="number">1</span>])
+<a href=#512 id=512 data-nosnippet>512</a>            };
+<a href=#513 id=513 data-nosnippet>513</a>            <span class="kw">let </span>edges = [
+<a href=#514 id=514 data-nosnippet>514</a>                (<span class="number">0</span>..columns).map(|c| vertex(c, <span class="number">0</span>)).collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(),
+<a href=#515 id=515 data-nosnippet>515</a>                (<span class="number">0</span>..columns).map(|c| vertex(c, rows - <span class="number">1</span>)).collect(),
+<a href=#516 id=516 data-nosnippet>516</a>                (<span class="number">0</span>..rows).map(|r| vertex(<span class="number">0</span>, r)).collect(),
+<a href=#517 id=517 data-nosnippet>517</a>                (<span class="number">0</span>..rows).map(|r| vertex(columns - <span class="number">1</span>, r)).collect(),
+<a href=#518 id=518 data-nosnippet>518</a>            ];
+<a href=#519 id=519 data-nosnippet>519</a>            <span class="kw">for </span>points <span class="kw">in </span>edges {
+<a href=#520 id=520 data-nosnippet>520</a>                <span class="kw">for </span>p <span class="kw">in </span>points {
+<a href=#521 id=521 data-nosnippet>521</a>                    <span class="kw">let </span>on = [
+<a href=#522 id=522 data-nosnippet>522</a>                        (p.<span class="number">1 </span>- fp.min[<span class="number">1</span>]).abs() &lt; eps,
+<a href=#523 id=523 data-nosnippet>523</a>                        (p.<span class="number">1 </span>- fp.max[<span class="number">1</span>]).abs() &lt; eps,
+<a href=#524 id=524 data-nosnippet>524</a>                        (p.<span class="number">0 </span>- fp.min[<span class="number">0</span>]).abs() &lt; eps,
+<a href=#525 id=525 data-nosnippet>525</a>                        (p.<span class="number">0 </span>- fp.max[<span class="number">0</span>]).abs() &lt; eps,
+<a href=#526 id=526 data-nosnippet>526</a>                    ];
+<a href=#527 id=527 data-nosnippet>527</a>                    <span class="kw">for </span>(k, on) <span class="kw">in </span>on.into_iter().enumerate() {
+<a href=#528 id=528 data-nosnippet>528</a>                        <span class="kw">if </span>on {
+<a href=#529 id=529 data-nosnippet>529</a>                            sides[k].push(p);
+<a href=#530 id=530 data-nosnippet>530</a>                        }
+<a href=#531 id=531 data-nosnippet>531</a>                    }
+<a href=#532 id=532 data-nosnippet>532</a>                }
+<a href=#533 id=533 data-nosnippet>533</a>            }
+<a href=#534 id=534 data-nosnippet>534</a>        }
+<a href=#535 id=535 data-nosnippet>535</a>        <span class="kw">let </span>corner = |x: f32, z: f32| (x, z, ground.height(x, z));
+<a href=#536 id=536 data-nosnippet>536</a>        <span class="kw">let </span>corners = [
+<a href=#537 id=537 data-nosnippet>537</a>            [corner(fp.min[<span class="number">0</span>], fp.min[<span class="number">1</span>]), corner(fp.max[<span class="number">0</span>], fp.min[<span class="number">1</span>])],
+<a href=#538 id=538 data-nosnippet>538</a>            [corner(fp.min[<span class="number">0</span>], fp.max[<span class="number">1</span>]), corner(fp.max[<span class="number">0</span>], fp.max[<span class="number">1</span>])],
+<a href=#539 id=539 data-nosnippet>539</a>            [corner(fp.min[<span class="number">0</span>], fp.min[<span class="number">1</span>]), corner(fp.min[<span class="number">0</span>], fp.max[<span class="number">1</span>])],
+<a href=#540 id=540 data-nosnippet>540</a>            [corner(fp.max[<span class="number">0</span>], fp.min[<span class="number">1</span>]), corner(fp.max[<span class="number">0</span>], fp.max[<span class="number">1</span>])],
+<a href=#541 id=541 data-nosnippet>541</a>        ];
+<a href=#542 id=542 data-nosnippet>542</a>        <span class="kw">let </span>kinds = [Side::MinZ, Side::MaxZ, Side::MinX, Side::MaxX];
+<a href=#543 id=543 data-nosnippet>543</a>        <span class="kw">for </span>(k, side) <span class="kw">in </span>sides.iter_mut().enumerate() {
+<a href=#544 id=544 data-nosnippet>544</a>            <span class="kw">let </span>along = |p: <span class="kw-2">&amp;</span>(f32, f32, f32)| kinds[k].along(p.<span class="number">0</span>, p.<span class="number">1</span>);
+<a href=#545 id=545 data-nosnippet>545</a>            <span class="comment">// Snap each point onto the side, so the strip's edge is straight
+<a href=#546 id=546 data-nosnippet>546</a>            </span><span class="kw">for </span>p <span class="kw">in </span>side.iter_mut() {
+<a href=#547 id=547 data-nosnippet>547</a>                <span class="kw">match </span>kinds[k] {
+<a href=#548 id=548 data-nosnippet>548</a>                    Side::MinZ =&gt; p.<span class="number">1 </span>= fp.min[<span class="number">1</span>],
+<a href=#549 id=549 data-nosnippet>549</a>                    Side::MaxZ =&gt; p.<span class="number">1 </span>= fp.max[<span class="number">1</span>],
+<a href=#550 id=550 data-nosnippet>550</a>                    Side::MinX =&gt; p.<span class="number">0 </span>= fp.min[<span class="number">0</span>],
+<a href=#551 id=551 data-nosnippet>551</a>                    Side::MaxX =&gt; p.<span class="number">0 </span>= fp.max[<span class="number">0</span>],
+<a href=#552 id=552 data-nosnippet>552</a>                }
+<a href=#553 id=553 data-nosnippet>553</a>            }
+<a href=#554 id=554 data-nosnippet>554</a>            side.sort_by(|a, b| along(a).total_cmp(<span class="kw-2">&amp;</span>along(b)));
+<a href=#555 id=555 data-nosnippet>555</a>            side.dedup_by(|a, b| (along(a) - along(b)).abs() &lt; eps);
+<a href=#556 id=556 data-nosnippet>556</a>            <span class="kw">let </span>[first, last] = corners[k];
+<a href=#557 id=557 data-nosnippet>557</a>            <span class="kw">if </span>side.first().is_none_or(|p| along(p) - along(<span class="kw-2">&amp;</span>first) &gt; eps) {
+<a href=#558 id=558 data-nosnippet>558</a>                side.insert(<span class="number">0</span>, first);
+<a href=#559 id=559 data-nosnippet>559</a>            }
+<a href=#560 id=560 data-nosnippet>560</a>            <span class="kw">if </span>side.last().is_none_or(|p| along(<span class="kw-2">&amp;</span>last) - along(p) &gt; eps) {
+<a href=#561 id=561 data-nosnippet>561</a>                side.push(last);
+<a href=#562 id=562 data-nosnippet>562</a>            }
+<a href=#563 id=563 data-nosnippet>563</a>        }
+<a href=#564 id=564 data-nosnippet>564</a>        <span class="self">Self </span>{ sides }
+<a href=#565 id=565 data-nosnippet>565</a>    }
+<a href=#566 id=566 data-nosnippet>566</a>
+<a href=#567 id=567 data-nosnippet>567</a>    <span class="kw">fn </span>side(<span class="kw-2">&amp;</span><span class="self">self</span>, side: Side) -&gt; <span class="kw-2">&amp;</span>[(f32, f32, f32)] {
+<a href=#568 id=568 data-nosnippet>568</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.sides[side <span class="kw">as </span>usize]
+<a href=#569 id=569 data-nosnippet>569</a>    }
+<a href=#570 id=570 data-nosnippet>570</a>
+<a href=#571 id=571 data-nosnippet>571</a>    <span class="doccomment">/// The mean height of `side`'s points whose place along it is within
+<a href=#572 id=572 data-nosnippet>572</a>    /// `[lo, hi]`; with none there, the side's height at the middle,
+<a href=#573 id=573 data-nosnippet>573</a>    /// between the points either side of it.
+<a href=#574 id=574 data-nosnippet>574</a>    </span><span class="kw">fn </span>mean(<span class="kw-2">&amp;</span><span class="self">self</span>, side: Side, lo: f32, hi: f32) -&gt; f32 {
+<a href=#575 id=575 data-nosnippet>575</a>        <span class="kw">let </span>points = <span class="self">self</span>.side(side);
+<a href=#576 id=576 data-nosnippet>576</a>        <span class="kw">let </span>along = |p: <span class="kw-2">&amp;</span>(f32, f32, f32)| side.along(p.<span class="number">0</span>, p.<span class="number">1</span>);
+<a href=#577 id=577 data-nosnippet>577</a>        <span class="kw">let </span>a = points.partition_point(|p| along(p) &lt; lo);
+<a href=#578 id=578 data-nosnippet>578</a>        <span class="kw">let </span>b = points.partition_point(|p| along(p) &lt;= hi);
+<a href=#579 id=579 data-nosnippet>579</a>        <span class="kw">if </span>b &gt; a {
+<a href=#580 id=580 data-nosnippet>580</a>            <span class="kw">let </span>sum: f64 = points[a..b].iter().map(|p| p.<span class="number">2 </span><span class="kw">as </span>f64).sum();
+<a href=#581 id=581 data-nosnippet>581</a>            <span class="kw">return </span>(sum / (b - a) <span class="kw">as </span>f64) <span class="kw">as </span>f32;
+<a href=#582 id=582 data-nosnippet>582</a>        }
+<a href=#583 id=583 data-nosnippet>583</a>        <span class="kw">let </span>at = <span class="number">0.5 </span>* (lo + hi);
+<a href=#584 id=584 data-nosnippet>584</a>        <span class="kw">let </span>k = points.partition_point(|p| along(p) &lt; at);
+<a href=#585 id=585 data-nosnippet>585</a>        <span class="kw">match </span>(k.checked_sub(<span class="number">1</span>).and_then(|k| points.get(k)), points.get(k)) {
+<a href=#586 id=586 data-nosnippet>586</a>            (<span class="prelude-val">Some</span>(p), <span class="prelude-val">Some</span>(q)) =&gt; {
+<a href=#587 id=587 data-nosnippet>587</a>                <span class="kw">let </span>t = (at - along(p)) / (along(q) - along(p)).max(f32::EPSILON);
+<a href=#588 id=588 data-nosnippet>588</a>                p.<span class="number">2 </span>+ (q.<span class="number">2 </span>- p.<span class="number">2</span>) * t.clamp(<span class="number">0.0</span>, <span class="number">1.0</span>)
+<a href=#589 id=589 data-nosnippet>589</a>            }
+<a href=#590 id=590 data-nosnippet>590</a>            (<span class="prelude-val">Some</span>(p), <span class="prelude-val">None</span>) | (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(p)) =&gt; p.<span class="number">2</span>,
+<a href=#591 id=591 data-nosnippet>591</a>            (<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="number">0.0</span>,
+<a href=#592 id=592 data-nosnippet>592</a>        }
+<a href=#593 id=593 data-nosnippet>593</a>    }
+<a href=#594 id=594 data-nosnippet>594</a>
+<a href=#595 id=595 data-nosnippet>595</a>    <span class="doccomment">/// What a ring sample at world (x, z), `d` metres off the footprint,
+<a href=#596 id=596 data-nosnippet>596</a>    /// leans on: the border's height averaged along it over `d` either way
+<a href=#597 id=597 data-nosnippet>597</a>    /// of the nearest point (its own height at `d = 0`); past a corner, the
+<a href=#598 id=598 data-nosnippet>598</a>    /// two sides' means from the corner out to `d`, weighed by which side
+<a href=#599 id=599 data-nosnippet>599</a>    /// the sample is more beyond, so the corner meets each side's answer
+<a href=#600 id=600 data-nosnippet>600</a>    /// where it meets that side's slab.
+<a href=#601 id=601 data-nosnippet>601</a>    </span><span class="kw">fn </span>leaned_on(<span class="kw-2">&amp;</span><span class="self">self</span>, fp: Footprint, x: f32, z: f32, d: f32) -&gt; f32 {
+<a href=#602 id=602 data-nosnippet>602</a>        <span class="kw">let </span>before_x = x &lt; fp.min[<span class="number">0</span>];
+<a href=#603 id=603 data-nosnippet>603</a>        <span class="kw">let </span>past_x = x &gt; fp.max[<span class="number">0</span>];
+<a href=#604 id=604 data-nosnippet>604</a>        <span class="kw">let </span>before_z = z &lt; fp.min[<span class="number">1</span>];
+<a href=#605 id=605 data-nosnippet>605</a>        <span class="kw">let </span>past_z = z &gt; fp.max[<span class="number">1</span>];
+<a href=#606 id=606 data-nosnippet>606</a>        <span class="kw">let </span>along_x = |side| <span class="self">self</span>.mean(side, x - d, x + d);
+<a href=#607 id=607 data-nosnippet>607</a>        <span class="kw">let </span>along_z = |side| <span class="self">self</span>.mean(side, z - d, z + d);
+<a href=#608 id=608 data-nosnippet>608</a>        <span class="kw">let </span>zside = <span class="kw">if </span>before_z { Side::MinZ } <span class="kw">else </span>{ Side::MaxZ };
+<a href=#609 id=609 data-nosnippet>609</a>        <span class="kw">let </span>xside = <span class="kw">if </span>before_x { Side::MinX } <span class="kw">else </span>{ Side::MaxX };
+<a href=#610 id=610 data-nosnippet>610</a>        <span class="kw">match </span>(before_x || past_x, before_z || past_z) {
+<a href=#611 id=611 data-nosnippet>611</a>            (<span class="bool-val">false</span>, <span class="bool-val">true</span>) =&gt; along_x(zside),
+<a href=#612 id=612 data-nosnippet>612</a>            (<span class="bool-val">true</span>, <span class="bool-val">false</span>) =&gt; along_z(xside),
+<a href=#613 id=613 data-nosnippet>613</a>            (<span class="bool-val">true</span>, <span class="bool-val">true</span>) =&gt; {
+<a href=#614 id=614 data-nosnippet>614</a>                <span class="kw">let </span>(cx, cz) = fp.nearest(x, z);
+<a href=#615 id=615 data-nosnippet>615</a>                <span class="kw">let </span>run_x = <span class="kw">if </span>before_x { (cx, cx + d) } <span class="kw">else </span>{ (cx - d, cx) };
+<a href=#616 id=616 data-nosnippet>616</a>                <span class="kw">let </span>run_z = <span class="kw">if </span>before_z { (cz, cz + d) } <span class="kw">else </span>{ (cz - d, cz) };
+<a href=#617 id=617 data-nosnippet>617</a>                <span class="comment">// 0 on the line out of the corner along z (the z side's
+<a href=#618 id=618 data-nosnippet>618</a>                // slab begins there), 1 on the one along x
+<a href=#619 id=619 data-nosnippet>619</a>                </span><span class="kw">let </span>(ox, oz) = ((x - cx).abs(), (z - cz).abs());
+<a href=#620 id=620 data-nosnippet>620</a>                <span class="kw">let </span>w = ox / (ox + oz).max(f32::EPSILON);
+<a href=#621 id=621 data-nosnippet>621</a>                <span class="kw">let </span>along_zside = <span class="self">self</span>.mean(zside, run_x.<span class="number">0</span>, run_x.<span class="number">1</span>);
+<a href=#622 id=622 data-nosnippet>622</a>                <span class="kw">let </span>along_xside = <span class="self">self</span>.mean(xside, run_z.<span class="number">0</span>, run_z.<span class="number">1</span>);
+<a href=#623 id=623 data-nosnippet>623</a>                along_zside + (along_xside - along_zside) * w
+<a href=#624 id=624 data-nosnippet>624</a>            }
+<a href=#625 id=625 data-nosnippet>625</a>            <span class="comment">// On the footprint (the hole's): its nearest side's own height
+<a href=#626 id=626 data-nosnippet>626</a>            </span>(<span class="bool-val">false</span>, <span class="bool-val">false</span>) =&gt; along_x(Side::MinZ),
+<a href=#627 id=627 data-nosnippet>627</a>        }
+<a href=#628 id=628 data-nosnippet>628</a>    }
+<a href=#629 id=629 data-nosnippet>629</a>}
+<a href=#630 id=630 data-nosnippet>630</a>
+<a href=#631 id=631 data-nosnippet>631</a><span class="attr">#[derive(Default)]
+<a href=#632 id=632 data-nosnippet>632</a></span><span class="kw">struct </span>Builder {
+<a href=#633 id=633 data-nosnippet>633</a>    positions: Vec&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#634 id=634 data-nosnippet>634</a>    normals: Vec&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#635 id=635 data-nosnippet>635</a>    uvs: Vec&lt;[f32; <span class="number">2</span>]&gt;,
+<a href=#636 id=636 data-nosnippet>636</a>    indices: Vec&lt;u32&gt;,
+<a href=#637 id=637 data-nosnippet>637</a>}
+<a href=#638 id=638 data-nosnippet>638</a>
+<a href=#639 id=639 data-nosnippet>639</a><span class="kw">impl </span>Builder {
+<a href=#640 id=640 data-nosnippet>640</a>    <span class="kw">fn </span>vertex(<span class="kw-2">&amp;mut </span><span class="self">self</span>, p: [f32; <span class="number">3</span>], n: [f32; <span class="number">3</span>], uv: [f32; <span class="number">2</span>]) -&gt; u32 {
+<a href=#641 id=641 data-nosnippet>641</a>        <span class="self">self</span>.positions.push(p);
+<a href=#642 id=642 data-nosnippet>642</a>        <span class="self">self</span>.normals.push(n);
+<a href=#643 id=643 data-nosnippet>643</a>        <span class="self">self</span>.uvs.push(uv);
+<a href=#644 id=644 data-nosnippet>644</a>        (<span class="self">self</span>.positions.len() - <span class="number">1</span>) <span class="kw">as </span>u32
+<a href=#645 id=645 data-nosnippet>645</a>    }
+<a href=#646 id=646 data-nosnippet>646</a>
+<a href=#647 id=647 data-nosnippet>647</a>    <span class="doccomment">/// The triangle's face normal, unnormalized, by the winding the
+<a href=#648 id=648 data-nosnippet>648</a>    /// terrain's chunks use (front faces wound so this points up).
+<a href=#649 id=649 data-nosnippet>649</a>    </span><span class="kw">fn </span>face(<span class="kw-2">&amp;</span><span class="self">self</span>, t: [u32; <span class="number">3</span>]) -&gt; [f32; <span class="number">3</span>] {
+<a href=#650 id=650 data-nosnippet>650</a>        <span class="kw">let </span>[a, b, c] = t.map(|i| <span class="self">self</span>.positions[i <span class="kw">as </span>usize]);
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="kw">let </span>(u, v) = (
+<a href=#652 id=652 data-nosnippet>652</a>            [b[<span class="number">0</span>] - a[<span class="number">0</span>], b[<span class="number">1</span>] - a[<span class="number">1</span>], b[<span class="number">2</span>] - a[<span class="number">2</span>]],
+<a href=#653 id=653 data-nosnippet>653</a>            [c[<span class="number">0</span>] - a[<span class="number">0</span>], c[<span class="number">1</span>] - a[<span class="number">1</span>], c[<span class="number">2</span>] - a[<span class="number">2</span>]],
+<a href=#654 id=654 data-nosnippet>654</a>        );
+<a href=#655 id=655 data-nosnippet>655</a>        [
+<a href=#656 id=656 data-nosnippet>656</a>            u[<span class="number">1</span>] * v[<span class="number">2</span>] - u[<span class="number">2</span>] * v[<span class="number">1</span>],
+<a href=#657 id=657 data-nosnippet>657</a>            u[<span class="number">2</span>] * v[<span class="number">0</span>] - u[<span class="number">0</span>] * v[<span class="number">2</span>],
+<a href=#658 id=658 data-nosnippet>658</a>            u[<span class="number">0</span>] * v[<span class="number">1</span>] - u[<span class="number">1</span>] * v[<span class="number">0</span>],
+<a href=#659 id=659 data-nosnippet>659</a>        ]
+<a href=#660 id=660 data-nosnippet>660</a>    }
+<a href=#661 id=661 data-nosnippet>661</a>
+<a href=#662 id=662 data-nosnippet>662</a>    <span class="doccomment">/// A triangle of the ground, wound to face up.
+<a href=#663 id=663 data-nosnippet>663</a>    </span><span class="kw">fn </span>up(<span class="kw-2">&amp;mut </span><span class="self">self</span>, t: [u32; <span class="number">3</span>]) {
+<a href=#664 id=664 data-nosnippet>664</a>        <span class="self">self</span>.facing(t, [<span class="number">0.0</span>, <span class="number">1.0</span>, <span class="number">0.0</span>]);
+<a href=#665 id=665 data-nosnippet>665</a>    }
+<a href=#666 id=666 data-nosnippet>666</a>
+<a href=#667 id=667 data-nosnippet>667</a>    <span class="doccomment">/// A triangle wound to face `toward`.
+<a href=#668 id=668 data-nosnippet>668</a>    </span><span class="kw">fn </span>facing(<span class="kw-2">&amp;mut </span><span class="self">self</span>, t: [u32; <span class="number">3</span>], toward: [f32; <span class="number">3</span>]) {
+<a href=#669 id=669 data-nosnippet>669</a>        <span class="kw">let </span>n = <span class="self">self</span>.face(t);
+<a href=#670 id=670 data-nosnippet>670</a>        <span class="kw">let </span>dot = n[<span class="number">0</span>] * toward[<span class="number">0</span>] + n[<span class="number">1</span>] * toward[<span class="number">1</span>] + n[<span class="number">2</span>] * toward[<span class="number">2</span>];
+<a href=#671 id=671 data-nosnippet>671</a>        <span class="kw">let </span>t = <span class="kw">if </span>dot &lt; <span class="number">0.0 </span>{ [t[<span class="number">0</span>], t[<span class="number">2</span>], t[<span class="number">1</span>]] } <span class="kw">else </span>{ t };
+<a href=#672 id=672 data-nosnippet>672</a>        <span class="self">self</span>.indices.extend_from_slice(<span class="kw-2">&amp;</span>t);
+<a href=#673 id=673 data-nosnippet>673</a>    }
+<a href=#674 id=674 data-nosnippet>674</a>
+<a href=#675 id=675 data-nosnippet>675</a>    <span class="kw">fn </span>finish(<span class="self">self</span>) -&gt; TerrainChunk {
+<a href=#676 id=676 data-nosnippet>676</a>        <span class="kw">let </span><span class="kw-2">mut </span>aabb_min = [f32::MAX; <span class="number">3</span>];
+<a href=#677 id=677 data-nosnippet>677</a>        <span class="kw">let </span><span class="kw-2">mut </span>aabb_max = [f32::MIN; <span class="number">3</span>];
+<a href=#678 id=678 data-nosnippet>678</a>        <span class="kw">for </span>p <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.positions {
+<a href=#679 id=679 data-nosnippet>679</a>            <span class="kw">for </span>k <span class="kw">in </span><span class="number">0</span>..<span class="number">3 </span>{
+<a href=#680 id=680 data-nosnippet>680</a>                aabb_min[k] = aabb_min[k].min(p[k]);
+<a href=#681 id=681 data-nosnippet>681</a>                aabb_max[k] = aabb_max[k].max(p[k]);
+<a href=#682 id=682 data-nosnippet>682</a>            }
+<a href=#683 id=683 data-nosnippet>683</a>        }
+<a href=#684 id=684 data-nosnippet>684</a>        TerrainChunk {
+<a href=#685 id=685 data-nosnippet>685</a>            grid_pos: (<span class="number">0</span>, <span class="number">0</span>),
+<a href=#686 id=686 data-nosnippet>686</a>            positions: <span class="self">self</span>.positions,
+<a href=#687 id=687 data-nosnippet>687</a>            normals: <span class="self">self</span>.normals,
+<a href=#688 id=688 data-nosnippet>688</a>            uvs: <span class="self">self</span>.uvs,
+<a href=#689 id=689 data-nosnippet>689</a>            indices: <span class="self">self</span>.indices,
+<a href=#690 id=690 data-nosnippet>690</a>            aabb_min,
+<a href=#691 id=691 data-nosnippet>691</a>            aabb_max,
+<a href=#692 id=692 data-nosnippet>692</a>        }
+<a href=#693 id=693 data-nosnippet>693</a>    }
+<a href=#694 id=694 data-nosnippet>694</a>}
+<a href=#695 id=695 data-nosnippet>695</a>
+<a href=#696 id=696 data-nosnippet>696</a><span class="attr">#[cfg(test)]
+<a href=#697 id=697 data-nosnippet>697</a></span><span class="kw">mod </span>tests {
+<a href=#698 id=698 data-nosnippet>698</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#699 id=699 data-nosnippet>699</a>    <span class="kw">use </span><span class="kw">crate</span>::Terrain;
+<a href=#700 id=700 data-nosnippet>700</a>    <span class="kw">use </span>flint_core::EntityId;
+<a href=#701 id=701 data-nosnippet>701</a>
+<a href=#702 id=702 data-nosnippet>702</a>    <span class="doccomment">/// A small playable ground: 160 m square, its corner at (-80, 0, -80),
+<a href=#703 id=703 data-nosnippet>703</a>    /// a hump along +X and ripples along Z, so its border's heights vary.
+<a href=#704 id=704 data-nosnippet>704</a>    </span><span class="kw">fn </span>ground() -&gt; SceneGround {
+<a href=#705 id=705 data-nosnippet>705</a>        <span class="kw">let </span>n = <span class="number">17u32</span>;
+<a href=#706 id=706 data-nosnippet>706</a>        <span class="kw">let </span>heights = (<span class="number">0</span>..n * n)
+<a href=#707 id=707 data-nosnippet>707</a>            .map(|k| {
+<a href=#708 id=708 data-nosnippet>708</a>                <span class="kw">let </span>(x, z) = ((k % n) <span class="kw">as </span>f32 / <span class="number">16.0</span>, (k / n) <span class="kw">as </span>f32 / <span class="number">16.0</span>);
+<a href=#709 id=709 data-nosnippet>709</a>                <span class="number">0.3 </span>+ <span class="number">0.4 </span>* x * x + <span class="number">0.2 </span>* (z * <span class="number">6.0</span>).sin().abs()
+<a href=#710 id=710 data-nosnippet>710</a>            })
+<a href=#711 id=711 data-nosnippet>711</a>            .collect();
+<a href=#712 id=712 data-nosnippet>712</a>        <span class="kw">let </span>hm = Heightmap::from_raw(heights, n, n);
+<a href=#713 id=713 data-nosnippet>713</a>        <span class="kw">let </span>config = TerrainConfig {
+<a href=#714 id=714 data-nosnippet>714</a>            width: <span class="number">160.0</span>,
+<a href=#715 id=715 data-nosnippet>715</a>            depth: <span class="number">160.0</span>,
+<a href=#716 id=716 data-nosnippet>716</a>            height_scale: <span class="number">40.0</span>,
+<a href=#717 id=717 data-nosnippet>717</a>            chunk_resolution: <span class="number">8</span>,
+<a href=#718 id=718 data-nosnippet>718</a>            ..TerrainConfig::default()
+<a href=#719 id=719 data-nosnippet>719</a>        };
+<a href=#720 id=720 data-nosnippet>720</a>        <span class="kw">let </span>terrain = Terrain::generate(<span class="kw-2">&amp;</span>hm, <span class="kw-2">&amp;</span>config);
+<a href=#721 id=721 data-nosnippet>721</a>        SceneGround::one(terrain.ground(EntityId(<span class="number">1</span>), <span class="string">"near"</span>, <span class="kw-2">&amp;</span>config, [-<span class="number">80.0</span>, <span class="number">0.0</span>, -<span class="number">80.0</span>], <span class="prelude-val">None</span>))
+<a href=#722 id=722 data-nosnippet>722</a>    }
+<a href=#723 id=723 data-nosnippet>723</a>
+<a href=#724 id=724 data-nosnippet>724</a>    <span class="doccomment">/// The ring: 65 x 65 samples over 1280 m (20 m cells) in chunks of 8,
+<a href=#725 id=725 data-nosnippet>725</a>    /// its corner at (-640, -50, -640), rolling hills.
+<a href=#726 id=726 data-nosnippet>726</a>    </span><span class="kw">fn </span>ring(lod_distance: f32) -&gt; (Heightmap, TerrainConfig, [f32; <span class="number">3</span>]) {
+<a href=#727 id=727 data-nosnippet>727</a>        <span class="kw">let </span>n = <span class="number">65u32</span>;
+<a href=#728 id=728 data-nosnippet>728</a>        <span class="kw">let </span>heights = (<span class="number">0</span>..n * n)
+<a href=#729 id=729 data-nosnippet>729</a>            .map(|k| {
+<a href=#730 id=730 data-nosnippet>730</a>                <span class="kw">let </span>(x, z) = ((k % n) <span class="kw">as </span>f32 * <span class="number">0.37</span>, (k / n) <span class="kw">as </span>f32 * <span class="number">0.29</span>);
+<a href=#731 id=731 data-nosnippet>731</a>                <span class="number">0.5 </span>+ <span class="number">0.25 </span>* x.sin() * z.cos() + <span class="number">0.1 </span>* (x * <span class="number">3.1 </span>+ z).sin()
+<a href=#732 id=732 data-nosnippet>732</a>            })
+<a href=#733 id=733 data-nosnippet>733</a>            .collect();
+<a href=#734 id=734 data-nosnippet>734</a>        <span class="kw">let </span>config = TerrainConfig {
+<a href=#735 id=735 data-nosnippet>735</a>            width: <span class="number">1280.0</span>,
+<a href=#736 id=736 data-nosnippet>736</a>            depth: <span class="number">1280.0</span>,
+<a href=#737 id=737 data-nosnippet>737</a>            height_scale: <span class="number">200.0</span>,
+<a href=#738 id=738 data-nosnippet>738</a>            chunk_resolution: <span class="number">8</span>,
+<a href=#739 id=739 data-nosnippet>739</a>            lod_distance,
+<a href=#740 id=740 data-nosnippet>740</a>            ..TerrainConfig::default()
+<a href=#741 id=741 data-nosnippet>741</a>        };
+<a href=#742 id=742 data-nosnippet>742</a>        (
+<a href=#743 id=743 data-nosnippet>743</a>            Heightmap::from_raw(heights, n, n),
+<a href=#744 id=744 data-nosnippet>744</a>            config,
+<a href=#745 id=745 data-nosnippet>745</a>            [-<span class="number">640.0</span>, -<span class="number">50.0</span>, -<span class="number">640.0</span>],
+<a href=#746 id=746 data-nosnippet>746</a>        )
+<a href=#747 id=747 data-nosnippet>747</a>    }
+<a href=#748 id=748 data-nosnippet>748</a>
+<a href=#749 id=749 data-nosnippet>749</a>    <span class="kw">fn </span>mesh(lod_distance: f32, near: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>SceneGround&gt;) -&gt; (FarMesh, [f32; <span class="number">3</span>]) {
+<a href=#750 id=750 data-nosnippet>750</a>        <span class="kw">let </span>(hm, config, origin) = ring(lod_distance);
+<a href=#751 id=751 data-nosnippet>751</a>        <span class="kw">let </span>blend = FarRing { blend: <span class="number">200.0 </span>};
+<a href=#752 id=752 data-nosnippet>752</a>        (far_mesh(<span class="kw-2">&amp;</span>hm, <span class="kw-2">&amp;</span>config, origin, near, blend), origin)
+<a href=#753 id=753 data-nosnippet>753</a>    }
+<a href=#754 id=754 data-nosnippet>754</a>
+<a href=#755 id=755 data-nosnippet>755</a>    <span class="kw">fn </span>triangles(chunk: <span class="kw-2">&amp;</span>TerrainChunk) -&gt; <span class="kw">impl </span>Iterator&lt;Item = [[f32; <span class="number">3</span>]; <span class="number">3</span>]&gt; + <span class="lifetime">'_ </span>{
+<a href=#756 id=756 data-nosnippet>756</a>        chunk
+<a href=#757 id=757 data-nosnippet>757</a>            .indices
+<a href=#758 id=758 data-nosnippet>758</a>            .chunks(<span class="number">3</span>)
+<a href=#759 id=759 data-nosnippet>759</a>            .map(|t| [<span class="number">0</span>, <span class="number">1</span>, <span class="number">2</span>].map(|k| chunk.positions[t[k] <span class="kw">as </span>usize]))
+<a href=#760 id=760 data-nosnippet>760</a>    }
+<a href=#761 id=761 data-nosnippet>761</a>
+<a href=#762 id=762 data-nosnippet>762</a>    <span class="doccomment">/// Twice the triangle's area seen from above, signed: positive when it
+<a href=#763 id=763 data-nosnippet>763</a>    /// is wound to face up.
+<a href=#764 id=764 data-nosnippet>764</a>    </span><span class="kw">fn </span>plan_area(t: <span class="kw-2">&amp;</span>[[f32; <span class="number">3</span>]; <span class="number">3</span>]) -&gt; f32 {
+<a href=#765 id=765 data-nosnippet>765</a>        <span class="kw">let </span>(a, b, c) = (t[<span class="number">0</span>], t[<span class="number">1</span>], t[<span class="number">2</span>]);
+<a href=#766 id=766 data-nosnippet>766</a>        (b[<span class="number">2</span>] - a[<span class="number">2</span>]) * (c[<span class="number">0</span>] - a[<span class="number">0</span>]) - (b[<span class="number">0</span>] - a[<span class="number">0</span>]) * (c[<span class="number">2</span>] - a[<span class="number">2</span>])
+<a href=#767 id=767 data-nosnippet>767</a>    }
+<a href=#768 id=768 data-nosnippet>768</a>
+<a href=#769 id=769 data-nosnippet>769</a>    <span class="kw">fn </span>holds(t: <span class="kw-2">&amp;</span>[[f32; <span class="number">3</span>]; <span class="number">3</span>], x: f32, z: f32) -&gt; bool {
+<a href=#770 id=770 data-nosnippet>770</a>        <span class="kw">let </span>side =
+<a href=#771 id=771 data-nosnippet>771</a>            |p: [f32; <span class="number">3</span>], q: [f32; <span class="number">3</span>]| (q[<span class="number">0</span>] - p[<span class="number">0</span>]) * (z - p[<span class="number">2</span>]) - (q[<span class="number">2</span>] - p[<span class="number">2</span>]) * (x - p[<span class="number">0</span>]);
+<a href=#772 id=772 data-nosnippet>772</a>        <span class="kw">let </span>s = [side(t[<span class="number">0</span>], t[<span class="number">1</span>]), side(t[<span class="number">1</span>], t[<span class="number">2</span>]), side(t[<span class="number">2</span>], t[<span class="number">0</span>])];
+<a href=#773 id=773 data-nosnippet>773</a>        <span class="kw">let </span>eps = <span class="number">1e-3</span>;
+<a href=#774 id=774 data-nosnippet>774</a>        s.iter().all(|v| <span class="kw-2">*</span>v &gt;= -eps) || s.iter().all(|v| <span class="kw-2">*</span>v &lt;= eps)
+<a href=#775 id=775 data-nosnippet>775</a>    }
+<a href=#776 id=776 data-nosnippet>776</a>
+<a href=#777 id=777 data-nosnippet>777</a>    <span class="attr">#[test]
+<a href=#778 id=778 data-nosnippet>778</a>    </span><span class="kw">fn </span>no_triangle_of_the_ring_lies_over_the_playable_ground() {
+<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">let </span>near = ground();
+<a href=#780 id=780 data-nosnippet>780</a>        <span class="kw">let </span>(far, origin) = mesh(<span class="number">100.0</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near));
+<a href=#781 id=781 data-nosnippet>781</a>        <span class="kw">let </span>fp = Footprint::of(<span class="kw-2">&amp;</span>near).unwrap();
+<a href=#782 id=782 data-nosnippet>782</a>        <span class="macro">assert!</span>(far.stitched &gt; <span class="number">0</span>, <span class="string">"the ring is stitched to the border"</span>);
+<a href=#783 id=783 data-nosnippet>783</a>        <span class="kw">for </span>t <span class="kw">in </span>triangles(<span class="kw-2">&amp;</span>far.chunk) {
+<a href=#784 id=784 data-nosnippet>784</a>            <span class="kw">let </span>x = (t[<span class="number">0</span>][<span class="number">0</span>] + t[<span class="number">1</span>][<span class="number">0</span>] + t[<span class="number">2</span>][<span class="number">0</span>]) / <span class="number">3.0 </span>+ origin[<span class="number">0</span>];
+<a href=#785 id=785 data-nosnippet>785</a>            <span class="kw">let </span>z = (t[<span class="number">0</span>][<span class="number">2</span>] + t[<span class="number">1</span>][<span class="number">2</span>] + t[<span class="number">2</span>][<span class="number">2</span>]) / <span class="number">3.0 </span>+ origin[<span class="number">2</span>];
+<a href=#786 id=786 data-nosnippet>786</a>            <span class="kw">let </span>inside = x &gt; fp.min[<span class="number">0</span>] + <span class="number">1e-3
+<a href=#787 id=787 data-nosnippet>787</a>                </span>&amp;&amp; x &lt; fp.max[<span class="number">0</span>] - <span class="number">1e-3
+<a href=#788 id=788 data-nosnippet>788</a>                </span>&amp;&amp; z &gt; fp.min[<span class="number">1</span>] + <span class="number">1e-3
+<a href=#789 id=789 data-nosnippet>789</a>                </span>&amp;&amp; z &lt; fp.max[<span class="number">1</span>] - <span class="number">1e-3</span>;
+<a href=#790 id=790 data-nosnippet>790</a>            <span class="macro">assert!</span>(!inside, <span class="string">"a triangle at ({x}, {z}) is over the ground"</span>);
+<a href=#791 id=791 data-nosnippet>791</a>        }
+<a href=#792 id=792 data-nosnippet>792</a>    }
+<a href=#793 id=793 data-nosnippet>793</a>
+<a href=#794 id=794 data-nosnippet>794</a>    <span class="doccomment">/// Seen from above, every point of the ring off the playable ground is
+<a href=#795 id=795 data-nosnippet>795</a>    /// under a triangle: the hole is the ground's and no more, and the
+<a href=#796 id=796 data-nosnippet>796</a>    /// stitch leaves no gap between the two.
+<a href=#797 id=797 data-nosnippet>797</a>    </span><span class="attr">#[test]
+<a href=#798 id=798 data-nosnippet>798</a>    </span><span class="kw">fn </span>the_ring_covers_everything_around_the_ground_without_a_gap() {
+<a href=#799 id=799 data-nosnippet>799</a>        <span class="kw">let </span>near = ground();
+<a href=#800 id=800 data-nosnippet>800</a>        <span class="kw">let </span>(far, origin) = mesh(<span class="number">100.0</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near));
+<a href=#801 id=801 data-nosnippet>801</a>        <span class="kw">let </span>fp = Footprint::of(<span class="kw-2">&amp;</span>near).unwrap();
+<a href=#802 id=802 data-nosnippet>802</a>        <span class="kw">let </span>tris: Vec&lt;<span class="kw">_</span>&gt; = triangles(<span class="kw-2">&amp;</span>far.chunk)
+<a href=#803 id=803 data-nosnippet>803</a>            .filter(|t| plan_area(t).abs() &gt; <span class="number">1e-4</span>)
+<a href=#804 id=804 data-nosnippet>804</a>            .collect();
+<a href=#805 id=805 data-nosnippet>805</a>        <span class="comment">// A grid of points over the ring, and more along the border
+<a href=#806 id=806 data-nosnippet>806</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>points = Vec::new();
+<a href=#807 id=807 data-nosnippet>807</a>        <span class="kw">for </span>a <span class="kw">in </span><span class="number">0</span>..<span class="number">48 </span>{
+<a href=#808 id=808 data-nosnippet>808</a>            <span class="kw">for </span>b <span class="kw">in </span><span class="number">0</span>..<span class="number">48 </span>{
+<a href=#809 id=809 data-nosnippet>809</a>                points.push((-<span class="number">630.0 </span>+ a <span class="kw">as </span>f32 * <span class="number">26.6</span>, -<span class="number">630.0 </span>+ b <span class="kw">as </span>f32 * <span class="number">26.6</span>));
+<a href=#810 id=810 data-nosnippet>810</a>            }
+<a href=#811 id=811 data-nosnippet>811</a>        }
+<a href=#812 id=812 data-nosnippet>812</a>        <span class="kw">for </span>k <span class="kw">in </span><span class="number">0</span>..<span class="number">200 </span>{
+<a href=#813 id=813 data-nosnippet>813</a>            <span class="kw">let </span>t = k <span class="kw">as </span>f32 / <span class="number">200.0 </span>* <span class="number">160.0 </span>- <span class="number">80.0</span>;
+<a href=#814 id=814 data-nosnippet>814</a>            <span class="kw">for </span>off <span class="kw">in </span>[<span class="number">0.05</span>, <span class="number">3.0</span>, <span class="number">17.0</span>, <span class="number">31.0</span>] {
+<a href=#815 id=815 data-nosnippet>815</a>                points.extend([
+<a href=#816 id=816 data-nosnippet>816</a>                    (t, -<span class="number">80.0 </span>- off),
+<a href=#817 id=817 data-nosnippet>817</a>                    (t, <span class="number">80.0 </span>+ off),
+<a href=#818 id=818 data-nosnippet>818</a>                    (-<span class="number">80.0 </span>- off, t),
+<a href=#819 id=819 data-nosnippet>819</a>                    (<span class="number">80.0 </span>+ off, t),
+<a href=#820 id=820 data-nosnippet>820</a>                ]);
+<a href=#821 id=821 data-nosnippet>821</a>            }
+<a href=#822 id=822 data-nosnippet>822</a>        }
+<a href=#823 id=823 data-nosnippet>823</a>        <span class="kw">for </span>(x, z) <span class="kw">in </span>points {
+<a href=#824 id=824 data-nosnippet>824</a>            <span class="kw">if </span>fp.distance(x, z) &lt;= <span class="number">0.0 </span>{
+<a href=#825 id=825 data-nosnippet>825</a>                <span class="kw">continue</span>;
+<a href=#826 id=826 data-nosnippet>826</a>            }
+<a href=#827 id=827 data-nosnippet>827</a>            <span class="kw">let </span>(lx, lz) = (x - origin[<span class="number">0</span>], z - origin[<span class="number">2</span>]);
+<a href=#828 id=828 data-nosnippet>828</a>            <span class="macro">assert!</span>(
+<a href=#829 id=829 data-nosnippet>829</a>                tris.iter().any(|t| holds(t, lx, lz)),
+<a href=#830 id=830 data-nosnippet>830</a>                <span class="string">"nothing drawn at ({x}, {z})"
+<a href=#831 id=831 data-nosnippet>831</a>            </span>);
+<a href=#832 id=832 data-nosnippet>832</a>        }
+<a href=#833 id=833 data-nosnippet>833</a>    }
+<a href=#834 id=834 data-nosnippet>834</a>
+<a href=#835 id=835 data-nosnippet>835</a>    <span class="attr">#[test]
+<a href=#836 id=836 data-nosnippet>836</a>    </span><span class="kw">fn </span>the_stitch_meets_every_border_vertex_of_the_ground_at_its_height() {
+<a href=#837 id=837 data-nosnippet>837</a>        <span class="kw">let </span>near = ground();
+<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span>(far, origin) = mesh(<span class="number">100.0</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near));
+<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">let </span>tile = <span class="kw-2">&amp;</span>near.tiles[<span class="number">0</span>];
+<a href=#840 id=840 data-nosnippet>840</a>        <span class="kw">let </span>(columns, rows) = (tile.grid.columns, tile.grid.rows);
+<a href=#841 id=841 data-nosnippet>841</a>        <span class="kw">let </span><span class="kw-2">mut </span>checked = <span class="number">0</span>;
+<a href=#842 id=842 data-nosnippet>842</a>        <span class="kw">for </span>r <span class="kw">in </span><span class="number">0</span>..rows {
+<a href=#843 id=843 data-nosnippet>843</a>            <span class="kw">for </span>c <span class="kw">in </span><span class="number">0</span>..columns {
+<a href=#844 id=844 data-nosnippet>844</a>                <span class="kw">if </span>!(r == <span class="number">0 </span>|| c == <span class="number">0 </span>|| r == rows - <span class="number">1 </span>|| c == columns - <span class="number">1</span>) {
+<a href=#845 id=845 data-nosnippet>845</a>                    <span class="kw">continue</span>;
+<a href=#846 id=846 data-nosnippet>846</a>                }
+<a href=#847 id=847 data-nosnippet>847</a>                <span class="kw">let </span>x = tile.origin[<span class="number">0</span>] + c <span class="kw">as </span>f32 * <span class="number">10.0</span>;
+<a href=#848 id=848 data-nosnippet>848</a>                <span class="kw">let </span>z = tile.origin[<span class="number">2</span>] + r <span class="kw">as </span>f32 * <span class="number">10.0</span>;
+<a href=#849 id=849 data-nosnippet>849</a>                <span class="kw">let </span>y = tile.grid.heights[r * columns + c];
+<a href=#850 id=850 data-nosnippet>850</a>                <span class="kw">let </span>found = far.chunk.positions.iter().any(|p| {
+<a href=#851 id=851 data-nosnippet>851</a>                    (p[<span class="number">0</span>] + origin[<span class="number">0</span>] - x).abs() &lt; <span class="number">1e-3
+<a href=#852 id=852 data-nosnippet>852</a>                        </span>&amp;&amp; (p[<span class="number">2</span>] + origin[<span class="number">2</span>] - z).abs() &lt; <span class="number">1e-3
+<a href=#853 id=853 data-nosnippet>853</a>                        </span>&amp;&amp; (p[<span class="number">1</span>] + origin[<span class="number">1</span>] - y).abs() &lt; <span class="number">1e-4
+<a href=#854 id=854 data-nosnippet>854</a>                </span>});
+<a href=#855 id=855 data-nosnippet>855</a>                <span class="macro">assert!</span>(found, <span class="string">"no ring vertex on the border vertex ({x}, {y}, {z})"</span>);
+<a href=#856 id=856 data-nosnippet>856</a>                checked += <span class="number">1</span>;
+<a href=#857 id=857 data-nosnippet>857</a>            }
+<a href=#858 id=858 data-nosnippet>858</a>        }
+<a href=#859 id=859 data-nosnippet>859</a>        <span class="macro">assert_eq!</span>(checked, <span class="number">64</span>);
+<a href=#860 id=860 data-nosnippet>860</a>    }
+<a href=#861 id=861 data-nosnippet>861</a>
+<a href=#862 id=862 data-nosnippet>862</a>    <span class="attr">#[test]
+<a href=#863 id=863 data-nosnippet>863</a>    </span><span class="kw">fn </span>the_ring_rises_from_the_borders_height_to_its_own() {
+<a href=#864 id=864 data-nosnippet>864</a>        <span class="kw">let </span>near = ground();
+<a href=#865 id=865 data-nosnippet>865</a>        <span class="kw">let </span>(hm, config, origin) = ring(<span class="number">0.0</span>);
+<a href=#866 id=866 data-nosnippet>866</a>        <span class="kw">let </span>far = far_mesh(<span class="kw-2">&amp;</span>hm, <span class="kw-2">&amp;</span>config, origin, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near), FarRing { blend: <span class="number">200.0 </span>});
+<a href=#867 id=867 data-nosnippet>867</a>        <span class="kw">let </span>fp = Footprint::of(<span class="kw-2">&amp;</span>near).unwrap();
+<a href=#868 id=868 data-nosnippet>868</a>        <span class="comment">// With no steps there are no skirts: every vertex off the border
+<a href=#869 id=869 data-nosnippet>869</a>        // is one of the ring's samples
+<a href=#870 id=870 data-nosnippet>870</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>leaning = <span class="number">0</span>;
+<a href=#871 id=871 data-nosnippet>871</a>        <span class="kw">for </span>p <span class="kw">in </span><span class="kw-2">&amp;</span>far.chunk.positions {
+<a href=#872 id=872 data-nosnippet>872</a>            <span class="kw">let </span>(x, z) = (p[<span class="number">0</span>] + origin[<span class="number">0</span>], p[<span class="number">2</span>] + origin[<span class="number">2</span>]);
+<a href=#873 id=873 data-nosnippet>873</a>            <span class="kw">let </span>d = fp.distance(x, z);
+<a href=#874 id=874 data-nosnippet>874</a>            <span class="kw">let </span>(i, j) = ((p[<span class="number">0</span>] / <span class="number">20.0</span>).round(), (p[<span class="number">2</span>] / <span class="number">20.0</span>).round());
+<a href=#875 id=875 data-nosnippet>875</a>            <span class="kw">if </span>d &lt;= <span class="number">0.0 </span>|| (p[<span class="number">0</span>] - i * <span class="number">20.0</span>).abs() &gt; <span class="number">1e-3 </span>|| (p[<span class="number">2</span>] - j * <span class="number">20.0</span>).abs() &gt; <span class="number">1e-3 </span>{
+<a href=#876 id=876 data-nosnippet>876</a>                <span class="kw">continue</span>;
+<a href=#877 id=877 data-nosnippet>877</a>            }
+<a href=#878 id=878 data-nosnippet>878</a>            <span class="kw">let </span>own = hm.get(i <span class="kw">as </span>u32, j <span class="kw">as </span>u32) * config.height_scale;
+<a href=#879 id=879 data-nosnippet>879</a>            <span class="kw">if </span>d &gt;= <span class="number">200.0 </span>{
+<a href=#880 id=880 data-nosnippet>880</a>                <span class="macro">assert_eq!</span>(p[<span class="number">1</span>], own, <span class="string">"past the blend, the recipe's height"</span>);
+<a href=#881 id=881 data-nosnippet>881</a>            } <span class="kw">else if </span>d &gt; <span class="number">0.0 </span>&amp;&amp; d &lt; <span class="number">25.0 </span>{
+<a href=#882 id=882 data-nosnippet>882</a>                <span class="comment">// Near the border, between the heights the border has
+<a href=#883 id=883 data-nosnippet>883</a>                // within as far either way of the nearest point
+<a href=#884 id=884 data-nosnippet>884</a>                </span><span class="kw">let </span>(bx, bz) = fp.nearest(x, z);
+<a href=#885 id=885 data-nosnippet>885</a>                <span class="kw">let </span>span = (<span class="number">0</span>..=<span class="number">8</span>).map(|k| {
+<a href=#886 id=886 data-nosnippet>886</a>                    <span class="kw">let </span>s = -d + k <span class="kw">as </span>f32 * d / <span class="number">4.0</span>;
+<a href=#887 id=887 data-nosnippet>887</a>                    <span class="kw">let </span>(sx, sz) = <span class="kw">if </span>bx == x { (bx + s, bz) } <span class="kw">else </span>{ (bx, bz + s) };
+<a href=#888 id=888 data-nosnippet>888</a>                    near.height(
+<a href=#889 id=889 data-nosnippet>889</a>                        sx.clamp(fp.min[<span class="number">0</span>], fp.max[<span class="number">0</span>]),
+<a href=#890 id=890 data-nosnippet>890</a>                        sz.clamp(fp.min[<span class="number">1</span>], fp.max[<span class="number">1</span>]),
+<a href=#891 id=891 data-nosnippet>891</a>                    ) - origin[<span class="number">1</span>]
+<a href=#892 id=892 data-nosnippet>892</a>                });
+<a href=#893 id=893 data-nosnippet>893</a>                <span class="kw">let </span>(lo, hi) = span.fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
+<a href=#894 id=894 data-nosnippet>894</a>                <span class="kw">let </span>slack = <span class="number">0.05 </span>* (own - lo).abs().max((own - hi).abs()) + <span class="number">1e-3</span>;
+<a href=#895 id=895 data-nosnippet>895</a>                <span class="macro">assert!</span>(
+<a href=#896 id=896 data-nosnippet>896</a>                    p[<span class="number">1</span>] &gt; lo - slack &amp;&amp; p[<span class="number">1</span>] &lt; hi + slack,
+<a href=#897 id=897 data-nosnippet>897</a>                    <span class="string">"{d} m out, {} against the border's {lo} to {hi}"</span>,
+<a href=#898 id=898 data-nosnippet>898</a>                    p[<span class="number">1</span>]
+<a href=#899 id=899 data-nosnippet>899</a>                );
+<a href=#900 id=900 data-nosnippet>900</a>                leaning += <span class="number">1</span>;
+<a href=#901 id=901 data-nosnippet>901</a>            }
+<a href=#902 id=902 data-nosnippet>902</a>        }
+<a href=#903 id=903 data-nosnippet>903</a>        <span class="macro">assert!</span>(leaning &gt; <span class="number">8</span>, <span class="string">"{leaning} samples near the border"</span>);
+<a href=#904 id=904 data-nosnippet>904</a>    }
+<a href=#905 id=905 data-nosnippet>905</a>
+<a href=#906 id=906 data-nosnippet>906</a>    <span class="doccomment">/// What the ring leans on runs on without a step from a side's slab
+<a href=#907 id=907 data-nosnippet>907</a>    /// into the corner beyond it: a step there drew a line out of each
+<a href=#908 id=908 data-nosnippet>908</a>    /// corner of the Mountain, kilometres long.
+<a href=#909 id=909 data-nosnippet>909</a>    </span><span class="attr">#[test]
+<a href=#910 id=910 data-nosnippet>910</a>    </span><span class="kw">fn </span>what_the_ring_leans_on_has_no_step_at_a_corner() {
+<a href=#911 id=911 data-nosnippet>911</a>        <span class="kw">let </span>near = ground();
+<a href=#912 id=912 data-nosnippet>912</a>        <span class="kw">let </span>fp = Footprint::of(<span class="kw-2">&amp;</span>near).unwrap();
+<a href=#913 id=913 data-nosnippet>913</a>        <span class="kw">let </span>border = Border::of(<span class="kw-2">&amp;</span>near, fp);
+<a href=#914 id=914 data-nosnippet>914</a>        <span class="kw">for </span>d <span class="kw">in </span>[<span class="number">5.0f32</span>, <span class="number">60.0</span>, <span class="number">150.0</span>, <span class="number">400.0</span>] {
+<a href=#915 id=915 data-nosnippet>915</a>            <span class="kw">for </span>corner <span class="kw">in </span>[(fp.min[<span class="number">0</span>], fp.min[<span class="number">1</span>]), (fp.max[<span class="number">0</span>], fp.max[<span class="number">1</span>])] {
+<a href=#916 id=916 data-nosnippet>916</a>                <span class="kw">let </span>sx = <span class="kw">if </span>corner.<span class="number">0 </span>== fp.min[<span class="number">0</span>] { -<span class="number">1.0 </span>} <span class="kw">else </span>{ <span class="number">1.0 </span>};
+<a href=#917 id=917 data-nosnippet>917</a>                <span class="kw">let </span>sz = <span class="kw">if </span>corner.<span class="number">1 </span>== fp.min[<span class="number">1</span>] { -<span class="number">1.0 </span>} <span class="kw">else </span>{ <span class="number">1.0 </span>};
+<a href=#918 id=918 data-nosnippet>918</a>                <span class="comment">// Just inside the z side's slab, and just past it
+<a href=#919 id=919 data-nosnippet>919</a>                </span><span class="kw">let </span>(x, z) = (corner.<span class="number">0 </span>- sx * <span class="number">0.01</span>, corner.<span class="number">1 </span>+ sz * d);
+<a href=#920 id=920 data-nosnippet>920</a>                <span class="kw">let </span>a = border.leaned_on(fp, x, z, fp.distance(x, z));
+<a href=#921 id=921 data-nosnippet>921</a>                <span class="kw">let </span>(x, z) = (corner.<span class="number">0 </span>+ sx * <span class="number">0.01</span>, corner.<span class="number">1 </span>+ sz * d);
+<a href=#922 id=922 data-nosnippet>922</a>                <span class="kw">let </span>b = border.leaned_on(fp, x, z, fp.distance(x, z));
+<a href=#923 id=923 data-nosnippet>923</a>                <span class="macro">assert!</span>(
+<a href=#924 id=924 data-nosnippet>924</a>                    (a - b).abs() &lt; <span class="number">0.05</span>,
+<a href=#925 id=925 data-nosnippet>925</a>                    <span class="string">"{d} m out by {corner:?}: {a} then {b}"
+<a href=#926 id=926 data-nosnippet>926</a>                </span>);
+<a href=#927 id=927 data-nosnippet>927</a>                <span class="comment">// And the x side's
+<a href=#928 id=928 data-nosnippet>928</a>                </span><span class="kw">let </span>(x, z) = (corner.<span class="number">0 </span>+ sx * d, corner.<span class="number">1 </span>- sz * <span class="number">0.01</span>);
+<a href=#929 id=929 data-nosnippet>929</a>                <span class="kw">let </span>a = border.leaned_on(fp, x, z, fp.distance(x, z));
+<a href=#930 id=930 data-nosnippet>930</a>                <span class="kw">let </span>(x, z) = (corner.<span class="number">0 </span>+ sx * d, corner.<span class="number">1 </span>+ sz * <span class="number">0.01</span>);
+<a href=#931 id=931 data-nosnippet>931</a>                <span class="kw">let </span>b = border.leaned_on(fp, x, z, fp.distance(x, z));
+<a href=#932 id=932 data-nosnippet>932</a>                <span class="macro">assert!</span>(
+<a href=#933 id=933 data-nosnippet>933</a>                    (a - b).abs() &lt; <span class="number">0.05</span>,
+<a href=#934 id=934 data-nosnippet>934</a>                    <span class="string">"{d} m out by {corner:?}: {a} then {b}"
+<a href=#935 id=935 data-nosnippet>935</a>                </span>);
+<a href=#936 id=936 data-nosnippet>936</a>            }
+<a href=#937 id=937 data-nosnippet>937</a>        }
+<a href=#938 id=938 data-nosnippet>938</a>    }
+<a href=#939 id=939 data-nosnippet>939</a>
+<a href=#940 id=940 data-nosnippet>940</a>    <span class="doccomment">/// A ring of flat land leans on a rippled border: out from it the
+<a href=#941 id=941 data-nosnippet>941</a>    /// ripples smooth away, not run on as streaks (the border's height
+<a href=#942 id=942 data-nosnippet>942</a>    /// averaged over as far as the sample is from it).
+<a href=#943 id=943 data-nosnippet>943</a>    </span><span class="attr">#[test]
+<a href=#944 id=944 data-nosnippet>944</a>    </span><span class="kw">fn </span>the_borders_bumps_smooth_out_instead_of_running_on() {
+<a href=#945 id=945 data-nosnippet>945</a>        <span class="kw">let </span>near = ground();
+<a href=#946 id=946 data-nosnippet>946</a>        <span class="kw">let </span>(<span class="kw">_</span>, config, origin) = ring(<span class="number">0.0</span>);
+<a href=#947 id=947 data-nosnippet>947</a>        <span class="kw">let </span>flat = Heightmap::from_raw(<span class="macro">vec!</span>[<span class="number">0.5</span>; <span class="number">65 </span>* <span class="number">65</span>], <span class="number">65</span>, <span class="number">65</span>);
+<a href=#948 id=948 data-nosnippet>948</a>        <span class="kw">let </span>far = far_mesh(
+<a href=#949 id=949 data-nosnippet>949</a>            <span class="kw-2">&amp;</span>flat,
+<a href=#950 id=950 data-nosnippet>950</a>            <span class="kw-2">&amp;</span>config,
+<a href=#951 id=951 data-nosnippet>951</a>            origin,
+<a href=#952 id=952 data-nosnippet>952</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near),
+<a href=#953 id=953 data-nosnippet>953</a>            FarRing { blend: <span class="number">400.0 </span>},
+<a href=#954 id=954 data-nosnippet>954</a>        );
+<a href=#955 id=955 data-nosnippet>955</a>        <span class="kw">let </span>fp = Footprint::of(<span class="kw-2">&amp;</span>near).unwrap();
+<a href=#956 id=956 data-nosnippet>956</a>        <span class="comment">// The -x side's border ripples along z (|sin 6v| on the ground)
+<a href=#957 id=957 data-nosnippet>957</a>        </span><span class="kw">let </span>border: Vec&lt;f32&gt; = (<span class="number">0</span>..=<span class="number">16</span>)
+<a href=#958 id=958 data-nosnippet>958</a>            .map(|k| near.height(fp.min[<span class="number">0</span>], fp.min[<span class="number">1</span>] + k <span class="kw">as </span>f32 * <span class="number">10.0</span>))
+<a href=#959 id=959 data-nosnippet>959</a>            .collect();
+<a href=#960 id=960 data-nosnippet>960</a>        <span class="kw">let </span>range = |v: <span class="kw-2">&amp;</span>[f32]| {
+<a href=#961 id=961 data-nosnippet>961</a>            v.iter().cloned().fold(f32::MIN, f32::max) - v.iter().cloned().fold(f32::MAX, f32::min)
+<a href=#962 id=962 data-nosnippet>962</a>        };
+<a href=#963 id=963 data-nosnippet>963</a>        <span class="comment">// The ring's samples 120 m out from that side, along it
+<a href=#964 id=964 data-nosnippet>964</a>        </span><span class="kw">let </span>x = fp.min[<span class="number">0</span>] - <span class="number">120.0</span>;
+<a href=#965 id=965 data-nosnippet>965</a>        <span class="kw">let </span>out: Vec&lt;f32&gt; = far
+<a href=#966 id=966 data-nosnippet>966</a>            .chunk
+<a href=#967 id=967 data-nosnippet>967</a>            .positions
+<a href=#968 id=968 data-nosnippet>968</a>            .iter()
+<a href=#969 id=969 data-nosnippet>969</a>            .filter(|p| {
+<a href=#970 id=970 data-nosnippet>970</a>                <span class="kw">let </span>(px, pz) = (p[<span class="number">0</span>] + origin[<span class="number">0</span>], p[<span class="number">2</span>] + origin[<span class="number">2</span>]);
+<a href=#971 id=971 data-nosnippet>971</a>                (px - x).abs() &lt; <span class="number">1e-3 </span>&amp;&amp; pz &gt; fp.min[<span class="number">1</span>] &amp;&amp; pz &lt; fp.max[<span class="number">1</span>]
+<a href=#972 id=972 data-nosnippet>972</a>            })
+<a href=#973 id=973 data-nosnippet>973</a>            .map(|p| p[<span class="number">1</span>] + origin[<span class="number">1</span>])
+<a href=#974 id=974 data-nosnippet>974</a>            .collect();
+<a href=#975 id=975 data-nosnippet>975</a>        <span class="macro">assert!</span>(out.len() &gt;= <span class="number">6</span>, <span class="string">"{} samples"</span>, out.len());
+<a href=#976 id=976 data-nosnippet>976</a>        <span class="macro">assert!</span>(
+<a href=#977 id=977 data-nosnippet>977</a>            range(<span class="kw-2">&amp;</span>out) &lt; <span class="number">0.25 </span>* range(<span class="kw-2">&amp;</span>border),
+<a href=#978 id=978 data-nosnippet>978</a>            <span class="string">"the border varies {} m, the ring 120 m out {} m"</span>,
+<a href=#979 id=979 data-nosnippet>979</a>            range(<span class="kw-2">&amp;</span>border),
+<a href=#980 id=980 data-nosnippet>980</a>            range(<span class="kw-2">&amp;</span>out)
+<a href=#981 id=981 data-nosnippet>981</a>        );
+<a href=#982 id=982 data-nosnippet>982</a>    }
+<a href=#983 id=983 data-nosnippet>983</a>
+<a href=#984 id=984 data-nosnippet>984</a>    <span class="attr">#[test]
+<a href=#985 id=985 data-nosnippet>985</a>    </span><span class="kw">fn </span>far_chunks_take_coarser_steps_with_a_skirt_at_each_change() {
+<a href=#986 id=986 data-nosnippet>986</a>        <span class="kw">let </span>near = ground();
+<a href=#987 id=987 data-nosnippet>987</a>        <span class="kw">let </span>(whole, <span class="kw">_</span>) = mesh(<span class="number">0.0</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near));
+<a href=#988 id=988 data-nosnippet>988</a>        <span class="kw">let </span>(far, <span class="kw">_</span>) = mesh(<span class="number">100.0</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>near));
+<a href=#989 id=989 data-nosnippet>989</a>        <span class="macro">assert_eq!</span>(
+<a href=#990 id=990 data-nosnippet>990</a>            whole.chunks_at,
+<a href=#991 id=991 data-nosnippet>991</a>            [<span class="number">64</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>],
+<a href=#992 id=992 data-nosnippet>992</a>            <span class="string">"with no steps, every chunk whole"
+<a href=#993 id=993 data-nosnippet>993</a>        </span>);
+<a href=#994 id=994 data-nosnippet>994</a>        <span class="macro">assert!</span>(
+<a href=#995 id=995 data-nosnippet>995</a>            far.chunks_at[<span class="number">1</span>..].iter().all(|n| <span class="kw-2">*</span>n &gt; <span class="number">0</span>),
+<a href=#996 id=996 data-nosnippet>996</a>            <span class="string">"{:?}"</span>,
+<a href=#997 id=997 data-nosnippet>997</a>            far.chunks_at
+<a href=#998 id=998 data-nosnippet>998</a>        );
+<a href=#999 id=999 data-nosnippet>999</a>        <span class="macro">assert_eq!</span>(far.chunks_at.iter().sum::&lt;usize&gt;(), <span class="number">64</span>);
+<a href=#1000 id=1000 data-nosnippet>1000</a>        <span class="macro">assert!</span>(
+<a href=#1001 id=1001 data-nosnippet>1001</a>            far.triangles * <span class="number">2 </span>&lt; whole.triangles,
+<a href=#1002 id=1002 data-nosnippet>1002</a>            <span class="string">"{} against {}"</span>,
+<a href=#1003 id=1003 data-nosnippet>1003</a>            far.triangles,
+<a href=#1004 id=1004 data-nosnippet>1004</a>            whole.triangles
+<a href=#1005 id=1005 data-nosnippet>1005</a>        );
+<a href=#1006 id=1006 data-nosnippet>1006</a>        <span class="comment">// The skirts: triangles on end, hung from the edges between steps
+<a href=#1007 id=1007 data-nosnippet>1007</a>        </span><span class="kw">let </span>on_end = |chunk: <span class="kw-2">&amp;</span>TerrainChunk| {
+<a href=#1008 id=1008 data-nosnippet>1008</a>            triangles(chunk)
+<a href=#1009 id=1009 data-nosnippet>1009</a>                .filter(|t| plan_area(t).abs() &lt;= <span class="number">1e-4</span>)
+<a href=#1010 id=1010 data-nosnippet>1010</a>                .count()
+<a href=#1011 id=1011 data-nosnippet>1011</a>        };
+<a href=#1012 id=1012 data-nosnippet>1012</a>        <span class="macro">assert!</span>(on_end(<span class="kw-2">&amp;</span>far.chunk) &gt; <span class="number">0</span>);
+<a href=#1013 id=1013 data-nosnippet>1013</a>        <span class="comment">// Every triangle of the ground faces up
+<a href=#1014 id=1014 data-nosnippet>1014</a>        </span><span class="kw">for </span>t <span class="kw">in </span>triangles(<span class="kw-2">&amp;</span>far.chunk) {
+<a href=#1015 id=1015 data-nosnippet>1015</a>            <span class="macro">assert!</span>(plan_area(<span class="kw-2">&amp;</span>t) &gt;= -<span class="number">1e-4</span>, <span class="string">"a triangle faces down"</span>);
+<a href=#1016 id=1016 data-nosnippet>1016</a>        }
+<a href=#1017 id=1017 data-nosnippet>1017</a>    }
+<a href=#1018 id=1018 data-nosnippet>1018</a>
+<a href=#1019 id=1019 data-nosnippet>1019</a>    <span class="attr">#[test]
+<a href=#1020 id=1020 data-nosnippet>1020</a>    </span><span class="kw">fn </span>a_skirt_is_as_deep_as_the_slit_its_steps_can_open() {
+<a href=#1021 id=1021 data-nosnippet>1021</a>        <span class="kw">let </span>line = [<span class="number">0.0</span>, <span class="number">5.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, -<span class="number">2.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">0.0</span>];
+<a href=#1022 id=1022 data-nosnippet>1022</a>        <span class="macro">assert_eq!</span>(deviation(<span class="kw-2">&amp;</span>line, <span class="number">1</span>), <span class="number">0.0</span>);
+<a href=#1023 id=1023 data-nosnippet>1023</a>        <span class="macro">assert_eq!</span>(deviation(<span class="kw-2">&amp;</span>line, <span class="number">2</span>), <span class="number">5.0</span>);
+<a href=#1024 id=1024 data-nosnippet>1024</a>        <span class="macro">assert_eq!</span>(deviation(<span class="kw-2">&amp;</span>line, <span class="number">4</span>), <span class="number">5.0</span>);
+<a href=#1025 id=1025 data-nosnippet>1025</a>        <span class="macro">assert_eq!</span>(deviation(<span class="kw-2">&amp;</span>line, <span class="number">8</span>), <span class="number">5.0</span>);
+<a href=#1026 id=1026 data-nosnippet>1026</a>        <span class="macro">assert_eq!</span>(
+<a href=#1027 id=1027 data-nosnippet>1027</a>            deviation(<span class="kw-2">&amp;</span>[<span class="number">1.0</span>, <span class="number">2.0</span>, <span class="number">3.0</span>, <span class="number">4.0</span>, <span class="number">5.0</span>], <span class="number">4</span>),
+<a href=#1028 id=1028 data-nosnippet>1028</a>            <span class="number">0.0</span>,
+<a href=#1029 id=1029 data-nosnippet>1029</a>            <span class="string">"a straight line parts from nothing"
+<a href=#1030 id=1030 data-nosnippet>1030</a>        </span>);
+<a href=#1031 id=1031 data-nosnippet>1031</a>    }
+<a href=#1032 id=1032 data-nosnippet>1032</a>
+<a href=#1033 id=1033 data-nosnippet>1033</a>    <span class="attr">#[test]
+<a href=#1034 id=1034 data-nosnippet>1034</a>    </span><span class="kw">fn </span>a_ring_with_no_ground_is_whole() {
+<a href=#1035 id=1035 data-nosnippet>1035</a>        <span class="kw">let </span>(far, <span class="kw">_</span>) = mesh(<span class="number">0.0</span>, <span class="prelude-val">None</span>);
+<a href=#1036 id=1036 data-nosnippet>1036</a>        <span class="macro">assert_eq!</span>(far.hole, [<span class="number">0</span>; <span class="number">4</span>]);
+<a href=#1037 id=1037 data-nosnippet>1037</a>        <span class="macro">assert_eq!</span>(far.stitched, <span class="number">0</span>);
+<a href=#1038 id=1038 data-nosnippet>1038</a>        <span class="macro">assert_eq!</span>(far.triangles, far.full_triangles);
+<a href=#1039 id=1039 data-nosnippet>1039</a>    }
+<a href=#1040 id=1040 data-nosnippet>1040</a>
+<a href=#1041 id=1041 data-nosnippet>1041</a>    <span class="attr">#[test]
+<a href=#1042 id=1042 data-nosnippet>1042</a>    </span><span class="kw">fn </span>far_is_read_from_the_component() {
+<a href=#1043 id=1043 data-nosnippet>1043</a>        <span class="kw">let </span><span class="kw-2">mut </span>world = flint_ecs::FlintWorld::new();
+<a href=#1044 id=1044 data-nosnippet>1044</a>        <span class="kw">let </span>id = world.spawn(<span class="string">"peaks"</span>).unwrap();
+<a href=#1045 id=1045 data-nosnippet>1045</a>        <span class="kw">let </span>data: toml::Value = toml::from_str(<span class="string">"far = true\nfar_blend = 600.0"</span>).unwrap();
+<a href=#1046 id=1046 data-nosnippet>1046</a>        world.set_component(id, <span class="string">"terrain"</span>, data).unwrap();
+<a href=#1047 id=1047 data-nosnippet>1047</a>        <span class="macro">assert_eq!</span>(
+<a href=#1048 id=1048 data-nosnippet>1048</a>            FarRing::of(<span class="kw-2">&amp;</span>world.view(id, <span class="string">"terrain"</span>)),
+<a href=#1049 id=1049 data-nosnippet>1049</a>            <span class="prelude-val">Some</span>(FarRing { blend: <span class="number">600.0 </span>})
+<a href=#1050 id=1050 data-nosnippet>1050</a>        );
+<a href=#1051 id=1051 data-nosnippet>1051</a>        <span class="kw">let </span>other = world.spawn(<span class="string">"ground"</span>).unwrap();
+<a href=#1052 id=1052 data-nosnippet>1052</a>        <span class="kw">let </span>plain: toml::Value = toml::from_str(<span class="string">"spec = \"x\""</span>).unwrap();
+<a href=#1053 id=1053 data-nosnippet>1053</a>        world.set_component(other, <span class="string">"terrain"</span>, plain).unwrap();
+<a href=#1054 id=1054 data-nosnippet>1054</a>        <span class="macro">assert_eq!</span>(FarRing::of(<span class="kw-2">&amp;</span>world.view(other, <span class="string">"terrain"</span>)), <span class="prelude-val">None</span>);
+<a href=#1055 id=1055 data-nosnippet>1055</a>    }
+<a href=#1056 id=1056 data-nosnippet>1056</a>}
+</code></pre></div></section></main></body></html>

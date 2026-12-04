@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MODULE"],"enum":["SoundCommand","SoundRef"],"static":["AUDIO_MODULE"],"struct":["AudioModule","OptsProblem","SoundClock","SoundOpts","SoundPlay"]};

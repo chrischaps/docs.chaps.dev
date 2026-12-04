@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Interpolation","TrackTarget"],"struct":["AnimationClip","AnimationEvent","AnimationTrack","Keyframe"]};
+window.SIDEBAR_ITEMS = {"enum":["Curve","Discrete","FieldKind","Interpolation","PropertyValue","TrackTarget"],"struct":["AnimationClip","AnimationEvent","AnimationTrack"]};

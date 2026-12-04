@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Sprites, the `sprite` package since #1665 (ADR 0141 section 14): a `sprite` drawn as a camera-facing billboard or a flat 2D quad, and the 2D UI that draws through the same pass (`ui_text`, `screen_anchor`, `ui_fill`, `parallax`)."><title>flint_sprite - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_sprite" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_sprite</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_sprite/index.html">flint_<wbr>sprite</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#reexports">Crate Items</a></h3><ul class="block"><li><a href="#reexports" title="Re-exports">Re-exports</a></li><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#constants" title="Constants">Constants</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>sprite</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_sprite/lib.rs.html#1-36">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Sprites, the <code>sprite</code> package since #1665 (ADR 0141 section 14): a
+<code>sprite</code> drawn as a camera-facing billboard or a flat 2D quad, and the 2D
+UI that draws through the same pass (<code>ui_text</code>, <code>screen_anchor</code>,
+<code>ui_fill</code>, <code>parallax</code>).</p>
+<div><table><thead><tr><th>Module</th><th>What</th></tr></thead><tbody>
+<tr><td><a href="render/index.html" title="mod flint_sprite::render"><code>render</code></a></td><td><a href="render/struct.SpriteFeature.html" title="struct flint_sprite::render::SpriteFeature"><code>SpriteFeature</code></a>, the renderer’s sprite feature: the 2D sprite pipeline and shader, the batches at the scene pass’s <code>Sprites</code> band, and each entity read in the renderer’s walk</td></tr>
+<tr><td><a href="layout/index.html" title="mod flint_sprite::layout"><code>layout</code></a></td><td>where a 2D sprite goes: the nine screen anchors, a fill’s clip, the components’ value lists</td></tr>
+<tr><td><a href="components/index.html" title="mod flint_sprite::components"><code>components</code></a></td><td>the names of the package’s components the kernel doesn’t read</td></tr>
+<tr><td><code>player</code> (its <code>player</code> feature)</td><td>the package a launcher lists: the feature’s maker and the <code>sprite</code> and <code>screen_ui</code> script modules</td></tr>
+</tbody></table>
+</div>
+<p>A billboard is the kernel’s draw kind (ADR 0141’s <code>Billboard</code>, which the
+style mask, the veils and the selection outline draw): the feature reads
+the <code>sprite</code> and hands the kernel the quad (<code>EntityCx::billboard</code>). A
+renderer with no sprite feature (a build without this package, or a
+project with <code>sprite = false</code>) draws no sprite, billboard or 2D text, and
+links no sprite pipeline.</p>
+</div></details><h2 id="reexports" class="section-header">Re-exports<a href="#reexports" class="anchor">§</a></h2><dl class="item-table reexports"><dt id="reexport.SpriteFeature"><code>pub use render::<a class="struct" href="render/struct.SpriteFeature.html" title="struct flint_sprite::render::SpriteFeature">SpriteFeature</a>;</code></dt></dl><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="components/index.html" title="mod flint_sprite::components">components</a></dt><dd>The sprite package’s component names that no kernel crate reads (#1665).
+<code>sprite</code> and <code>ui_text</code> are <code>flint_core::components::{SPRITE, UI_TEXT}</code>:
+the kernel loads the textures and fonts they name with a scene’s assets.</dd><dt><a class="mod" href="layout/index.html" title="mod flint_sprite::layout">layout</a></dt><dd>Where a 2D sprite goes (#1665: flint-render’s <code>bitmap_font</code> held these
+until the sprite package took the components): the nine anchors a
+<code>screen_anchor</code> pins to, the clip a <code>ui_fill</code> makes, and each
+component’s value list, which a test holds to the package’s schemas.</dd><dt><a class="mod" href="player/index.html" title="mod flint_sprite::player">player</a></dt><dd>The sprite package’s player part (#1665): what a launcher lists
+(<a href="player/static.PACKAGE.html" title="static flint_sprite::player::PACKAGE"><code>PACKAGE</code></a>).</dd><dt><a class="mod" href="render/index.html" title="mod flint_sprite::render">render</a></dt><dd>The sprite package’s render half (#1665, ADR 0141 section 14): the 2D
+sprite pass, which was flint-render’s.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.PACKAGE_NAME.html" title="constant flint_sprite::PACKAGE_NAME">PACKAGE_<wbr>NAME</a></dt><dd>The package’s name (<code>packages/sprite/package.toml</code>).</dd><dt><a class="constant" href="constant.PASS_LABEL.html" title="constant flint_sprite::PASS_LABEL">PASS_<wbr>LABEL</a></dt><dd>The 2D sprites’ place, as the scene pass’s debug group, the pass knobs
+and a frame’s description name it: what the renderer called its 2D
+sprites before #1665.</dd></dl></section></div></main></body></html>

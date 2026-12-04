@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PARTICLES_DEBUG_PANEL"],"enum":["Particle","ParticlePanelAction"],"static":["PACKAGE","PARTICLE_MODULE"],"struct":["EmitterRow","ParticleModule","Particles","ParticlesDebugPanel","ParticlesPackage"]};

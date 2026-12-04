@@ -74,7 +74,7 @@
     <span style="color: #999;">API Reference</span>
 </div>
 
-</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module packages</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_player/index.html">flint_<wbr>player</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module packages</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>player</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_player</a></div><h1>Module <span>packages</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_player/packages.rs.html#1-239">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Whether this build has the packages a project lists (#1335, ADR 0136).</p>
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module packages</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_player/index.html">flint_<wbr>player</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module packages</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#statics" title="Statics">Statics</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>player</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_player</a></div><h1>Module <span>packages</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_player/packages.rs.html#1-1040">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Whether this build has the packages a project lists (#1335, ADR 0136).</p>
 <p>A game’s <code>[packages]</code> says which engine packages it uses, and <code>flint build</code> builds a player and a CLI with only those. A binary built some
 other way may lack one the list asks for: a slim <code>flint-player</code> in a
 project that lists <code>living</code> would play its props standing still. So the
@@ -83,18 +83,87 @@ the binary first, and a listed package the binary lacks is an error
 naming <code>flint build</code> (<a href="struct.Unbuilt.html" title="struct flint_player::packages::Unbuilt"><code>Unbuilt</code></a>).</p>
 <p>With no <code>[packages]</code> table there is nothing to hold: every package is
 in, and the default build has every one.</p>
+<p><strong>The launcher</strong> (ADR 0137 decision 5, #1552). What a binary was built
+with is the list its launcher hands the kernel: <a href="fn.launch.html" title="fn flint_player::packages::launch"><code>launch</code></a> at the top of
+<code>main</code>, once a run, before any scene loads. Each package registers its
+scene subsystems, policy names, script modules and debug keys into the
+run’s <a href="struct.Registry.html" title="struct flint_player::packages::Registry"><code>Registry</code></a> (<a href="fn.registry.html" title="fn flint_player::packages::registry"><code>registry</code></a>), which is where the player finds them;
+nothing in the player lists a package’s files. The stock <code>flint-player</code>
+(and <code>flint</code>, and the web player) list <a href="fn.stock.html" title="fn flint_player::packages::stock"><code>stock</code></a>: every package this
+build has, as “no <code>[packages]</code> key means every package” says (ADR 0136
+decision 3). A host that never calls <a href="fn.launch.html" title="fn flint_player::packages::launch"><code>launch</code></a> (a test, a game binary
+that hasn’t yet) gets the stock list. A game’s own binary with packages
+of the game’s own calls <a href="fn.launch_with.html" title="fn flint_player::packages::launch_with"><code>launch_with</code></a> with them (#1607): the stock
+list, then the game’s.</p>
 <p>Also here: the binaries <code>flint build</code> set aside on Windows
 (<a href="fn.sweep_set_aside.html" title="fn flint_player::packages::sweep_set_aside"><code>sweep_set_aside</code></a>).</p>
-</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Unbuilt.html" title="struct flint_player::packages::Unbuilt">Unbuilt</a></dt><dd>The packages a project lists that a binary was built without.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.BUILT_FEATURES.html" title="constant flint_player::packages::BUILT_FEATURES">BUILT_<wbr>FEATURES</a></dt><dd>This player library’s package features: each <code>[build] features</code> name a
-package can give that flint-player has, and whether it was compiled in.</dd><dt><a class="constant" href="constant.SET_ASIDE.html" title="constant flint_player::packages::SET_ASIDE">SET_<wbr>ASIDE</a></dt><dd>What a set-aside binary’s stem ends with.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.lacks.html" title="fn flint_player::packages::lacks">lacks</a></dt><dd>Whether this player lacks <code>feature</code>: one of its own package features,
-compiled out. A feature it doesn’t have at all (<code>ai</code>, the CLI’s) is not
-the player’s to lack.</dd><dt><a class="fn" href="fn.set_aside_name.html" title="fn flint_player::packages::set_aside_name">set_<wbr>aside_<wbr>name</a></dt><dd>The name <code>flint build</code> moves a binary it is about to replace to, beside
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Part.html" title="struct flint_player::packages::Part">Part</a></dt><dd>A package whose part is a registration function: the shape of every
+package still inside this crate, and of a small package a game or a
+test writes.</dd><dt><a class="struct" href="struct.Registry.html" title="struct flint_player::packages::Registry">Registry</a></dt><dd>Everything the listed packages registered, in the order they did.</dd><dt><a class="struct" href="struct.Unbuilt.html" title="struct flint_player::packages::Unbuilt">Unbuilt</a></dt><dd>The packages a project lists that a binary was built without.</dd><dt><a class="struct" href="struct.Without.html" title="struct flint_player::packages::Without">Without</a></dt><dd>What the kernel knows of a package this crate has a part of, in any
+build, from its manifest (<code>build.rs</code>’s <code>WITHOUT</code>, #1585): what a scene
+uses of it (<code>[provides]</code> components and scene tables) and what a build
+without it still says and takes (<code>[without]</code>).</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.PLAYER_PACKAGES.html" title="constant flint_player::packages::PLAYER_PACKAGES">PLAYER_<wbr>PACKAGES</a></dt><dd>The names of the packages this crate has a part of, in any build: what
+a player can lack. Those whose <code>[build] features</code> are features of this
+crate, from the manifests (<code>build.rs</code>). A package with no part here
+(<code>ai</code>, the CLI’s; a game’s own) is not the player’s to lack.</dd><dt><a class="constant" href="constant.SET_ASIDE.html" title="constant flint_player::packages::SET_ASIDE">SET_<wbr>ASIDE</a></dt><dd>What a set-aside binary’s stem ends with.</dd><dt><a class="constant" href="constant.WITHOUT.html" title="constant flint_player::packages::WITHOUT">WITHOUT</a></dt><dd><a href="struct.Without.html" title="struct flint_player::packages::Without"><code>Without</code></a> of every package in <a href="constant.PLAYER_PACKAGES.html" title="constant flint_player::packages::PLAYER_PACKAGES"><code>PLAYER_PACKAGES</code></a>, in that order.</dd></dl><h2 id="statics" class="section-header">Statics<a href="#statics" class="anchor">§</a></h2><dl class="item-table"><dt><a class="static" href="static.ENGINE.html" title="static flint_player::packages::ENGINE">ENGINE</a></dt><dd>The kernel’s own registration, <code>engine</code>‘s: the <code>field</code> subsystem and
+module, the policy names the manifests’ <code>[without]</code> give (a game state
+may name them in any build, #727), and the line a scene that uses a
+package the run lacks hears, written from that package’s manifest
+(<code>missing_features::unbuilt</code>, ADR 0137 decision 8, #1585), so the
+kernel names no package. It is always first.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Package.html" title="trait flint_player::packages::Package">Package</a></dt><dd>What a launcher lists: one value per package, named as its
+<code>package.toml</code> is. A package’s crate exports one as a <code>static</code>.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.base_styles.html" title="fn flint_player::packages::base_styles">base_<wbr>styles</a></dt><dd>The run’s base style registry (ADR 0143 decision 5, #1915): the
+kernel’s styles, then each style package’s the run registered
+(<code>Registry::style</code>), with their looks handed to the look search. What
+the player draws with before a scene’s user styles go over it, and what
+a <code>--style</code> word is read against. <code>packages</code> leaves out a package a
+project’s <code>[packages]</code> leaves out (<code>None</code>: every one).</dd><dt><a class="fn" href="fn.built_feature.html" title="fn flint_player::packages::built_feature">built_<wbr>feature</a></dt><dd>Whether this build has the player feature <code>feature</code> on, for a feature a
+package’s <code>[build] features</code> names.</dd><dt><a class="fn" href="fn.built_schema_dirs.html" title="fn flint_player::packages::built_schema_dirs">built_<wbr>schema_<wbr>dirs</a></dt><dd><code>dirs</code> less the schema directories of every package this player
+<a href="fn.lacks.html" title="fn flint_player::packages::lacks"><code>lacks</code></a> (#1529): a player built or launched without <code>living</code> doesn’t
+know <code>living_prop</code>, whether the engine’s tree on the disk or a bundle
+holds its schemas. Every host settles its list through it: a launch
+(<code>prepare</code>, a playtest, the web), a transition, an embedding game’s
+<code>set_schema_dirs</code>.</dd><dt><a class="fn" href="fn.built_without.html" title="fn flint_player::packages::built_without">built_<wbr>without</a></dt><dd>Every package this player <a href="fn.lacks.html" title="fn flint_player::packages::lacks"><code>lacks</code></a>, by what a scene names of it (its
+manifest’s <code>[provides]</code> components, scene tables and archetypes,
+<a href="constant.WITHOUT.html" title="constant flint_player::packages::WITHOUT"><code>WITHOUT</code></a>).</dd><dt><a class="fn" href="fn.compose.html" title="fn flint_player::packages::compose">compose</a></dt><dd>The registry a launcher’s list makes: the kernel’s registration
+(<a href="static.ENGINE.html" title="static flint_player::packages::ENGINE"><code>ENGINE</code></a>), then each package in the order listed.</dd><dt><a class="fn" href="fn.lacks.html" title="fn flint_player::packages::lacks">lacks</a></dt><dd>Whether this player lacks <code>package</code>: one this crate has a part of, which
+the run’s launcher didn’t list (or the build compiled out).</dd><dt><a class="fn" href="fn.launch.html" title="fn flint_player::packages::launch">launch</a></dt><dd>Hand the kernel the run’s packages: what a launcher’s <code>main</code> does
+first. <code>false</code>, with a warning, when the run’s registry was already
+made (a second call, or a scene, a script system or the debug-key table
+asked first): the packages are registered once a run.</dd><dt><a class="fn" href="fn.launch_with.html" title="fn flint_player::packages::launch_with">launch_<wbr>with</a></dt><dd><a href="fn.launch.html" title="fn flint_player::packages::launch"><code>launch</code></a> with the <a href="fn.stock.html" title="fn flint_player::packages::stock"><code>stock</code></a> list, then <code>own</code>: what a game’s own
+binary calls first in <code>main</code> with its game packages’ parts (#1607), as
+the launcher <code>flint build</code> writes does.</dd><dt><a class="fn" href="fn.leave_out_looks.html" title="fn flint_player::packages::leave_out_looks">leave_<wbr>out_<wbr>looks</a></dt><dd>Leave out of the look search of the scene at <code>scene</code>’s project the
+looks of each package its <code>[packages]</code> leaves out (<code>dirs.packages</code>,
+#2017), so a <code>set_look</code>, <code>--look</code> or scene <code>look</code> naming one says
+whose it is rather than that no file was found. Called wherever a host
+learns the list (<code>prepare</code>, a playtest, <code>set_schemas</code>, a transition’s
+settings): what a list leaves out is the list’s alone, so asking twice
+changes nothing.</dd><dt><a class="fn" href="fn.mark_built_without.html" title="fn flint_player::packages::mark_built_without">mark_<wbr>built_<wbr>without</a></dt><dd>Tell <code>registry</code>, which this player loads scenes with, the packages it
+<a href="fn.lacks.html" title="fn flint_player::packages::lacks"><code>lacks</code></a> (#1601). Their schemas aren’t read (<a href="fn.built_schema_dirs.html" title="fn flint_player::packages::built_schema_dirs"><code>built_schema_dirs</code></a>),
+so a scene’s <code>living_prop</code> would be an <code>unknown-component</code> in the load’s
+summary. The player names them at the scene’s entry instead, in the
+package’s one line with <code>flint build</code> as its hint
+(<code>missing_features::unbuilt</code>), and the summary leaves them to it.</dd><dt><a class="fn" href="fn.note_unbuilt_styles.html" title="fn flint_player::packages::note_unbuilt_styles">note_<wbr>unbuilt_<wbr>styles</a></dt><dd>Note in <code>styles</code> each style a package this run lacks brings (its
+manifest’s <code>[provides] fields</code> under <code>post_process.styles</code>, #1915), so
+a scene’s table or a <code>--style</code> naming one is told which package it is
+and to build one with it, rather than that the style is unknown. Its
+looks likewise go to the look search (<code>look::note_missing_look</code>, #2017),
+so a <code>set_look</code>, <code>--look</code> or scene <code>look</code> naming one says whose it is.</dd><dt><a class="fn" href="fn.player_flags.html" title="fn flint_player::packages::player_flags">player_<wbr>flags</a></dt><dd><code>command</code> with the run’s packages’ own flags (living’s <code>--compare</code> and
+<code>--split</code>, <code>Registry::player_args</code>, #1585): what <code>flint-player</code> and
+<code>flint play</code> parse.</dd><dt><a class="fn" href="fn.read_player_flags.html" title="fn flint_player::packages::read_player_flags">read_<wbr>player_<wbr>flags</a></dt><dd>The packages’ flags, read back from the matches of a command
+<a href="fn.player_flags.html" title="fn flint_player::packages::player_flags"><code>player_flags</code></a> made, for <a href="../player_args/struct.PlayerArgs.html#structfield.packages" title="field flint_player::player_args::PlayerArgs::packages"><code>PlayerArgs::packages</code></a>.</dd><dt><a class="fn" href="fn.registry.html" title="fn flint_player::packages::registry">registry</a></dt><dd>The run’s registry: the launcher’s list, or <a href="fn.stock.html" title="fn flint_player::packages::stock"><code>stock</code></a> when no launcher
+named one.</dd><dt><a class="fn" href="fn.set_aside_name.html" title="fn flint_player::packages::set_aside_name">set_<wbr>aside_<wbr>name</a></dt><dd>The name <code>flint build</code> moves a binary it is about to replace to, beside
 it (ADR 0136 decision 10): <code>flint.exe</code> -&gt; <code>flint.old.exe</code>. Windows lets
-a running image be renamed in its folder, never overwritten.</dd><dt><a class="fn" href="fn.sweep_set_aside.html" title="fn flint_player::packages::sweep_set_aside">sweep_<wbr>set_<wbr>aside</a></dt><dd>Delete the copies of this binary that <code>flint build</code> set aside
+a running image be renamed in its folder, never overwritten.</dd><dt><a class="fn" href="fn.stock.html" title="fn flint_player::packages::stock">stock</a></dt><dd>Every package this build has, each after the ones it <code>[requires]</code>: the
+stock launcher’s list, those still in this crate and those in their own
+folder (<code>generated::moved</code>), in the manifests’ order. A test build ends
+it with the toy package.</dd><dt><a class="fn" href="fn.sweep_set_aside.html" title="fn flint_player::packages::sweep_set_aside">sweep_<wbr>set_<wbr>aside</a></dt><dd>Delete the copies of this binary that <code>flint build</code> set aside
 (<a href="fn.set_aside_name.html" title="fn flint_player::packages::set_aside_name"><code>set_aside_name</code></a>, and the numbered names it uses when one is still
 running). A copy still running refuses, and is left for the next start.
 Windows only: elsewhere nothing is set aside.</dd><dt><a class="fn" href="fn.this_binary.html" title="fn flint_player::packages::this_binary">this_<wbr>binary</a></dt><dd>The running binary’s name as a user types it (<code>flint</code>, <code>flint-player</code>,
 a game’s own), for <a href="struct.Unbuilt.html#structfield.binary" title="field flint_player::packages::Unbuilt::binary"><code>Unbuilt::binary</code></a>.</dd><dt><a class="fn" href="fn.unbuilt.html" title="fn flint_player::packages::unbuilt">unbuilt</a></dt><dd>The packages <code>dirs</code> let in (its <code>[packages]</code> resolved, #1334) that a
-binary lacks, by <code>lacks</code> of each package’s <code>[build] features</code>. <code>None</code>
-with no <code>[packages]</code> table, with no engine package folder to read the
-manifests from, or when the binary has them all.</dd></dl></section></div></main></body></html>
+binary lacks, by <code>lacks</code> of each one’s manifest: the player asks
+<a href="fn.lacks.html" title="fn flint_player::packages::lacks"><code>lacks</code></a> of its name (the launcher’s list), the CLI of its <code>[build] features</code>. A package with a player part the run didn’t register is
+lacking too, whatever <code>lacks</code> says (a game’s own, or one whose folder is
+newer than this build, #1589). <code>None</code> with no <code>[packages]</code> table, with no
+engine package folder to read the manifests from, or when the binary has
+them all.</dd></dl></section></div></main></body></html>

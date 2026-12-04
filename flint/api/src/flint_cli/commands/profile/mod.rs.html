@@ -317,68 +317,75 @@
 <a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(reason) = trace.header_str(<span class="string">"reason"</span>) {
 <a href=#242 id=242 data-nosnippet>242</a>        line.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"\n  written for {reason}"</span>));
 <a href=#243 id=243 data-nosnippet>243</a>    }
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(c) = <span class="kw-2">&amp;</span>trace.coverage {
-<a href=#245 id=245 data-nosnippet>245</a>        line.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"\n  {}"</span>, c.line(<span class="kw-2">&amp;</span>trace.frames)));
-<a href=#246 id=246 data-nosnippet>246</a>    }
-<a href=#247 id=247 data-nosnippet>247</a>    line
-<a href=#248 id=248 data-nosnippet>248</a>}
-<a href=#249 id=249 data-nosnippet>249</a>
-<a href=#250 id=250 data-nosnippet>250</a><span class="doccomment">/// What the scopes cover, for the JSON (`null` when they cover it all).
-<a href=#251 id=251 data-nosnippet>251</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>coverage_json(trace: <span class="kw-2">&amp;</span>Trace) -&gt; serde_json::Value {
-<a href=#252 id=252 data-nosnippet>252</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(c) = <span class="kw-2">&amp;</span>trace.coverage <span class="kw">else </span>{
-<a href=#253 id=253 data-nosnippet>253</a>        <span class="kw">return </span>serde_json::Value::Null;
-<a href=#254 id=254 data-nosnippet>254</a>    };
-<a href=#255 id=255 data-nosnippet>255</a>    <span class="kw">let </span>first = |f: <span class="kw-2">&amp;</span>[FrameSpan]| f.first().map(|f| f.frame);
-<a href=#256 id=256 data-nosnippet>256</a>    <span class="kw">let </span>last = |f: <span class="kw-2">&amp;</span>[FrameSpan]| f.last().map(|f| f.frame);
-<a href=#257 id=257 data-nosnippet>257</a>    <span class="kw">let </span>covered = trace.covered_frames();
-<a href=#258 id=258 data-nosnippet>258</a>    <span class="macro">serde_json::json!</span>({
-<a href=#259 id=259 data-nosnippet>259</a>        <span class="string">"line"</span>: c.line(<span class="kw-2">&amp;</span>trace.frames),
-<a href=#260 id=260 data-nosnippet>260</a>        <span class="string">"from_ms"</span>: stats::round(c.from_ns <span class="kw">as </span>f64 / <span class="number">1e6</span>),
-<a href=#261 id=261 data-nosnippet>261</a>        <span class="string">"threads"</span>: c.threads,
-<a href=#262 id=262 data-nosnippet>262</a>        <span class="string">"covered_s"</span>: stats::round(c.covered_s),
-<a href=#263 id=263 data-nosnippet>263</a>        <span class="string">"window_s"</span>: c.window_s,
-<a href=#264 id=264 data-nosnippet>264</a>        <span class="string">"frames"</span>: { <span class="string">"first"</span>: first(covered), <span class="string">"last"</span>: last(covered), <span class="string">"count"</span>: covered.len() },
-<a href=#265 id=265 data-nosnippet>265</a>        <span class="string">"in_file"</span>: { <span class="string">"first"</span>: first(<span class="kw-2">&amp;</span>trace.frames), <span class="string">"last"</span>: last(<span class="kw-2">&amp;</span>trace.frames), <span class="string">"count"</span>: trace.frames.len() },
-<a href=#266 id=266 data-nosnippet>266</a>    })
-<a href=#267 id=267 data-nosnippet>267</a>}
-<a href=#268 id=268 data-nosnippet>268</a>
-<a href=#269 id=269 data-nosnippet>269</a><span class="doccomment">/// The header fields every JSON document carries.
-<a href=#270 id=270 data-nosnippet>270</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>about_json(trace: <span class="kw-2">&amp;</span>Trace) -&gt; serde_json::Value {
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">let </span>pick = |k: <span class="kw-2">&amp;</span>str| {
-<a href=#272 id=272 data-nosnippet>272</a>        trace
-<a href=#273 id=273 data-nosnippet>273</a>            .header
-<a href=#274 id=274 data-nosnippet>274</a>            .get(k)
-<a href=#275 id=275 data-nosnippet>275</a>            .cloned()
-<a href=#276 id=276 data-nosnippet>276</a>            .unwrap_or(serde_json::Value::Null)
-<a href=#277 id=277 data-nosnippet>277</a>    };
-<a href=#278 id=278 data-nosnippet>278</a>    <span class="macro">serde_json::json!</span>({
-<a href=#279 id=279 data-nosnippet>279</a>        <span class="string">"file"</span>: trace.path,
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="string">"scene"</span>: pick(<span class="string">"scene"</span>),
-<a href=#281 id=281 data-nosnippet>281</a>        <span class="string">"reason"</span>: pick(<span class="string">"reason"</span>),
-<a href=#282 id=282 data-nosnippet>282</a>        <span class="string">"build"</span>: pick(<span class="string">"build"</span>),
-<a href=#283 id=283 data-nosnippet>283</a>        <span class="string">"adapter"</span>: pick(<span class="string">"adapter"</span>),
-<a href=#284 id=284 data-nosnippet>284</a>        <span class="string">"engine_commit"</span>: pick(<span class="string">"engine_commit"</span>),
-<a href=#285 id=285 data-nosnippet>285</a>        <span class="string">"project_commit"</span>: pick(<span class="string">"project_commit"</span>),
-<a href=#286 id=286 data-nosnippet>286</a>        <span class="string">"frames"</span>: trace.covered().len(),
-<a href=#287 id=287 data-nosnippet>287</a>        <span class="string">"frames_from_scopes"</span>: trace.frames_derived,
-<a href=#288 id=288 data-nosnippet>288</a>        <span class="string">"threads"</span>: trace.thread_names(),
-<a href=#289 id=289 data-nosnippet>289</a>        <span class="string">"coverage"</span>: coverage_json(trace),
-<a href=#290 id=290 data-nosnippet>290</a>    })
-<a href=#291 id=291 data-nosnippet>291</a>}
-<a href=#292 id=292 data-nosnippet>292</a>
-<a href=#293 id=293 data-nosnippet>293</a><span class="attr">#[cfg(test)]
-<a href=#294 id=294 data-nosnippet>294</a></span><span class="kw">mod </span>tests {
-<a href=#295 id=295 data-nosnippet>295</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#296 id=296 data-nosnippet>296</a>
-<a href=#297 id=297 data-nosnippet>297</a>    <span class="attr">#[test]
-<a href=#298 id=298 data-nosnippet>298</a>    </span><span class="kw">fn </span>a_range_takes_open_ends_and_one_frame() {
-<a href=#299 id=299 data-nosnippet>299</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"400..450"</span>).unwrap(), (<span class="number">400</span>, <span class="number">450</span>));
-<a href=#300 id=300 data-nosnippet>300</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"400.."</span>).unwrap(), (<span class="number">400</span>, u32::MAX));
-<a href=#301 id=301 data-nosnippet>301</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"..450"</span>).unwrap(), (<span class="number">0</span>, <span class="number">450</span>));
-<a href=#302 id=302 data-nosnippet>302</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"..=450"</span>).unwrap(), (<span class="number">0</span>, <span class="number">450</span>));
-<a href=#303 id=303 data-nosnippet>303</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"412"</span>).unwrap(), (<span class="number">412</span>, <span class="number">412</span>));
-<a href=#304 id=304 data-nosnippet>304</a>        <span class="macro">assert!</span>(parse_range(<span class="string">"9..3"</span>).is_err());
-<a href=#305 id=305 data-nosnippet>305</a>        <span class="macro">assert!</span>(parse_range(<span class="string">"a..b"</span>).is_err());
-<a href=#306 id=306 data-nosnippet>306</a>    }
-<a href=#307 id=307 data-nosnippet>307</a>}
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="comment">// A knobbed run's frames aren't the game's (#1412)
+<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(knobs) = trace.header_str(<span class="string">"pass_knobs"</span>) {
+<a href=#246 id=246 data-nosnippet>246</a>        line.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(
+<a href=#247 id=247 data-nosnippet>247</a>            <span class="string">"\n  pass knobs: {knobs}: these frames did more or less work than the game's"
+<a href=#248 id=248 data-nosnippet>248</a>        </span>));
+<a href=#249 id=249 data-nosnippet>249</a>    }
+<a href=#250 id=250 data-nosnippet>250</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(c) = <span class="kw-2">&amp;</span>trace.coverage {
+<a href=#251 id=251 data-nosnippet>251</a>        line.push_str(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"\n  {}"</span>, c.line(<span class="kw-2">&amp;</span>trace.frames)));
+<a href=#252 id=252 data-nosnippet>252</a>    }
+<a href=#253 id=253 data-nosnippet>253</a>    line
+<a href=#254 id=254 data-nosnippet>254</a>}
+<a href=#255 id=255 data-nosnippet>255</a>
+<a href=#256 id=256 data-nosnippet>256</a><span class="doccomment">/// What the scopes cover, for the JSON (`null` when they cover it all).
+<a href=#257 id=257 data-nosnippet>257</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>coverage_json(trace: <span class="kw-2">&amp;</span>Trace) -&gt; serde_json::Value {
+<a href=#258 id=258 data-nosnippet>258</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(c) = <span class="kw-2">&amp;</span>trace.coverage <span class="kw">else </span>{
+<a href=#259 id=259 data-nosnippet>259</a>        <span class="kw">return </span>serde_json::Value::Null;
+<a href=#260 id=260 data-nosnippet>260</a>    };
+<a href=#261 id=261 data-nosnippet>261</a>    <span class="kw">let </span>first = |f: <span class="kw-2">&amp;</span>[FrameSpan]| f.first().map(|f| f.frame);
+<a href=#262 id=262 data-nosnippet>262</a>    <span class="kw">let </span>last = |f: <span class="kw-2">&amp;</span>[FrameSpan]| f.last().map(|f| f.frame);
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span>covered = trace.covered_frames();
+<a href=#264 id=264 data-nosnippet>264</a>    <span class="macro">serde_json::json!</span>({
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="string">"line"</span>: c.line(<span class="kw-2">&amp;</span>trace.frames),
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="string">"from_ms"</span>: stats::round(c.from_ns <span class="kw">as </span>f64 / <span class="number">1e6</span>),
+<a href=#267 id=267 data-nosnippet>267</a>        <span class="string">"threads"</span>: c.threads,
+<a href=#268 id=268 data-nosnippet>268</a>        <span class="string">"covered_s"</span>: stats::round(c.covered_s),
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="string">"window_s"</span>: c.window_s,
+<a href=#270 id=270 data-nosnippet>270</a>        <span class="string">"frames"</span>: { <span class="string">"first"</span>: first(covered), <span class="string">"last"</span>: last(covered), <span class="string">"count"</span>: covered.len() },
+<a href=#271 id=271 data-nosnippet>271</a>        <span class="string">"in_file"</span>: { <span class="string">"first"</span>: first(<span class="kw-2">&amp;</span>trace.frames), <span class="string">"last"</span>: last(<span class="kw-2">&amp;</span>trace.frames), <span class="string">"count"</span>: trace.frames.len() },
+<a href=#272 id=272 data-nosnippet>272</a>    })
+<a href=#273 id=273 data-nosnippet>273</a>}
+<a href=#274 id=274 data-nosnippet>274</a>
+<a href=#275 id=275 data-nosnippet>275</a><span class="doccomment">/// The header fields every JSON document carries.
+<a href=#276 id=276 data-nosnippet>276</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>about_json(trace: <span class="kw-2">&amp;</span>Trace) -&gt; serde_json::Value {
+<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">let </span>pick = |k: <span class="kw-2">&amp;</span>str| {
+<a href=#278 id=278 data-nosnippet>278</a>        trace
+<a href=#279 id=279 data-nosnippet>279</a>            .header
+<a href=#280 id=280 data-nosnippet>280</a>            .get(k)
+<a href=#281 id=281 data-nosnippet>281</a>            .cloned()
+<a href=#282 id=282 data-nosnippet>282</a>            .unwrap_or(serde_json::Value::Null)
+<a href=#283 id=283 data-nosnippet>283</a>    };
+<a href=#284 id=284 data-nosnippet>284</a>    <span class="macro">serde_json::json!</span>({
+<a href=#285 id=285 data-nosnippet>285</a>        <span class="string">"file"</span>: trace.path,
+<a href=#286 id=286 data-nosnippet>286</a>        <span class="string">"scene"</span>: pick(<span class="string">"scene"</span>),
+<a href=#287 id=287 data-nosnippet>287</a>        <span class="string">"reason"</span>: pick(<span class="string">"reason"</span>),
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="string">"build"</span>: pick(<span class="string">"build"</span>),
+<a href=#289 id=289 data-nosnippet>289</a>        <span class="string">"adapter"</span>: pick(<span class="string">"adapter"</span>),
+<a href=#290 id=290 data-nosnippet>290</a>        <span class="string">"engine_commit"</span>: pick(<span class="string">"engine_commit"</span>),
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="string">"project_commit"</span>: pick(<span class="string">"project_commit"</span>),
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="string">"pass_knobs"</span>: pick(<span class="string">"pass_knobs"</span>),
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="string">"frames"</span>: trace.covered().len(),
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="string">"frames_from_scopes"</span>: trace.frames_derived,
+<a href=#295 id=295 data-nosnippet>295</a>        <span class="string">"threads"</span>: trace.thread_names(),
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="string">"coverage"</span>: coverage_json(trace),
+<a href=#297 id=297 data-nosnippet>297</a>    })
+<a href=#298 id=298 data-nosnippet>298</a>}
+<a href=#299 id=299 data-nosnippet>299</a>
+<a href=#300 id=300 data-nosnippet>300</a><span class="attr">#[cfg(test)]
+<a href=#301 id=301 data-nosnippet>301</a></span><span class="kw">mod </span>tests {
+<a href=#302 id=302 data-nosnippet>302</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#303 id=303 data-nosnippet>303</a>
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="attr">#[test]
+<a href=#305 id=305 data-nosnippet>305</a>    </span><span class="kw">fn </span>a_range_takes_open_ends_and_one_frame() {
+<a href=#306 id=306 data-nosnippet>306</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"400..450"</span>).unwrap(), (<span class="number">400</span>, <span class="number">450</span>));
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"400.."</span>).unwrap(), (<span class="number">400</span>, u32::MAX));
+<a href=#308 id=308 data-nosnippet>308</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"..450"</span>).unwrap(), (<span class="number">0</span>, <span class="number">450</span>));
+<a href=#309 id=309 data-nosnippet>309</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"..=450"</span>).unwrap(), (<span class="number">0</span>, <span class="number">450</span>));
+<a href=#310 id=310 data-nosnippet>310</a>        <span class="macro">assert_eq!</span>(parse_range(<span class="string">"412"</span>).unwrap(), (<span class="number">412</span>, <span class="number">412</span>));
+<a href=#311 id=311 data-nosnippet>311</a>        <span class="macro">assert!</span>(parse_range(<span class="string">"9..3"</span>).is_err());
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="macro">assert!</span>(parse_range(<span class="string">"a..b"</span>).is_err());
+<a href=#313 id=313 data-nosnippet>313</a>    }
+<a href=#314 id=314 data-nosnippet>314</a>}
 </code></pre></div></section></main></body></html>

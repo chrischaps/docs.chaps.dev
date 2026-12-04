@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CONTACT","DYNAMIC","JOINT","KINEMATIC","SLEEPING","STATIC"],"struct":["Drawn","PhysicsStats","ViewParts"]};

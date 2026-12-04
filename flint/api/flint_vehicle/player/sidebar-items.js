@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ACTIONS"],"mod":["chase","model"],"static":["PACKAGE"],"struct":["VehiclePackage","Vehicles"]};

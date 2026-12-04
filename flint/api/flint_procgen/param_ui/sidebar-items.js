@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["ParamFieldType"],"fn":["param_reference_markdown","param_reference_markdown_in","param_reference_text","parse_param_schema"],"struct":["ParamCondition","ParamFieldSpec"]};
+window.SIDEBAR_ITEMS = {"enum":["ParamFieldType"],"fn":["param_reference_markdown","param_reference_markdown_in","param_reference_text","parse_param_schema","tagged_branches"],"struct":["ParamCondition","ParamFieldSpec","TaggedBranch"]};

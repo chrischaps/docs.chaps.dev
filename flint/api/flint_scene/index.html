@@ -80,8 +80,12 @@
 <code>[living.species.grove_thorn]</code>’s <code>echoes.count</code>, say. <code>table</code> is the header,
 and <code>key</code> the dotted path inside it, through inline tables.</dd><dt><a class="struct" href="struct.SceneFile.html" title="struct flint_scene::SceneFile">Scene<wbr>File</a></dt><dd>Root structure of a scene TOML file: <code>[scene]</code>, the scene-level tables,
 <code>[prefabs.*]</code> and <code>[entities.*]</code>.</dd><dt><a class="struct" href="struct.SceneMetadata.html" title="struct flint_scene::SceneMetadata">Scene<wbr>Metadata</a></dt><dd>Scene metadata</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Located.html" title="enum flint_scene::Located">Located</a></dt><dd>Where a scene’s asset reference leads (<a href="fn.asset_references.html" title="fn flint_scene::asset_references"><code>asset_references</code></a>).</dd><dt><a class="enum" href="enum.SceneScalar.html" title="enum flint_scene::SceneScalar">Scene<wbr>Scalar</a></dt><dd>One value a scene file can hold.</dd><dt><a class="enum" href="enum.Severity.html" title="enum flint_scene::Severity">Severity</a></dt><dd>How bad a <a href="struct.Diagnostic.html" title="struct flint_scene::Diagnostic"><code>Diagnostic</code></a> is. <code>flint validate</code> fails on any <code>Error</code>; the
-player runs either way.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.LEGACY_STYLE_KEYS.html" title="constant flint_scene::LEGACY_STYLE_KEYS">LEGACY_<wbr>STYLE_<wbr>KEYS</a></dt><dd>The <code>[post_process]</code> keys that predate the style table, and the
-<code>[post_process.styles.&lt;style&gt;]</code> key each one is now (#298, #599).</dd><dt><a class="constant" href="constant.REFUSES_THE_LOAD.html" title="constant flint_scene::REFUSES_THE_LOAD">REFUSES_<wbr>THE_<wbr>LOAD</a></dt><dd>What the hint of a table that refuses the load ends with.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.asset_references.html" title="fn flint_scene::asset_references">asset_<wbr>references</a></dt><dd>Every asset a scene names (#968): each value of a field the loaded
+player runs either way.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.REFUSES_THE_LOAD.html" title="constant flint_scene::REFUSES_THE_LOAD">REFUSES_<wbr>THE_<wbr>LOAD</a></dt><dd>What the hint of a table that refuses the load ends with.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.add_legacy_style_keys.html" title="fn flint_scene::add_legacy_style_keys">add_<wbr>legacy_<wbr>style_<wbr>keys</a></dt><dd>Style <code>style</code>’s old flat <code>[post_process]</code> keys, each <code>(flat key, its key in the style's table)</code> (<code>("contour_width", "width")</code>), known from now on
+to <a href="fn.fold_legacy_style_keys.html" title="fn flint_scene::fold_legacy_style_keys"><code>fold_legacy_style_keys</code></a>, <a href="struct.PostProcessDef.html#method.field_names" title="associated function flint_scene::PostProcessDef::field_names"><code>PostProcessDef::field_names</code></a> and the
+patcher. A style registry calls this as a style with <code>legacy_keys</code>
+registers (ADR 0143 decision 4), so flint-scene names no style: every
+old flat key is a style package’s (contour’s #1955, Kuwahara’s #1957).
+A flat key already known keeps the style it had.</dd><dt><a class="fn" href="fn.asset_references.html" title="fn flint_scene::asset_references">asset_<wbr>references</a></dt><dd>Every asset a scene names (#968): each value of a field the loaded
 schemas type <code>asset</code>, through arrays and tables with fields, in every
 component of every entity (prefab instances expanded, as the loader
 expands them) and in every scene-level table, each looked up as
@@ -113,7 +117,8 @@ spellings mean the same thing. A key the style table already sets is
 the table’s, and the old key is dropped. A style table made here is on
 only if the old keys say so (<code>kuwahara_enabled = true</code>): before the
 table, <code>kuwahara_radius</code> alone left the filter off (and <code>contour_width</code>
-alone the ink).</dd><dt><a class="fn" href="fn.load_failed.html" title="fn flint_scene::load_failed">load_<wbr>failed</a></dt><dd>What a host says when the scene at <code>path</code> didn’t load (#1044):
+alone the ink).</dd><dt><a class="fn" href="fn.legacy_style_keys.html" title="fn flint_scene::legacy_style_keys">legacy_<wbr>style_<wbr>keys</a></dt><dd>Every old flat key this run knows: those registered styles gave
+(<a href="fn.add_legacy_style_keys.html" title="fn flint_scene::add_legacy_style_keys"><code>add_legacy_style_keys</code></a>), in the order they came.</dd><dt><a class="fn" href="fn.load_failed.html" title="fn flint_scene::load_failed">load_<wbr>failed</a></dt><dd>What a host says when the scene at <code>path</code> didn’t load (#1044):
 <code>Failed to load scene levels/hall.scene.toml</code>, the error’s cause under
 it. A load’s own errors mostly name entities, not the file (a parent
 cycle, a missing prefab), so with a folder of scenes or a sweep of
@@ -133,7 +138,13 @@ unloadable is refused before the file changes. Diagnostics are logged as
 text that is a world saved after its load (a frame capture’s
 <code>replay/world.toml</code>, #1089), whose model parts name sub-meshes the
 renderer registered rather than files, so every part would be reported
-missing.</dd><dt><a class="fn" href="fn.place_table_diagnostics.html" title="fn flint_scene::place_table_diagnostics">place_<wbr>table_<wbr>diagnostics</a></dt><dd>Give each diagnostic of <code>found</code> that is about a scene-level table (a
+missing.</dd><dt><a class="fn" href="fn.name_unlisted.html" title="fn flint_scene::name_unlisted">name_<wbr>unlisted</a></dt><dd>Word each <code>unknown-component</code>, <code>unknown-table</code> and <code>unknown-archetype</code>
+of a package the project’s <code>[packages]</code> leaves out as <code>flint check</code>
+does (#1528): <code>unlisted-package</code>, with the line to add, once a file and
+item. The registry knows the list it was read under
+([<code>SchemaRegistry::packages</code>]); with none, every package is in and
+nothing changes. What a host that diagnoses a scene file itself (a
+chunk) calls on its list too.</dd><dt><a class="fn" href="fn.place_table_diagnostics.html" title="fn flint_scene::place_table_diagnostics">place_<wbr>table_<wbr>diagnostics</a></dt><dd>Give each diagnostic of <code>found</code> that is about a scene-level table (a
 <code>table</code>, no entity) and has no line yet the line and column, in <code>text</code>,
 of what it names. Text that doesn’t parse, or a table the text doesn’t
 write, leaves a diagnostic as it was.</dd><dt><a class="fn" href="fn.reload_scene.html" title="fn flint_scene::reload_scene">reload_<wbr>scene</a></dt><dd>Reload a scene file, updating the world in place (with prefab expansion)</dd><dt><a class="fn" href="fn.reload_scene_string.html" title="fn flint_scene::reload_scene_string">reload_<wbr>scene_<wbr>string</a></dt><dd>Reload a scene from a string, updating the world in place</dd><dt><a class="fn" href="fn.save_scene.html" title="fn flint_scene::save_scene">save_<wbr>scene</a></dt><dd>Write a world to a new scene file. Refuses a path that’s already there

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["AUTO_EXPOSURE_WGSL","BINS","CEILING","GUARD_SHARE","HIGH_SHARE","KEY","LABEL","LOG_MAX","LOG_MIN","LOW_SHARE"],"fn":["adapt","bin_of","metered"],"struct":["ExposureState","Metering"]};

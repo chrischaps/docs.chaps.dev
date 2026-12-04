@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["generate_splat_map"]};
+window.SIDEBAR_ITEMS = {"fn":["generate_splat_map"],"struct":["SplatMap"]};

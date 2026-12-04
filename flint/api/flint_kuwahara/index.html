@@ -1,0 +1,100 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The kuwahara package (#1957, epic #1909, ADR 0143): the anisotropic Kuwahara style, the frame painted in brush pools, and its look `ink_wash`. The fourth of the built-in style families to leave the kernel, and the second to give the kernel its old flat keys (`legacy_keys`) and its shading boil (`StyleParam::shading_boil`) as answers, so with it gone the kernel names neither."><title>flint_kuwahara - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_kuwahara" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_kuwahara</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_kuwahara/index.html">flint_<wbr>kuwahara</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#statics" title="Statics">Statics</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>kuwahara</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_kuwahara/lib.rs.html#1-23">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The kuwahara package (#1957, epic #1909, ADR 0143): the anisotropic
+Kuwahara style, the frame painted in brush pools, and its look
+<code>ink_wash</code>. The fourth of the built-in style families to leave the
+kernel, and the second to give the kernel its old flat keys
+(<code>legacy_keys</code>) and its shading boil (<code>StyleParam::shading_boil</code>) as
+answers, so with it gone the kernel names neither.</p>
+<p>The style (<a href="static.STYLE.html" title="static flint_kuwahara::STYLE"><code>STYLE</code></a>) is a value the kernel’s style frame draws: a
+descriptor and a pass, built through the frame’s kit over its public
+WGSL prelude, with no render feature and no subsystem (ADR 0143
+decision 5). The <code>player</code> part registers it and its look on the Package
+API (<code>Registry::style</code>, <code>Registry::look</code>); every host puts the package
+list’s styles under its base style registry before a scene binds, so
+<code>--style kuwahara</code>, <code>[post_process.styles.kuwahara]</code>, the old flat keys,
+<code>--look ink_wash</code> and F4’s Styles rows find them as they did when they
+were built in.</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="player/index.html" title="mod flint_kuwahara::player">player</a></dt><dd>The kuwahara package’s player part (#1957): what a launcher lists
+(<a href="player/static.PACKAGE.html" title="static flint_kuwahara::player::PACKAGE"><code>PACKAGE</code></a>).</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.INK_WASH.html" title="constant flint_kuwahara::INK_WASH">INK_<wbr>WASH</a></dt><dd>Its look (#279), registered with the style (<code>Registry::look</code>).</dd><dt><a class="constant" href="constant.LEGACY_KEYS.html" title="constant flint_kuwahara::LEGACY_KEYS">LEGACY_<wbr>KEYS</a></dt><dd>Its old flat <code>[post_process]</code> keys (#298; <code>kuwahara_boil</code> #214), each
+the flat key and its key in <code>[post_process.styles.kuwahara]</code>. The
+package’s schema declares the same six
+(<code>packages/kuwahara/schemas/scene/post_process.toml</code>).</dd><dt><a class="constant" href="constant.ORDER.html" title="constant flint_kuwahara::ORDER">ORDER</a></dt><dd>Where it ran in the HDR chain as a built-in: registration index 0, the
+first. A scene’s <code>order</code> counts against these (ADR 0143 decision 4).</dd><dt><a class="constant" href="constant.PACKAGE_NAME.html" title="constant flint_kuwahara::PACKAGE_NAME">PACKAGE_<wbr>NAME</a></dt><dd>The package’s name, as its manifest’s <code>[package] name</code>: the style’s
+own.</dd></dl><h2 id="statics" class="section-header">Statics<a href="#statics" class="anchor">§</a></h2><dl class="item-table"><dt><a class="static" href="static.STYLE.html" title="static flint_kuwahara::STYLE">STYLE</a></dt><dd>The Kuwahara style.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.shaders.html" title="fn flint_kuwahara::shaders">shaders</a></dt><dd>The three shaders, in the built-in’s order and bytes: the tensor
+(<code>prelude_core.wgsl</code>, <code>kuwahara_tensor.wgsl</code>), its blur, and the filter
+(<code>noise.wgsl</code>, <code>kuwahara.wgsl</code>).</dd></dl></section></div></main></body></html>

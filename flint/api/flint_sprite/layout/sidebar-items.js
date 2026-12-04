@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FILL_DIRECTIONS","SCREEN_ANCHORS","SPRITE_MODES"],"fn":["anchor_origin","apply_fill"]};

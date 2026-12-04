@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ALWAYS","MAX_WIDEN","NAME","THIN_SHRINK","TILE"],"fn":["source","tile","tiles_in_order","toward_light"],"mod":["bake"],"struct":["ImpostorFeature","ImpostorInstance","ImpostorKind","ImpostorPipelines","Tile"]};

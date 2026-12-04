@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_CONTACTS"],"fn":["create_dummy_grab_texture","generate_ocean_grid","source"],"struct":["ContactHullGpu","OceanPipeline","OceanUniformsGpu","OceanVertex"]};

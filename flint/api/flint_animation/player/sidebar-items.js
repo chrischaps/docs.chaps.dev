@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["advance"],"struct":["AdvanceResult","AnimationPlayer"]};
+window.SIDEBAR_ITEMS = {"constant":["PACKAGE_NAME"],"mod":["loading"],"static":["ANIMATION_MODULE","PACKAGE","TWEEN_MODULE"],"struct":["Animation","AnimationModule","AnimationPackage","ClipKinds","HeadlessAnimation","KindCtx","KindEntry","TweenField","TweenModule"],"type":["LateModels","MakeKind","Say","WriteSkin"]};

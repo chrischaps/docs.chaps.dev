@@ -1,0 +1,277 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="One package’s render half (ADR 0141 section 1)."><title>RenderFeature in flint_render::feature - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_render" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc trait"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">RenderFeature</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Render<wbr>Feature</a></h2><h3><a href="#required-methods">Required Methods</a></h3><ul class="block"><li><a href="#tymethod.bind_scene" title="bind_scene">bind_scene</a></li><li><a href="#tymethod.build_pipelines" title="build_pipelines">build_pipelines</a></li><li><a href="#tymethod.camera" title="camera">camera</a></li><li><a href="#tymethod.capture" title="capture">capture</a></li><li><a href="#tymethod.capture_input" title="capture_input">capture_input</a></li><li><a href="#tymethod.casts_into" title="casts_into">casts_into</a></li><li><a href="#tymethod.draw" title="draw">draw</a></li><li><a href="#tymethod.draw_items" title="draw_items">draw_items</a></li><li><a href="#tymethod.draws_at" title="draws_at">draws_at</a></li><li><a href="#tymethod.encode" title="encode">encode</a></li><li><a href="#tymethod.entity" title="entity">entity</a></li><li><a href="#tymethod.entity_components" title="entity_components">entity_components</a></li><li><a href="#tymethod.fresh_only" title="fresh_only">fresh_only</a></li><li><a href="#tymethod.grab" title="grab">grab</a></li><li><a href="#tymethod.kinds" title="kinds">kinds</a></li><li><a href="#tymethod.knob_mut" title="knob_mut">knob_mut</a></li><li><a href="#tymethod.knobs" title="knobs">knobs</a></li><li><a href="#tymethod.listed" title="listed">listed</a></li><li><a href="#tymethod.name" title="name">name</a></li><li><a href="#tymethod.new_view" title="new_view">new_view</a></li><li><a href="#tymethod.places" title="places">places</a></li><li><a href="#tymethod.prepare" title="prepare">prepare</a></li><li><a href="#tymethod.records" title="records">records</a></li><li><a href="#tymethod.restore" title="restore">restore</a></li><li><a href="#tymethod.restore_input" title="restore_input">restore_input</a></li><li><a href="#tymethod.submitted" title="submitted">submitted</a></li><li><a href="#tymethod.swap_view" title="swap_view">swap_view</a></li><li><a href="#tymethod.targets" title="targets">targets</a></li></ul><h3><a href="#implementors">Implementors</a></h3></section><div id="rustdoc-modnav"><h2><a href="index.html">In flint_<wbr>render::<wbr>feature</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a>::<wbr><a href="index.html">feature</a></div><h1>Trait <span class="trait">Render<wbr>Feature</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/feature.rs.html#72-255">Source</a> </span></div><pre class="rust item-decl"><code>pub trait RenderFeature: <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a> {
+<details class="toggle type-contents-toggle"><summary class="hideme"><span>Show 28 methods</span></summary>    // Required methods
+    fn <a href="#tymethod.name" class="fn">name</a>(&amp;self) -&gt; &amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.kinds" class="fn">kinds</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.KindAnswers.html" title="struct flint_render::feature::KindAnswers">KindAnswers</a>];
+<span class="item-spacer"></span>    fn <a href="#tymethod.places" class="fn">places</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.PlaceAt.html" title="struct flint_render::feature::PlaceAt">PlaceAt</a>];
+<span class="item-spacer"></span>    fn <a href="#tymethod.build_pipelines" class="fn">build_pipelines</a>(&amp;mut self, cx: &amp;<a class="struct" href="struct.PipelineCx.html" title="struct flint_render::feature::PipelineCx">PipelineCx</a>&lt;'_&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.new_view" class="fn">new_view</a>(&amp;self) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a>&gt;&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.swap_view" class="fn">swap_view</a>(&amp;mut self, view: &amp;mut <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a>&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.bind_scene" class="fn">bind_scene</a>(&amp;mut self, cx: &amp;mut <a class="struct" href="struct.BindCx.html" title="struct flint_render::feature::BindCx">BindCx</a>&lt;'_&gt;, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>);
+<span class="item-spacer"></span>    fn <a href="#tymethod.prepare" class="fn">prepare</a>(
+        &amp;mut self,
+        cx: &amp;mut <a class="struct" href="struct.PrepareCx.html" title="struct flint_render::feature::PrepareCx">PrepareCx</a>&lt;'_&gt;,
+        world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+        inputs: &amp;<a class="struct" href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'_&gt;,
+    );
+<span class="item-spacer"></span>    fn <a href="#tymethod.entity_components" class="fn">entity_components</a>(&amp;self) -&gt; &amp;'static [&amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>];
+<span class="item-spacer"></span>    fn <a href="#tymethod.entity" class="fn">entity</a>(
+        &amp;mut self,
+        cx: &amp;mut <a class="struct" href="struct.EntityCx.html" title="struct flint_render::feature::EntityCx">EntityCx</a>&lt;'_&gt;,
+        world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+        id: <a class="struct" href="../../flint_core/id/struct.EntityId.html" title="struct flint_core::id::EntityId">EntityId</a>,
+        matrix: [[<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">4</a>]; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">4</a>],
+    ) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.camera" class="fn">camera</a>(&amp;mut self, cx: &amp;<a class="struct" href="struct.CameraCx.html" title="struct flint_render::feature::CameraCx">CameraCx</a>&lt;'_&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.encode" class="fn">encode</a>(&amp;mut self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, cx: &amp;mut <a class="struct" href="struct.EncodeCx.html" title="struct flint_render::feature::EncodeCx">EncodeCx</a>&lt;'_&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.draw" class="fn">draw</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, cx: &amp;mut <a class="struct" href="struct.PassCx.html" title="struct flint_render::feature::PassCx">PassCx</a>&lt;'_, '_&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.records" class="fn">records</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>) -&gt; <a class="enum" href="enum.Records.html" title="enum flint_render::feature::Records">Records</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.casts_into" class="fn">casts_into</a>(&amp;self, layer: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a>, from: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>&gt;) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.grab" class="fn">grab</a>(&amp;self, cx: &amp;mut <a class="struct" href="struct.EncodeCx.html" title="struct flint_render::feature::EncodeCx">EncodeCx</a>&lt;'_&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.draws_at" class="fn">draws_at</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.targets" class="fn">targets</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;(&amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>, Texture)&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.listed" class="fn">listed</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, list: &amp;mut dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/ops/function/trait.FnMut.html" title="trait core::ops::function::FnMut">FnMut</a>(<a class="struct" href="struct.Listed.html" title="struct flint_render::feature::Listed">Listed</a>)) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.draw_items" class="fn">draw_items</a>(
+        &amp;self,
+        pass: <a class="enum" href="enum.PassKind.html" title="enum flint_render::feature::PassKind">PassKind</a>,
+        cx: &amp;mut <a class="struct" href="struct.PassCx.html" title="struct flint_render::feature::PassCx">PassCx</a>&lt;'_, '_&gt;,
+        items: &amp;[&amp;<a class="struct" href="struct.FeatureDraw.html" title="struct flint_render::feature::FeatureDraw">FeatureDraw</a>],
+    );
+<span class="item-spacer"></span>    fn <a href="#tymethod.submitted" class="fn">submitted</a>(&amp;mut self);
+<span class="item-spacer"></span>    fn <a href="#tymethod.capture" class="fn">capture</a>(&amp;self, cx: &amp;mut <a class="struct" href="struct.CaptureCx.html" title="struct flint_render::feature::CaptureCx">CaptureCx</a>&lt;'_&gt;) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.149/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.restore" class="fn">restore</a>(
+        &amp;mut self,
+        cx: &amp;mut <a class="struct" href="struct.RestoreCx.html" title="struct flint_render::feature::RestoreCx">RestoreCx</a>&lt;'_&gt;,
+        section: <a class="enum" href="enum.RestoreSection.html" title="enum flint_render::feature::RestoreSection">RestoreSection</a>&lt;'_&gt;,
+        files: &amp;<a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+    ) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.fresh_only" class="fn">fresh_only</a>(&amp;self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.capture_input" class="fn">capture_input</a>(
+        &amp;self,
+        inputs: &amp;<a class="struct" href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'_&gt;,
+        world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+        files: &amp;mut <a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+    ) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.149/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.restore_input" class="fn">restore_input</a>(
+        &amp;self,
+        section: <a class="enum" href="enum.InputSection.html" title="enum flint_render::feature::InputSection">InputSection</a>&lt;'_&gt;,
+        world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+        files: &amp;<a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+    ) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="type" href="type.OwnedInput.html" title="type flint_render::feature::OwnedInput">OwnedInput</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.knobs" class="fn">knobs</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.Knob.html" title="struct flint_render::feature::Knob">Knob</a>];
+<span class="item-spacer"></span>    fn <a href="#tymethod.knob_mut" class="fn">knob_mut</a>(&amp;mut self, key: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="enum.KnobMut.html" title="enum flint_render::feature::KnobMut">KnobMut</a>&lt;'_&gt;&gt;;
+</details>}</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>One package’s render half (ADR 0141 section 1).</p>
+</div></details><h2 id="required-methods" class="section-header">Required Methods<a href="#required-methods" class="anchor">§</a></h2><div class="methods"><details class="toggle method-toggle" open><summary><section id="tymethod.name" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#75">Source</a><h4 class="code-header">fn <a href="#tymethod.name" class="fn">name</a>(&amp;self) -&gt; &amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a></h4></section></summary><div class="docblock"><p>The package’s name: its capture section’s key, its F4 section’s
+title, the prefix of its knobs.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.kinds" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#79">Source</a><h4 class="code-header">fn <a href="#tymethod.kinds" class="fn">kinds</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.KindAnswers.html" title="struct flint_render::feature::KindAnswers">KindAnswers</a>]</h4></section></summary><div class="docblock"><p>Its draw kinds and their answers (section 3). Read once, when the
+renderer is built; a <a href="struct.FeatureItem.html" title="struct flint_render::feature::FeatureItem"><code>FeatureItem</code></a> names one by its place here.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.places" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#83">Source</a><h4 class="code-header">fn <a href="#tymethod.places" class="fn">places</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.PlaceAt.html" title="struct flint_render::feature::PlaceAt">PlaceAt</a>]</h4></section></summary><div class="docblock"><p>Where in the frame it records (section 2), each with the label its
+GPU timer scope or debug group takes. Read once.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.build_pipelines" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#89">Source</a><h4 class="code-header">fn <a href="#tymethod.build_pipelines" class="fn">build_pipelines</a>(&amp;mut self, cx: &amp;<a class="struct" href="struct.PipelineCx.html" title="struct flint_render::feature::PipelineCx">PipelineCx</a>&lt;'_&gt;)</h4></section></summary><div class="docblock"><p>Build every pipeline it bakes the sample count into (section 5).
+Called by <code>ScenePipelines::build</code>, at construction and at every
+<code>set_msaa</code>: the only place it is told the sample count, so it can’t
+hold a pipeline an MSAA change skipped (#735).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.new_view" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#94">Source</a><h4 class="code-header">fn <a href="#tymethod.new_view" class="fn">new_view</a>(&amp;self) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a>&gt;&gt;</h4></section></summary><div class="docblock"><p>What it keeps per view at the view’s size (section 13), made for
+each comic panel and swapped in with the panel’s view by
+<a href="trait.RenderFeature.html#tymethod.swap_view" title="method flint_render::feature::RenderFeature::swap_view"><code>swap_view</code></a>. <code>None</code>: nothing size-keyed.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.swap_view" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#98">Source</a><h4 class="code-header">fn <a href="#tymethod.swap_view" class="fn">swap_view</a>(&amp;mut self, view: &amp;mut <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/boxed/struct.Box.html" title="struct alloc::boxed::Box">Box</a>&lt;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a>&gt;)</h4></section></summary><div class="docblock"><p>Trade its size-keyed state for <code>view</code>’s, one <a href="trait.RenderFeature.html#tymethod.new_view" title="method flint_render::feature::RenderFeature::new_view"><code>new_view</code></a>
+made (a comic panel’s, ADR 0120).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.bind_scene" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#102">Source</a><h4 class="code-header">fn <a href="#tymethod.bind_scene" class="fn">bind_scene</a>(&amp;mut self, cx: &amp;mut <a class="struct" href="struct.BindCx.html" title="struct flint_render::feature::BindCx">BindCx</a>&lt;'_&gt;, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>)</h4></section></summary><div class="docblock"><p>A scene’s load (<code>SceneRenderer::bind_scene</code>): read its components and
+tables, build what it draws, forget the last scene’s.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.prepare" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#107">Source</a><h4 class="code-header">fn <a href="#tymethod.prepare" class="fn">prepare</a>(
+    &amp;mut self,
+    cx: &amp;mut <a class="struct" href="struct.PrepareCx.html" title="struct flint_render::feature::PrepareCx">PrepareCx</a>&lt;'_&gt;,
+    world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+    inputs: &amp;<a class="struct" href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'_&gt;,
+)</h4></section></summary><div class="docblock"><p>The frame’s input (section 6) and the world, into its draw items
+(<a href="struct.PrepareCx.html#method.push" title="method flint_render::feature::PrepareCx::push"><code>PrepareCx::push</code></a>). Its items of the last frame are gone: a
+feature that pushes none this frame draws none.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.entity_components" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#113">Source</a><h4 class="code-header">fn <a href="#tymethod.entity_components" class="fn">entity_components</a>(&amp;self) -&gt; &amp;'static [&amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>]</h4></section></summary><div class="docblock"><p>The components whose entities it draws itself (#1665): an entity
+with one of them that the core drew no model for is handed to
+<a href="trait.RenderFeature.html#tymethod.entity" title="method flint_render::feature::RenderFeature::entity"><code>entity</code></a> in the core’s walk of the world. Read once;
+empty, the walk never asks.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.entity" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#123-129">Source</a><h4 class="code-header">fn <a href="#tymethod.entity" class="fn">entity</a>(
+    &amp;mut self,
+    cx: &amp;mut <a class="struct" href="struct.EntityCx.html" title="struct flint_render::feature::EntityCx">EntityCx</a>&lt;'_&gt;,
+    world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+    id: <a class="struct" href="../../flint_core/id/struct.EntityId.html" title="struct flint_core::id::EntityId">EntityId</a>,
+    matrix: [[<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">4</a>]; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">4</a>],
+) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a></h4></section></summary><div class="docblock"><p>One entity with an <a href="trait.RenderFeature.html#tymethod.entity_components" title="method flint_render::feature::RenderFeature::entity_components"><code>entity_components</code></a>
+component, in the core’s walk (<code>update_from_world</code>, in its order,
+before <code>prepare</code>): <code>matrix</code> is the one it is drawn with, held on
+twos (#405). It pushes a core billboard through
+<a href="struct.EntityCx.html#method.billboard" title="method flint_render::feature::EntityCx::billboard"><code>EntityCx::billboard</code></a>, or keeps what it collects for <code>prepare</code>.
+<code>true</code>: it took the entity, which the core then draws no <code>bounds</code>
+box for. A split view’s other side walks the world again with no
+<code>prepare</code> after it, so a walk is numbered (<a href="struct.EntityCx.html#structfield.walk" title="field flint_render::feature::EntityCx::walk"><code>EntityCx::walk</code></a>).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.camera" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#133">Source</a><h4 class="code-header">fn <a href="#tymethod.camera" class="fn">camera</a>(&amp;mut self, cx: &amp;<a class="struct" href="struct.CameraCx.html" title="struct flint_render::feature::CameraCx">CameraCx</a>&lt;'_&gt;)</h4></section></summary><div class="docblock"><p>A camera’s uniforms, before any pass draws through it: once each
+<code>encode_to</code>, so each comic panel’s camera writes its own.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.encode" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#138">Source</a><h4 class="code-header">fn <a href="#tymethod.encode" class="fn">encode</a>(&amp;mut self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, cx: &amp;mut <a class="struct" href="struct.EncodeCx.html" title="struct flint_render::feature::EncodeCx">EncodeCx</a>&lt;'_&gt;)</h4></section></summary><div class="docblock"><p>Record at one of its encoder places (<a href="enum.Place.html#variant.BeforeShadows" title="variant flint_render::feature::Place::BeforeShadows"><code>Place::BeforeShadows</code></a>,
+<a href="enum.Place.html#variant.AfterScene" title="variant flint_render::feature::Place::AfterScene"><code>Place::AfterScene</code></a>, <a href="enum.Place.html#variant.OverFrame" title="variant flint_render::feature::Place::OverFrame"><code>Place::OverFrame</code></a>) into the frame’s encoder,
+inside the timer scope its <a href="struct.PlaceAt.html#structfield.label" title="field flint_render::feature::PlaceAt::label"><code>PlaceAt::label</code></a> names.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.draw" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#143">Source</a><h4 class="code-header">fn <a href="#tymethod.draw" class="fn">draw</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, cx: &amp;mut <a class="struct" href="struct.PassCx.html" title="struct flint_render::feature::PassCx">PassCx</a>&lt;'_, '_&gt;)</h4></section></summary><div class="docblock"><p>Draw at one of its in-pass places (<a href="enum.Place.html#variant.InShadows" title="variant flint_render::feature::Place::InShadows"><code>Place::InShadows</code></a>,
+<a href="enum.Place.html#variant.Scene" title="variant flint_render::feature::Place::Scene"><code>Place::Scene</code></a>): what it draws there that is no item (grass, the
+ocean). Its items are drawn by <a href="trait.RenderFeature.html#tymethod.draw_items" title="method flint_render::feature::RenderFeature::draw_items"><code>draw_items</code></a>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.records" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#150">Source</a><h4 class="code-header">fn <a href="#tymethod.records" class="fn">records</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>) -&gt; <a class="enum" href="enum.Records.html" title="enum flint_render::feature::Records">Records</a></h4></section></summary><div class="docblock"><p>Whether it records at <code>place</code> this frame (#1742), asked before the
+place: an encoder place that is <a href="enum.Records.html#variant.Idle" title="variant flint_render::feature::Records::Idle"><code>Records::Idle</code></a> is logged as
+skipped with its reason and opens no timer scope; an in-pass one is
+not called, opens no debug group and isn’t listed. A
+<a href="enum.Records.html#variant.Once" title="variant flint_render::feature::Records::Once"><code>Records::Once</code></a> encoder place refuses a pass knob’s repeats.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.casts_into" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#157">Source</a><h4 class="code-header">fn <a href="#tymethod.casts_into" class="fn">casts_into</a>(&amp;self, layer: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a>, from: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>&gt;) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a></h4></section></summary><div class="docblock"><p>Whether its <a href="enum.Place.html#variant.InShadows" title="variant flint_render::feature::Place::InShadows"><code>Place::InShadows</code></a> draw reaches the shadow map layer
+<code>layer</code> this frame (#1742): asked before each layer’s draw, and by
+the layer’s description, whose <code>also</code> names it. <code>from</code> is how far
+from the camera a sun cascade begins (<code>None</code> for the spot’s and the
+point light’s layers).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.grab" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#164">Source</a><h4 class="code-header">fn <a href="#tymethod.grab" class="fn">grab</a>(&amp;self, cx: &amp;mut <a class="struct" href="struct.EncodeCx.html" title="struct flint_render::feature::EncodeCx">EncodeCx</a>&lt;'_&gt;)</h4></section></summary><div class="docblock"><p>Record the refraction grab (<a href="enum.Place.html#variant.Grab" title="variant flint_render::feature::Place::Grab"><code>Place::Grab</code></a>, #1741) into <code>cx</code>’s
+encoder, between the scene pass’s halves. A shared borrow, as the
+scene pass’s draws are (the frame holds its targets while it
+records); what it needs at the view’s size it makes at
+<a href="trait.RenderFeature.html#tymethod.camera" title="method flint_render::feature::RenderFeature::camera"><code>camera</code></a>, which runs first.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.draws_at" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#170">Source</a><h4 class="code-header">fn <a href="#tymethod.draws_at" class="fn">draws_at</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a></h4></section></summary><div class="docblock"><p>Whether it draws at the in-pass place <code>place</code> this frame (#1741):
+asked before <a href="trait.RenderFeature.html#tymethod.draw" title="method flint_render::feature::RenderFeature::draw"><code>draw</code></a>, whose debug group isn’t opened
+for a place that draws nothing, and by the frame’s description,
+which lists a place that draws among its pass’s <code>also</code>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.targets" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#176">Source</a><h4 class="code-header">fn <a href="#tymethod.targets" class="fn">targets</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;(&amp;'static <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>, Texture)&gt;</h4></section></summary><div class="docblock"><p>The textures it writes that a frame’s description names and its
+capture reads (#1741), each by its target id (the ocean’s
+<code>ocean_grab_color</code>): what its places’ <code>writes</code> say. Asked only of a
+frame described or captured, and for the renderer’s GPU memory.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.listed" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#184">Source</a><h4 class="code-header">fn <a href="#tymethod.listed" class="fn">listed</a>(&amp;self, place: <a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a>, list: &amp;mut dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/ops/function/trait.FnMut.html" title="trait core::ops::function::FnMut">FnMut</a>(<a class="struct" href="struct.Listed.html" title="struct flint_render::feature::Listed">Listed</a>)) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.bool.html">bool</a></h4></section></summary><div class="docblock"><p>What it draws at one of its <a href="enum.Place.html#variant.Scene" title="variant flint_render::feature::Place::Scene"><code>Place::Scene</code></a> places this frame that
+is no item, as the frame’s description, a replay’s draw limit and
+draw timer and the frame’s stats count it (ADR 0141’s <code>listed: n</code>,
+#1665): each draw to <code>list</code>, in the order <a href="trait.RenderFeature.html#tymethod.draw" title="method flint_render::feature::RenderFeature::draw"><code>draw</code></a>
+makes them, which draws at most <a href="struct.PassCx.html#structfield.listed_limit" title="field flint_render::feature::PassCx::listed_limit"><code>PassCx::listed_limit</code></a> of them,
+each through <a href="struct.PassCx.html#method.timed" title="method flint_render::feature::PassCx::timed"><code>PassCx::timed</code></a>. <code>false</code>: the place lists no draws
+and is named in the scene pass’s <code>also</code> (grass, the ocean).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.draw_items" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#189">Source</a><h4 class="code-header">fn <a href="#tymethod.draw_items" class="fn">draw_items</a>(
+    &amp;self,
+    pass: <a class="enum" href="enum.PassKind.html" title="enum flint_render::feature::PassKind">PassKind</a>,
+    cx: &amp;mut <a class="struct" href="struct.PassCx.html" title="struct flint_render::feature::PassCx">PassCx</a>&lt;'_, '_&gt;,
+    items: &amp;[&amp;<a class="struct" href="struct.FeatureDraw.html" title="struct flint_render::feature::FeatureDraw">FeatureDraw</a>],
+)</h4></section></summary><div class="docblock"><p>Draw its <code>items</code>, all of one kind and in the list’s order, in a pass
+that draws them itself: the scene pass, at the kind’s band, and the
+veils for a kind whose <a href="struct.KindAnswers.html#structfield.coverage" title="field flint_render::feature::KindAnswers::coverage"><code>coverage</code></a> is <code>Own</code>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.submitted" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#192">Source</a><h4 class="code-header">fn <a href="#tymethod.submitted" class="fn">submitted</a>(&amp;mut self)</h4></section></summary><div class="docblock"><p>After the frame’s submission: start a read-back (grass’s blade count).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.capture" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#200">Source</a><h4 class="code-header">fn <a href="#tymethod.capture" class="fn">capture</a>(&amp;self, cx: &amp;mut <a class="struct" href="struct.CaptureCx.html" title="struct flint_render::feature::CaptureCx">CaptureCx</a>&lt;'_&gt;) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.149/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;</h4></section></summary><div class="docblock"><p>Its share of a captured frame’s renderer state (section 9), as JSON
+under its name, naming entities by name (<a href="struct.CaptureCx.html#method.name" title="method flint_render::feature::CaptureCx::name"><code>CaptureCx::name</code></a>); <code>None</code>:
+nothing a replay needs. What it keeps on the GPU it copies with
+<a href="struct.CaptureCx.html#method.copy" title="method flint_render::feature::CaptureCx::copy"><code>CaptureCx::copy</code></a> into files of its own, read back with the frame
+and written under <code>replay/&lt;name&gt;/</code> (#1744: rig’s bone palettes). A
+frame only described asks it with no copies made.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.restore" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#206-211">Source</a><h4 class="code-header">fn <a href="#tymethod.restore" class="fn">restore</a>(
+    &amp;mut self,
+    cx: &amp;mut <a class="struct" href="struct.RestoreCx.html" title="struct flint_render::feature::RestoreCx">RestoreCx</a>&lt;'_&gt;,
+    section: <a class="enum" href="enum.RestoreSection.html" title="enum flint_render::feature::RestoreSection">RestoreSection</a>&lt;'_&gt;,
+    files: &amp;<a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;</h4></section></summary><div class="docblock"><p>Put back what <a href="trait.RenderFeature.html#tymethod.capture" title="method flint_render::feature::RenderFeature::capture"><code>capture</code></a> wrote, with its files: from
+its section, or from a capture made before sections, the core’s old
+fields (<a href="enum.RestoreSection.html#variant.Legacy" title="variant flint_render::feature::RestoreSection::Legacy"><code>RestoreSection::Legacy</code></a>, with the old <code>replay/skinning.bin</code>
+as <code>skinning.bin</code>). What it couldn’t, a line each.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.fresh_only" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#219">Source</a><h4 class="code-header">fn <a href="#tymethod.fresh_only" class="fn">fresh_only</a>(&amp;self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;</h4></section></summary><div class="docblock"><p>What of its share a capture can’t hold, so a replay of <code>world</code>’s
+frame draws it fresh: a line each, for the manifest’s
+<code>replay.fresh_only</code> and the reason a replay names when its image
+differs (ADR 0126 decision 4, #1882: grass’s mask repaints, the
+terrain’s runtime edits). Empty: a replay draws all of it as
+captured.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.capture_input" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#229-234">Source</a><h4 class="code-header">fn <a href="#tymethod.capture_input" class="fn">capture_input</a>(
+    &amp;self,
+    inputs: &amp;<a class="struct" href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'_&gt;,
+    world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+    files: &amp;mut <a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.149/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;</h4></section></summary><div class="docblock"><p>Its input this frame as data (section 9, #1737): what it read of
+<code>inputs</code>, as JSON under its name in a capture’s <code>inputs.json</code>
+(<code>frame.features</code>) and description (<code>features.&lt;name&gt;.input</code>), and
+what is better kept as bytes put in <code>files</code>, which a capture writes
+under <code>replay/&lt;name&gt;/</code> (#1738: particles’ <code>particles.bin</code>). Names
+entities by name (<code>world</code>), never by id. <code>None</code>: none was lent, or
+nothing a replay needs. Asked only of a frame a host keeps; a frame
+only described drops <code>files</code>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.restore_input" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#243-248">Source</a><h4 class="code-header">fn <a href="#tymethod.restore_input" class="fn">restore_input</a>(
+    &amp;self,
+    section: <a class="enum" href="enum.InputSection.html" title="enum flint_render::feature::InputSection">InputSection</a>&lt;'_&gt;,
+    world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+    files: &amp;<a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">InputFiles</a>,
+) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="type" href="type.OwnedInput.html" title="type flint_render::feature::OwnedInput">OwnedInput</a>&gt;</h4></section></summary><div class="docblock"><p>Its input again (section 9, #1737), owned, for a replay to lend
+through <code>FrameInputs::features</code> as its package did: from what
+<a href="trait.RenderFeature.html#tymethod.capture_input" title="method flint_render::feature::RenderFeature::capture_input"><code>capture_input</code></a> wrote, with the files it put
+(read back from <code>replay/&lt;name&gt;/</code>), or, from a capture made before
+sections, the core’s old fields (<a href="enum.InputSection.html#variant.Legacy" title="variant flint_render::feature::InputSection::Legacy"><code>InputSection::Legacy</code></a>) with the
+capture’s other files under <code>replay/</code> (#1738). Entities found by
+name in <code>world</code>. <code>None</code>: it is off for the replayed frame.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.knobs" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#251">Source</a><h4 class="code-header">fn <a href="#tymethod.knobs" class="fn">knobs</a>(&amp;self) -&gt; &amp;'static [<a class="struct" href="struct.Knob.html" title="struct flint_render::feature::Knob">Knob</a>]</h4></section></summary><div class="docblock"><p>Its knobs (section 10): F4 rows, as descriptors.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.knob_mut" class="method"><a class="src rightside" href="../../src/flint_render/feature.rs.html#254">Source</a><h4 class="code-header">fn <a href="#tymethod.knob_mut" class="fn">knob_mut</a>(&amp;mut self, key: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="enum" href="enum.KnobMut.html" title="enum flint_render::feature::KnobMut">KnobMut</a>&lt;'_&gt;&gt;</h4></section></summary><div class="docblock"><p>One of its knobs to read or write, by <a href="struct.Knob.html#structfield.key" title="field flint_render::feature::Knob::key"><code>Knob::key</code></a>.</p>
+</div></details></div><h2 id="dyn-compatibility" class="section-header">Dyn Compatibility<a href="#dyn-compatibility" class="anchor">§</a></h2><div class="dyn-compatibility-info"><p>This trait <b>is</b> <a href="https://doc.rust-lang.org/1.99.1/reference/items/traits.html#dyn-compatibility">dyn compatible</a>.</p><p><i>In older versions of Rust, dyn compatibility was called "object safety".</i></p></div><h2 id="implementors" class="section-header">Implementors<a href="#implementors" class="anchor">§</a></h2><div id="implementors-list"></div><script src="../../trait.impl/flint_render/feature/trait.RenderFeature.js" async></script></section></div></main></body></html>

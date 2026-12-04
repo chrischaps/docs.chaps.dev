@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["STYLES"],"struct":["RenderMode","RenderModeShim"]};
+window.SIDEBAR_ITEMS = {"fn":["mode_styles","set_mode_styles"],"struct":["ModeStyles","RenderMode","RenderModeShim"]};

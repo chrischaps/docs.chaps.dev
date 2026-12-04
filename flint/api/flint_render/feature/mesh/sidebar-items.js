@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ADDITIVE_BLEND","FEATURE_KEY","LIGHTEN_BLEND","MAX_BONES","MULTIPLY_BLEND"],"enum":["BlendMode"],"fn":["hash_parts","inverse_transpose","transform_aabb","triangles_to_wireframe_indices"],"struct":["MaterialUniforms","MeshBinds","ModelMaterial","WoozePipelineSet"]};

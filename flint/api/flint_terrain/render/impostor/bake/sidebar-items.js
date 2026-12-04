@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BAKE_REVISION","CELL","FRAMES","MARGIN"],"fn":["atlas_of","bake_file","triangles_of"],"struct":["Atlas"]};

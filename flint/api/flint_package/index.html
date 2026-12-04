@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The Package API (ADR 0137): what a package’s crate builds against, so it depends on this small kernel crate and never on `flint-player` or `flint-cli`."><title>flint_package - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="flint_package" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate flint_package</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../flint_package/index.html">flint_<wbr>package</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#reexports">Crate Items</a></h3><ul class="block"><li><a href="#reexports" title="Re-exports">Re-exports</a></li><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>flint_<wbr>package</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/flint_package/lib.rs.html#1-86">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The Package API (ADR 0137): what a package’s crate builds against, so it
+depends on this small kernel crate and never on <code>flint-player</code> or
+<code>flint-cli</code>.</p>
+<ul>
+<li>
+<p><a href="trait.Subsystem.html" title="trait flint_package::Subsystem"><code>Subsystem</code></a>: a package’s running part, with a hook for each moment
+of the run (a scene coming and going, each <a href="enum.Stage.html" title="enum flint_package::Stage"><code>Stage</code></a> of the frame, a
+script’s command, a debug key, a click, the frame’s renderer inputs,
+the HUD, the exit report).</p>
+</li>
+<li>
+<p>The contexts each hook is lent: <a href="struct.SceneCtx.html" title="struct flint_package::SceneCtx"><code>SceneCtx</code></a>, <a href="struct.StageCtx.html" title="struct flint_package::StageCtx"><code>StageCtx</code></a>,
+<a href="struct.FixedCtx.html" title="struct flint_package::FixedCtx"><code>FixedCtx</code></a> (inside each physics step, #1551), <a href="struct.FrameCtx.html" title="struct flint_package::FrameCtx"><code>FrameCtx</code></a>,
+<a href="struct.EncodeCtx.html" title="struct flint_package::EncodeCtx"><code>EncodeCtx</code></a>, <a href="struct.ReportCtx.html" title="struct flint_package::ReportCtx"><code>ReportCtx</code></a>. Every field is a kernel type.</p>
+</li>
+<li>
+<p><a href="struct.Resources.html" title="struct flint_package::Resources"><code>Resources</code></a>: the run’s typed values, one per Rust type, through which
+one package lends state to another (procgen’s resolver to living)
+without the kernel naming either. A standard package’s state is one
+too (ADR 0138 decision 1, #1616): physics’ <code>PhysicsSystem</code>, the
+particles’ <code>ParticleSystem</code>, and the sound’s <code>AudioEngine</code>, lent for
+each hook. This crate names none of them.</p>
+</li>
+<li>
+<p><a href="trait.Package.html" title="trait flint_package::Package"><code>Package</code></a> and <a href="struct.Registry.html" title="struct flint_package::Registry"><code>Registry</code></a>: a launcher lists its packages, and each
+one registers its scene subsystems, policy names, script modules and
+debug keys once a run (#1552), so the kernel finds them by what was
+registered, never by a package’s name.</p>
+</li>
+<li>
+<p><a href="assets/trait.AssetMaker.html" title="trait flint_package::assets::AssetMaker"><code>assets::AssetMaker</code></a>: a package that makes assets by name (procgen’s
+specs) before the model loader looks for a file, asked at a scene’s
+load, for spawned entities and each frame (#1557).</p>
+</li>
+<li>
+<p><a href="panels/trait.DebugPanel.html" title="trait flint_package::panels::DebugPanel"><code>panels::DebugPanel</code></a> and <a href="hud/trait.DebugHud.html" title="trait flint_package::hud::DebugHud"><code>hud::DebugHud</code></a>: a panel any package (or
+the kernel) adds to F3, and the debug HUD the debug-hud package
+brings, which makes the engine’s panels, lays them out and drives F3
+and F4 (#1559).</p>
+</li>
+<li>
+<p><a href="debug_view/struct.DebugView.html" title="struct flint_package::debug_view::DebugView"><code>debug_view::DebugView</code></a>: a package’s lines over the frame under a
+<code>--debug-mode</code> name (#1770), in the player and <code>flint render</code>.</p>
+</li>
+<li>
+<p><a href="render/struct.RenderFeatures.html" title="struct flint_package::render::RenderFeatures"><code>render::RenderFeatures</code></a>: a package’s render half (ADR 0141,
+#1736), a maker each host makes a feature from for its renderer.</p>
+</li>
+<li>
+<p><a href="cli/trait.CliExtension.html" title="trait flint_package::cli::CliExtension"><code>cli::CliExtension</code></a>: a package’s commands on the <code>flint</code> command
+line, and the one way a command answers (<code>--json</code>, #710), so a
+package’s CLI side never depends on flint-cli (#1553).</p>
+</li>
+</ul>
+<p>The player keeps the ordered list (<code>Subsystems</code>) and lends each context
+from its own fields. This crate stays below 1.0 until Phase 5 (ADR 0136
+decision 5).</p>
+</div></details><h2 id="reexports" class="section-header">Re-exports<a href="#reexports" class="anchor">§</a></h2><dl class="item-table reexports"><dt id="reexport.DebugHud"><code>pub use hud::<a class="trait" href="hud/trait.DebugHud.html" title="trait flint_package::hud::DebugHud">DebugHud</a>;</code></dt><dt id="reexport.Note"><code>pub use note::<a class="struct" href="note/struct.Note.html" title="struct flint_package::note::Note">Note</a>;</code></dt><dt id="reexport.DebugPanel"><code>pub use panels::<a class="trait" href="panels/trait.DebugPanel.html" title="trait flint_package::panels::DebugPanel">DebugPanel</a>;</code></dt><dt id="reexport.DebugPanels"><code>pub use panels::<a class="struct" href="panels/struct.DebugPanels.html" title="struct flint_package::panels::DebugPanels">DebugPanels</a>;</code></dt><dt id="reexport.egui"><code>pub use egui;</code></dt></dl><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="assets/index.html" title="mod flint_package::assets">assets</a></dt><dd>Assets a package makes by name (ADR 0137 section 4, #1557): the kernel’s
+registration point for whatever turns a <code>model.asset</code> or a <code>texture</code>
+name into something the renderer draws before the model loader looks
+for a file. The procgen package is its one client: a name with a
+<code>*.procgen.toml</code> spec is generated, and the rest stays the file
+loader’s (#32, catalog &gt; procgen &gt; file).</dd><dt><a class="mod" href="bind/index.html" title="mod flint_package::bind">bind</a></dt><dd>A package’s share of a scene the renderer binds (#1623, ADR 0138
+decision 5).</dd><dt><a class="mod" href="cli/index.html" title="mod flint_package::cli">cli</a></dt><dd>A package’s commands on the <code>flint</code> command line (ADR 0133, ADR 0137
+section 4, #1553).</dd><dt><a class="mod" href="debug_view/index.html" title="mod flint_package::debug_view">debug_<wbr>view</a></dt><dd>A package’s debug views (#1770): what it draws over the frame as lines
+to show what the frame alone hides, under a name <code>--debug-mode</code> takes
+beside the renderer’s shading modes. The physics package’s <code>physics</code>
+view (every collider, joint and contact) is the first.</dd><dt><a class="mod" href="hud/index.html" title="mod flint_package::hud">hud</a></dt><dd>The debug HUD’s seam (#1559): what the player asks of the debug-hud
+package, which makes the engine’s F3/F4 panels, lays them out, drives F3
+and F4, paints the error cards and draws F2’s frame-time graph.</dd><dt><a class="mod" href="note/index.html" title="mod flint_package::note">note</a></dt><dd>What a debug key says when it has nothing to act on (#367): F3 in a scene
+with no panels, F4 with no renderer, the music keys with no session. The
+person who pressed the key is looking at the window, so the note shows
+there for a moment, and the log gets the same line (<code>[debug] F3: ...</code>,
+at info under target <code>player</code>, which the player’s filter shows, #716).</dd><dt><a class="mod" href="panels/index.html" title="mod flint_package::panels">panels</a></dt><dd>The F3/F4 panels’ vocabulary (#1559): what a panel is, where the run
+keeps them, and what one is lent each frame. It is the kernel’s, so a
+package (rhythm’s guide, living’s props) and the kernel itself (a
+game’s panel, the expression feed’s) can each add a panel without
+naming the debug-hud package. The debug-hud package makes the engine’s
+panels, lays them out and drives F3 and F4 (<code>crate::hud::DebugHud</code>).</dd><dt><a class="mod" href="particles/index.html" title="mod flint_package::particles">particles</a></dt><dd>The kernel’s point for a scene’s particles (#1622, ADR 0138’s table):
+the particles package fills it, and the hosts that draw particles ask it,
+so none of them names the package’s crate.</dd><dt><a class="mod" href="render/index.html" title="mod flint_package::render">render</a></dt><dd>The kernel’s point for render features (ADR 0141 section 1, #1736): a
+package’s render half registers a <strong>maker</strong> here, never an instance, and
+every host that builds a renderer (the player, <code>flint edit</code>, <code>flint render</code> and its captures) makes the features from the list and hands
+them to the renderer, in the launcher’s package order, before its first
+pipeline is built (<code>RendererConfig::features</code>). No host names a feature.</dd><dt><a class="mod" href="sound/index.html" title="mod flint_package::sound">sound</a></dt><dd>The run’s sound as a host sees it (ADR 0138 decision 1, #1619).</dd><dt><a class="mod" href="styles/index.html" title="mod flint_package::styles">styles</a></dt><dd>The kernel’s point for styles (ADR 0143 decision 5, #1915): a style
+package registers each of its styles’ descriptors
+(<a href="struct.Registry.html#method.style" title="method flint_package::Registry::style"><code>Registry::style</code></a>) and its looks
+(<a href="struct.Registry.html#method.look" title="method flint_package::Registry::look"><code>Registry::look</code></a>), and every host puts the
+package list’s styles under its base <code>StyleRegistry</code> before a scene is
+bound: the player’s run, the command line’s points (copied from the
+player’s registry, as the scene binders are), the scene viewer and
+<code>flint render</code>’s still and stage. <code>SceneBinding::over(scope, &amp;base)</code>
+then lays a scene’s user styles over that base.</dd><dt><a class="mod" href="surfaces/index.html" title="mod flint_package::surfaces">surfaces</a></dt><dd>What the host built that stands still and can be stood on, as plain
+data (#1617): the triangles swept along a scene’s splines and each
+terrain’s height grid. The kernel builds them with the renderer at a
+scene’s entry and leaves them in the run’s resources as <a href="surfaces/struct.Surfaces.html" title="struct flint_package::surfaces::Surfaces"><code>Surfaces</code></a>;
+the physics package takes them at its build and makes them static
+colliders. A build without physics leaves them unread.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Capture.html" title="struct flint_package::Capture">Capture</a></dt><dd>What a capture (<code>flint render --scripts</code>, #1252) asks of a scene’s
+subsystems, lent as <a href="struct.SceneCtx.html#structfield.capture" title="field flint_package::SceneCtx::capture"><code>SceneCtx::capture</code></a>. A package’s own capture
+inputs (living’s wooze field) are in <a href="struct.Resources.html" title="struct flint_package::Resources"><code>Resources</code></a>.</dd><dt><a class="struct" href="struct.CaptureGame.html" title="struct flint_package::CaptureGame">Capture<wbr>Game</a></dt><dd>A capture’s game as a package’s CLI side reads it (#1558): the scene’s
+subsystems, the run’s resources and the world. <code>flint render</code>’s
+<code>HeadlessGame</code> lends it, so the render’s registration points
+(<code>cli::render::StagePart</code>) reach a package’s own subsystem without the
+command naming it: the package finds it with <a href="fn.find.html" title="fn flint_package::find"><code>find</code></a>.</dd><dt><a class="struct" href="struct.CaptureGameMut.html" title="struct flint_package::CaptureGameMut">Capture<wbr>Game<wbr>Mut</a></dt><dd><a href="struct.CaptureGame.html" title="struct flint_package::CaptureGame"><code>CaptureGame</code></a>, to change: a package’s subsystem and resources as a
+capture draws (living’s blends, uploaded each capture).</dd><dt><a class="struct" href="struct.CapturePoses.html" title="struct flint_package::CapturePoses">Capture<wbr>Poses</a></dt><dd>The point the animation package fills (#1621): a capture’s animation
+for the scene at the path, whose models the model loader gave, found in
+the project as the player finds it, with the kinds the run’s packages
+registered (the registry). <code>flint render --anim-time</code> asks for it and
+names the package without it.</dd><dt><a class="struct" href="struct.EncodeCtx.html" title="struct flint_package::EncodeCtx">Encode<wbr>Ctx</a></dt><dd>What a subsystem may touch after the frame’s scene is encoded and before
+the HUD: a second look at the scene drawn over part of the frame (the
+Living Props A/B split, #238).</dd><dt><a class="struct" href="struct.ExitReport.html" title="struct flint_package::ExitReport">Exit<wbr>Report</a></dt><dd>Lines a subsystem adds to the <code>--exit-after</code> report, printed after the
+player’s own.</dd><dt><a class="struct" href="struct.FixedCtx.html" title="struct flint_package::FixedCtx">Fixed<wbr>Ctx</a></dt><dd>What a subsystem may touch inside a fixed physics step (ADR 0137 section
+3a, #1551): <a href="trait.Subsystem.html#method.fixed_update" title="method flint_package::Subsystem::fixed_update"><code>Subsystem::fixed_update</code></a>,
+after the character controller and the physics sync-in, before Rapier’s
+step. What it applies to a body here, that step integrates.</dd><dt><a class="struct" href="struct.FrameCtx.html" title="struct flint_package::FrameCtx">Frame<wbr>Ctx</a></dt><dd>What a subsystem reads when it adds to the frame’s inputs.</dd><dt><a class="struct" href="struct.PackageFlags.html" title="struct flint_package::PackageFlags">Package<wbr>Flags</a></dt><dd>Every package’s flags, parsed (<code>Registry::read_player_args</code>): one value
+per registered group, each a type of its package’s own. Empty when no
+package brings flags or no launcher parsed them (a test, the web).</dd><dt><a class="struct" href="struct.Pads.html" title="struct flint_package::Pads">Pads</a></dt><dd>The host’s pads, lent to a subsystem that reads them its own way (the
+rhythm session’s 1 kHz capture thread, ADR 0018): <a href="struct.Pads.html#method.take" title="method flint_package::Pads::take"><code>Pads::take</code></a> stops
+the player’s polling and its rumble, <a href="struct.Pads.html#method.give_back" title="method flint_package::Pads::give_back"><code>Pads::give_back</code></a> opens them
+again. A subsystem that takes them gives them back when it goes.</dd><dt><a class="struct" href="struct.PoseReport.html" title="struct flint_package::PoseReport">Pose<wbr>Report</a></dt><dd>What a <a href="trait.CapturePose.html" title="trait flint_package::CapturePose"><code>CapturePose</code></a> posed: <code>flint render --anim-time</code>’s line and its
+JSON report.</dd><dt><a class="struct" href="struct.Registry.html" title="struct flint_package::Registry">Registry</a></dt><dd>Everything the listed packages registered, in the order they did.</dd><dt><a class="struct" href="struct.ReportCtx.html" title="struct flint_package::ReportCtx">Report<wbr>Ctx</a></dt><dd>What a subsystem may read for the <code>--exit-after</code> report.</dd><dt><a class="struct" href="struct.Resources.html" title="struct flint_package::Resources">Resources</a></dt><dd>The run’s typed values: flint-core’s since #1616, so flint-script can
+lend them to a script call (ADR 0138 decision 1).
+One value per Rust type, for the run.</dd><dt><a class="struct" href="struct.SceneCtx.html" title="struct flint_package::SceneCtx">Scene<wbr>Ctx</a></dt><dd>What a subsystem may touch while a scene comes up or goes down.</dd><dt><a class="struct" href="struct.StageCtx.html" title="struct flint_package::StageCtx">Stage<wbr>Ctx</a></dt><dd>What a subsystem may touch at a stage of the frame, and at a script
+command, a key or a click.</dd><dt><a class="struct" href="struct.StillPose.html" title="struct flint_package::StillPose">Still<wbr>Pose</a></dt><dd>The point the rig package fills (#1621): what poses a still that steps
+no animation, which is two-bone IK (ADR 0070) solved once over the
+authored chains. A render without it draws the chains as authored.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Button.html" title="enum flint_package::Button">Button</a></dt><dd>A mouse button, as <a href="enum.PlayerInput.html#variant.Click" title="variant flint_package::PlayerInput::Click"><code>PlayerInput::Click</code></a> carries it: the kernel’s own,
+so winit is not in the API (ADR 0137 section 3).</dd><dt><a class="enum" href="enum.Lasts.html" title="enum flint_package::Lasts">Lasts</a></dt><dd>How long a subsystem lasts.</dd><dt><a class="enum" href="enum.PlayerInput.html" title="enum flint_package::PlayerInput">Player<wbr>Input</a></dt><dd>Input a subsystem may take before the game and the player see it.</dd><dt><a class="enum" href="enum.Stage.html" title="enum flint_package::Stage">Stage</a></dt><dd>The stages of a frame, in the order the player’s <code>tick</code> runs them (ADR
+0117 decision 1). A subsystem’s <code>update</code> is called at each, after the
+player’s own work of the stage before it and before its own work of this
+one, and then each extension’s <code>PlayerExtension::update</code> (decision 5,
+#754). <code>flint_player::Stage</code> is this type.</dd><dt><a class="enum" href="enum.StepStage.html" title="enum flint_package::StepStage">Step<wbr>Stage</a></dt><dd>Where in each fixed step a subsystem’s work goes (ADR 0138 decision 2,
+#1617), heard through <a href="trait.Subsystem.html#method.step" title="method flint_package::Subsystem::step"><code>Subsystem::step</code></a> in
+this order, each stage over every subsystem before the next:</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.CapturePose.html" title="trait flint_package::CapturePose">Capture<wbr>Pose</a></dt><dd>A capture’s own animation (<code>flint render --anim-time</code>, #307): the
+clips, bone probes and IK a package steps on the capture’s clock, which
+the command makes and hands to the capture’s game. The capture steps it
+where the player’s frame runs <code>Stage::Animate</code> and <code>Stage::Pose</code> (which
+a capture doesn’t run), after the scripts and before the bones go up.</dd><dt><a class="trait" href="trait.Package.html" title="trait flint_package::Package">Package</a></dt><dd>What a launcher lists: one value per package, named as its
+<code>package.toml</code> is. A package’s crate exports one as a <code>static</code>.</dd><dt><a class="trait" href="trait.Subsystem.html" title="trait flint_package::Subsystem">Subsystem</a></dt><dd>An optional part of the player (ADR 0117 decision 2): one a scene uses,
+built for it and dropped with it, or one the host hands over for the run.
+Every hook has a default that does nothing.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.find.html" title="fn flint_package::find">find</a></dt><dd>The subsystem of type <code>T</code> among <code>subsystems</code>, if there is one.</dd><dt><a class="fn" href="fn.find_mut.html" title="fn flint_package::find_mut">find_<wbr>mut</a></dt><dd>The subsystem of type <code>T</code> among <code>subsystems</code>, to change.</dd><dt><a class="fn" href="fn.left_out_line.html" title="fn flint_package::left_out_line">left_<wbr>out_<wbr>line</a></dt><dd>The line a scene that uses <code>package</code> hears when the project’s
+<code>[packages]</code> leaves it out (#1528): what it uses, what that means, and
+the line to add. <code>None</code> when the scene uses none of it. One wording for
+the kernel and every package, as <code>flint check</code> calls each part
+<code>unlisted-package</code>.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.BuildForScene.html" title="type flint_package::BuildForScene">Build<wbr>ForScene</a></dt><dd>A scene subsystem’s builder: its subsystem, if the scene uses it.</dd><dt><a class="type" href="type.LeftOutLine.html" title="type flint_package::LeftOutLine">Left<wbr>OutLine</a></dt><dd>What a scene that uses a package hears when the project’s <code>[packages]</code>
+leaves the package out: one line, or <code>None</code> when the scene doesn’t use
+it. The kernel asks it in place of the package’s builders.</dd><dt><a class="type" href="type.RunResources.html" title="type flint_package::RunResources">RunResources</a></dt><dd>What a package puts in every run’s <a href="struct.Resources.html" title="struct flint_package::Resources"><code>Resources</code></a> (its resolver, its
+props), called for each run’s core as it is made.</dd><dt><a class="type" href="type.SceneRead.html" title="type flint_package::SceneRead">Scene<wbr>Read</a></dt><dd>A package’s look at a scene as written, before its models load
+(<a href="struct.Registry.html#method.scene_read" title="method flint_package::Registry::scene_read"><code>Registry::scene_read</code></a>, #1617): the world, the entities a chunk just
+brought (<code>None</code>: the whole scene), and the run’s resources, where what
+it read waits for the package’s builder or chunk hook.</dd><dt><a class="type" href="type.SettleScene.html" title="type flint_package::SettleScene">Settle<wbr>Scene</a></dt><dd>A package’s settle of a scene file its tables are in (ADR 0137 section 4,
+#1558): check them and fill in what they name (living’s <code>[wooze] preset</code>,
+which can set <code>[post_process]</code>’s boil too), right after the file loads
+and before anything reads it. An error refuses the load; the scene’s
+path finds a file a table names.</dd></dl></section></div></main></body></html>

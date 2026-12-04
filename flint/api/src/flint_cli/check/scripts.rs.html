@@ -237,22 +237,31 @@
 <a href=#161 id=161 data-nosnippet>161</a><span class="doccomment">/// Check `files` (and what they import) against `api`. The paths are
 <a href=#162 id=162 data-nosnippet>162</a>/// spelled from the working directory with `/`, as the rest of a report.
 <a href=#163 id=163 data-nosnippet>163</a></span><span class="kw">pub fn </span>check(api: <span class="kw-2">&amp;</span>Api, files: Vec&lt;ScriptFile&gt;) -&gt; (Vec&lt;Diagnostic&gt;, Vec&lt;String&gt;) {
-<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">let </span>checked = Checker::new(api.clone()).check(files);
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">let </span>spelled = |path: <span class="kw-2">&amp;</span>Path| PathBuf::from(shown(<span class="kw-2">&amp;</span><span class="kw">super</span>::from_here(path)));
-<a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">let </span>diagnostics = checked
-<a href=#167 id=167 data-nosnippet>167</a>        .diagnostics
-<a href=#168 id=168 data-nosnippet>168</a>        .into_iter()
-<a href=#169 id=169 data-nosnippet>169</a>        .map(|<span class="kw-2">mut </span>d| {
-<a href=#170 id=170 data-nosnippet>170</a>            d.file = d.file.map(|f| spelled(<span class="kw-2">&amp;</span>f));
-<a href=#171 id=171 data-nosnippet>171</a>            d.tried = d.tried.iter().map(|p| spelled(p)).collect();
-<a href=#172 id=172 data-nosnippet>172</a>            d
-<a href=#173 id=173 data-nosnippet>173</a>        })
-<a href=#174 id=174 data-nosnippet>174</a>        .collect();
-<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">let </span>read = checked
-<a href=#176 id=176 data-nosnippet>176</a>        .files
-<a href=#177 id=177 data-nosnippet>177</a>        .iter()
-<a href=#178 id=178 data-nosnippet>178</a>        .map(|p| shown(<span class="kw-2">&amp;</span><span class="kw">super</span>::from_here(p)))
-<a href=#179 id=179 data-nosnippet>179</a>        .collect();
-<a href=#180 id=180 data-nosnippet>180</a>    (diagnostics, read)
-<a href=#181 id=181 data-nosnippet>181</a>}
+<a href=#164 id=164 data-nosnippet>164</a>    <span class="kw">let </span>checked = <span class="kw">super</span>::timing::timed(<span class="kw">super</span>::timing::Pass::Scripts, || {
+<a href=#165 id=165 data-nosnippet>165</a>        Checker::new(api.clone()).check(files)
+<a href=#166 id=166 data-nosnippet>166</a>    });
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">let </span>spelled = |path: <span class="kw-2">&amp;</span>Path| PathBuf::from(shown(<span class="kw-2">&amp;</span><span class="kw">super</span>::from_here(path)));
+<a href=#168 id=168 data-nosnippet>168</a>    <span class="kw">super</span>::timing::scripts(
+<a href=#169 id=169 data-nosnippet>169</a>        checked
+<a href=#170 id=170 data-nosnippet>170</a>            .files
+<a href=#171 id=171 data-nosnippet>171</a>            .iter()
+<a href=#172 id=172 data-nosnippet>172</a>            .zip(<span class="kw-2">&amp;</span>checked.ms)
+<a href=#173 id=173 data-nosnippet>173</a>            .map(|(p, ms)| (shown(<span class="kw-2">&amp;</span><span class="kw">super</span>::from_here(p)), <span class="kw-2">*</span>ms)),
+<a href=#174 id=174 data-nosnippet>174</a>    );
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="kw">let </span>diagnostics = checked
+<a href=#176 id=176 data-nosnippet>176</a>        .diagnostics
+<a href=#177 id=177 data-nosnippet>177</a>        .into_iter()
+<a href=#178 id=178 data-nosnippet>178</a>        .map(|<span class="kw-2">mut </span>d| {
+<a href=#179 id=179 data-nosnippet>179</a>            d.file = d.file.map(|f| spelled(<span class="kw-2">&amp;</span>f));
+<a href=#180 id=180 data-nosnippet>180</a>            d.tried = d.tried.iter().map(|p| spelled(p)).collect();
+<a href=#181 id=181 data-nosnippet>181</a>            d
+<a href=#182 id=182 data-nosnippet>182</a>        })
+<a href=#183 id=183 data-nosnippet>183</a>        .collect();
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="kw">let </span>read = checked
+<a href=#185 id=185 data-nosnippet>185</a>        .files
+<a href=#186 id=186 data-nosnippet>186</a>        .iter()
+<a href=#187 id=187 data-nosnippet>187</a>        .map(|p| shown(<span class="kw-2">&amp;</span><span class="kw">super</span>::from_here(p)))
+<a href=#188 id=188 data-nosnippet>188</a>        .collect();
+<a href=#189 id=189 data-nosnippet>189</a>    (diagnostics, read)
+<a href=#190 id=190 data-nosnippet>190</a>}
 </code></pre></div></section></main></body></html>

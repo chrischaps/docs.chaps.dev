@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["register_node_animation_data","register_skeletal_data"],"static":["PACKAGE"],"struct":["RigPackage"]};

@@ -81,677 +81,652 @@
 <a href=#5 id=5 data-nosnippet>5</a>
 <a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span><span class="kw">super</span>::render_plan::{<span class="self">self</span>, TimeSpec};
 <a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span><span class="kw">crate</span>::commands::common_args::{parse_debug_mode, parse_vec3};
-<a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>flint_render::DebugMode;
-<a href=#9 id=9 data-nosnippet>9</a>
-<a href=#10 id=10 data-nosnippet>10</a><span class="kw">const </span>OUTPUT: <span class="kw-2">&amp;</span>str = <span class="string">"Output"</span>;
-<a href=#11 id=11 data-nosnippet>11</a><span class="kw">const </span>CAMERA: <span class="kw-2">&amp;</span>str = <span class="string">"Camera"</span>;
-<a href=#12 id=12 data-nosnippet>12</a><span class="kw">const </span>POST: <span class="kw-2">&amp;</span>str = <span class="string">"Styles and post-processing"</span>;
-<a href=#13 id=13 data-nosnippet>13</a><span class="kw">const </span>QUALITY: <span class="kw-2">&amp;</span>str = <span class="string">"Quality and lighting"</span>;
-<a href=#14 id=14 data-nosnippet>14</a><span class="kw">const </span>TIME: <span class="kw-2">&amp;</span>str = <span class="string">"Time"</span>;
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">const </span>SEQUENCE: <span class="kw-2">&amp;</span>str = <span class="string">"Sequences"</span>;
-<a href=#16 id=16 data-nosnippet>16</a><span class="kw">const </span>SWEEP: <span class="kw-2">&amp;</span>str = <span class="string">"Sweep and variants"</span>;
-<a href=#17 id=17 data-nosnippet>17</a><span class="kw">const </span>MEASURE: <span class="kw-2">&amp;</span>str = <span class="string">"Measure and report"</span>;
-<a href=#18 id=18 data-nosnippet>18</a><span class="kw">const </span>REFINE: <span class="kw-2">&amp;</span>str = <span class="string">"Refine a look"</span>;
-<a href=#19 id=19 data-nosnippet>19</a><span class="kw">const </span>DEBUG_LISTS: <span class="kw-2">&amp;</span>str = <span class="string">"Debug, lists, GPU and schemas"</span>;
-<a href=#20 id=20 data-nosnippet>20</a>
-<a href=#21 id=21 data-nosnippet>21</a><span class="doccomment">/// Every `flint render` flag. Each help heading is its own flattened struct,
-<a href=#22 id=22 data-nosnippet>22</a>/// and that is for the stack as much as for `--help`: in a debug build a
-<a href=#23 id=23 data-nosnippet>23</a>/// derived `augment_args` is one frame of about 8 KB a flag, and the
-<a href=#24 id=24 data-nosnippet>24</a>/// 130-flag struct this was needed 1.3 MB to parse any command line (#708).
-<a href=#25 id=25 data-nosnippet>25</a>/// Keep a struct to a dozen or so flags; `lib.rs`'s `stack_tests` hold the
-<a href=#26 id=26 data-nosnippet>26</a>/// whole parser to 1 MB.
-<a href=#27 id=27 data-nosnippet>27</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#28 id=28 data-nosnippet>28</a>#[command(group(clap::ArgGroup::new(<span class="string">"sequence"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>)))]
-<a href=#29 id=29 data-nosnippet>29</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"span"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"time"</span>, <span class="string">"script_time"</span>, <span class="string">"mesh"</span>]</span>)))]
-<a href=#30 id=30 data-nosnippet>30</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"clock"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"time"</span>, <span class="string">"script_time"</span>]</span>)))]
-<a href=#31 id=31 data-nosnippet>31</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"listing"</span>).args([<span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>)))]
-<a href=#32 id=32 data-nosnippet>32</a><span class="attr">#[command(after_help = flint_core::env::help_section(<span class="kw-2">&amp;</span>[flint_core::env::Group::Render]</span>))]
-<a href=#33 id=33 data-nosnippet>33</a><span class="kw">pub struct </span>RenderArgs {
-<a href=#34 id=34 data-nosnippet>34</a>    <span class="doccomment">/// Path to scene file
-<a href=#35 id=35 data-nosnippet>35</a>    </span><span class="attr">#[arg(
-<a href=#36 id=36 data-nosnippet>36</a>        required_unless_present_any = [<span class="string">"list_gpus"</span>, <span class="string">"look"</span>, <span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>,
-<a href=#37 id=37 data-nosnippet>37</a>        default_value = <span class="string">""
-<a href=#38 id=38 data-nosnippet>38</a>    </span>)]
-<a href=#39 id=39 data-nosnippet>39</a>    <span class="kw">pub </span>scene: String,
-<a href=#40 id=40 data-nosnippet>40</a>
-<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// Output image path
-<a href=#42 id=42 data-nosnippet>42</a>    </span><span class="attr">#[arg(short, long, default_value = <span class="string">"render.png"</span>, help_heading = OUTPUT)]
-<a href=#43 id=43 data-nosnippet>43</a>    </span><span class="kw">pub </span>output: String,
-<a href=#44 id=44 data-nosnippet>44</a>
-<a href=#45 id=45 data-nosnippet>45</a>    <span class="doccomment">/// Image width in pixels [default: 1920; each cell of a --sweep, 640; a GIF, 960]
-<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="attr">#[arg(long, help_heading = OUTPUT)]
-<a href=#47 id=47 data-nosnippet>47</a>    </span><span class="kw">pub </span>width: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#48 id=48 data-nosnippet>48</a>
-<a href=#49 id=49 data-nosnippet>49</a>    <span class="doccomment">/// Image height in pixels [default: 1080; each cell of a --sweep, 360; a GIF, 540]
-<a href=#50 id=50 data-nosnippet>50</a>    </span><span class="attr">#[arg(long, help_heading = OUTPUT)]
-<a href=#51 id=51 data-nosnippet>51</a>    </span><span class="kw">pub </span>height: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#52 id=52 data-nosnippet>52</a>
-<a href=#53 id=53 data-nosnippet>53</a>    <span class="attr">#[command(flatten)]
-<a href=#54 id=54 data-nosnippet>54</a>    </span><span class="kw">pub </span>out: OutputArgs,
-<a href=#55 id=55 data-nosnippet>55</a>
-<a href=#56 id=56 data-nosnippet>56</a>    <span class="attr">#[command(flatten)]
-<a href=#57 id=57 data-nosnippet>57</a>    </span><span class="kw">pub </span>camera: CameraArgs,
-<a href=#58 id=58 data-nosnippet>58</a>
-<a href=#59 id=59 data-nosnippet>59</a>    <span class="doccomment">/// A look over the scene's post-processing (#279): a built-in
-<a href=#60 id=60 data-nosnippet>60</a>    /// (ascii_noir, matrix, ink_wash, graphite, watercolor,
-<a href=#61 id=61 data-nosnippet>61</a>    /// coloured_pencil, blueprint, charcoal, rotoscope), a
-<a href=#62 id=62 data-nosnippet>62</a>    /// `styles/&lt;name&gt;.look.toml` beside the scene, or a path. Merged over
-<a href=#63 id=63 data-nosnippet>63</a>    /// the scene's [post_process] key by key; --set and --style apply over
-<a href=#64 id=64 data-nosnippet>64</a>    /// it. `--look help` lists every look and what to tune
-<a href=#65 id=65 data-nosnippet>65</a>    </span><span class="attr">#[arg(long, help_heading = POST)]
-<a href=#66 id=66 data-nosnippet>66</a>    </span><span class="kw">pub </span>look: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#67 id=67 data-nosnippet>67</a>
-<a href=#68 id=68 data-nosnippet>68</a>    <span class="doccomment">/// Set one key as the scene would write it (#708), repeatable:
-<a href=#69 id=69 data-nosnippet>69</a>    /// `post.&lt;key&gt;=v`, a [post_process] key (`post.exposure=1.5`,
-<a href=#70 id=70 data-nosnippet>70</a>    /// `post.fog_color=0.7,0.75,0.82`, `post.fxaa=true`; `--list-effects`
-<a href=#71 id=71 data-nosnippet>71</a>    /// lists every key with its kind and range), or `&lt;style&gt;.&lt;key&gt;=v`, a key
-<a href=#72 id=72 data-nosnippet>72</a>    /// of a style's table, leaving the style on or off as it was
-<a href=#73 id=73 data-nosnippet>73</a>    /// (`ascii.cell=12`; `--style` turns a style on, `--list-styles` lists
-<a href=#74 id=74 data-nosnippet>74</a>    /// its keys). The keys `--sweep` takes, one value each. Over the scene
-<a href=#75 id=75 data-nosnippet>75</a>    /// and the look, in the order given; --style applies after
-<a href=#76 id=76 data-nosnippet>76</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"KEY=VALUE"</span>, value_parser = <span class="kw">super</span>::render_post::parse_set,
-<a href=#77 id=77 data-nosnippet>77</a>          action = clap::ArgAction::Append, help_heading = POST)]
-<a href=#78 id=78 data-nosnippet>78</a>    </span><span class="kw">pub </span>set: Vec&lt;<span class="kw">super</span>::render_post::Set&gt;,
-<a href=#79 id=79 data-nosnippet>79</a>
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="attr">#[command(flatten, next_help_heading = POST)]
-<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">pub </span>style: <span class="kw">crate</span>::commands::common_args::StyleArgs,
-<a href=#82 id=82 data-nosnippet>82</a>
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="doccomment">/// Disable post-processing (bloom, vignette, tonemapping in composite pass)
-<a href=#84 id=84 data-nosnippet>84</a>    </span><span class="attr">#[arg(long, help_heading = POST)]
-<a href=#85 id=85 data-nosnippet>85</a>    </span><span class="kw">pub </span>no_postprocess: bool,
-<a href=#86 id=86 data-nosnippet>86</a>
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="doccomment">/// The words after `render` on the command line, for --variant to
-<a href=#88 id=88 data-nosnippet>88</a>    /// build each variant's own on. Set by whoever parsed them.
-<a href=#89 id=89 data-nosnippet>89</a>    </span><span class="attr">#[arg(skip)]
-<a href=#90 id=90 data-nosnippet>90</a>    </span><span class="kw">pub </span>command_line: Vec&lt;std::ffi::OsString&gt;,
-<a href=#91 id=91 data-nosnippet>91</a>
-<a href=#92 id=92 data-nosnippet>92</a>    <span class="attr">#[command(flatten)]
-<a href=#93 id=93 data-nosnippet>93</a>    </span><span class="kw">pub </span>shading: ShadingArgs,
-<a href=#94 id=94 data-nosnippet>94</a>
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="attr">#[command(flatten)]
-<a href=#96 id=96 data-nosnippet>96</a>    </span><span class="kw">pub </span>clock: ClockArgs,
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="attr">#[command(flatten)]
-<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub </span>strip: StripArgs,
-<a href=#100 id=100 data-nosnippet>100</a>
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="attr">#[command(flatten)]
-<a href=#102 id=102 data-nosnippet>102</a>    </span><span class="kw">pub </span>seq: SequenceArgs,
-<a href=#103 id=103 data-nosnippet>103</a>
-<a href=#104 id=104 data-nosnippet>104</a>    <span class="attr">#[command(flatten)]
-<a href=#105 id=105 data-nosnippet>105</a>    </span><span class="kw">pub </span>sweeps: SweepArgs,
-<a href=#106 id=106 data-nosnippet>106</a>
-<a href=#107 id=107 data-nosnippet>107</a>    <span class="attr">#[command(flatten)]
-<a href=#108 id=108 data-nosnippet>108</a>    </span><span class="kw">pub </span>measure: MeasureArgs,
-<a href=#109 id=109 data-nosnippet>109</a>
-<a href=#110 id=110 data-nosnippet>110</a>    <span class="attr">#[command(flatten)]
-<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">pub </span>refine: RefineArgs,
-<a href=#112 id=112 data-nosnippet>112</a>
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="attr">#[command(flatten)]
-<a href=#114 id=114 data-nosnippet>114</a>    </span><span class="kw">pub </span>debug: DebugArgs,
-<a href=#115 id=115 data-nosnippet>115</a>
-<a href=#116 id=116 data-nosnippet>116</a>    <span class="doccomment">/// The deprecated render mode (#746), hidden until #1036.
-<a href=#117 id=117 data-nosnippet>117</a>    </span><span class="attr">#[command(flatten)]
-<a href=#118 id=118 data-nosnippet>118</a>    </span><span class="kw">pub </span>render_mode: <span class="kw">super</span>::render_post::RenderModeArgs,
-<a href=#119 id=119 data-nosnippet>119</a>}
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">const </span>OUTPUT: <span class="kw-2">&amp;</span>str = <span class="string">"Output"</span>;
+<a href=#10 id=10 data-nosnippet>10</a><span class="kw">const </span>CAMERA: <span class="kw-2">&amp;</span>str = <span class="string">"Camera"</span>;
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">const </span>POST: <span class="kw-2">&amp;</span>str = <span class="string">"Styles and post-processing"</span>;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">const </span>QUALITY: <span class="kw-2">&amp;</span>str = <span class="string">"Quality and lighting"</span>;
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">const </span>TIME: <span class="kw-2">&amp;</span>str = <span class="string">"Time"</span>;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">const </span>SEQUENCE: <span class="kw-2">&amp;</span>str = <span class="string">"Sequences"</span>;
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">const </span>SWEEP: <span class="kw-2">&amp;</span>str = <span class="string">"Sweep and variants"</span>;
+<a href=#16 id=16 data-nosnippet>16</a><span class="kw">const </span>MEASURE: <span class="kw-2">&amp;</span>str = <span class="string">"Measure and report"</span>;
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">const </span>DEBUG_LISTS: <span class="kw-2">&amp;</span>str = <span class="string">"Debug, lists, GPU and schemas"</span>;
+<a href=#18 id=18 data-nosnippet>18</a>
+<a href=#19 id=19 data-nosnippet>19</a><span class="doccomment">/// Every `flint render` flag. Each help heading is its own flattened struct,
+<a href=#20 id=20 data-nosnippet>20</a>/// and that is for the stack as much as for `--help`: in a debug build a
+<a href=#21 id=21 data-nosnippet>21</a>/// derived `augment_args` is one frame of about 8 KB a flag, and the
+<a href=#22 id=22 data-nosnippet>22</a>/// 130-flag struct this was needed 1.3 MB to parse any command line (#708).
+<a href=#23 id=23 data-nosnippet>23</a>/// Keep a struct to a dozen or so flags; `lib.rs`'s `stack_tests` hold the
+<a href=#24 id=24 data-nosnippet>24</a>/// whole parser to 1 MB.
+<a href=#25 id=25 data-nosnippet>25</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#26 id=26 data-nosnippet>26</a>#[command(group(clap::ArgGroup::new(<span class="string">"sequence"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>)))]
+<a href=#27 id=27 data-nosnippet>27</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"span"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"time"</span>, <span class="string">"script_time"</span>, <span class="string">"mesh"</span>]</span>)))]
+<a href=#28 id=28 data-nosnippet>28</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"clock"</span>).multiple(<span class="bool-val">true</span>).args([<span class="string">"time"</span>, <span class="string">"script_time"</span>]</span>)))]
+<a href=#29 id=29 data-nosnippet>29</a><span class="attr">#[command(group(clap::ArgGroup::new(<span class="string">"listing"</span>).args([<span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>)))]
+<a href=#30 id=30 data-nosnippet>30</a><span class="attr">#[command(after_help = flint_core::env::help_section(<span class="kw-2">&amp;</span>[flint_core::env::Group::Render]</span>))]
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">pub struct </span>RenderArgs {
+<a href=#32 id=32 data-nosnippet>32</a>    <span class="doccomment">/// Path to scene file
+<a href=#33 id=33 data-nosnippet>33</a>    </span><span class="attr">#[arg(
+<a href=#34 id=34 data-nosnippet>34</a>        required_unless_present_any = [<span class="string">"list_gpus"</span>, <span class="string">"look"</span>, <span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>,
+<a href=#35 id=35 data-nosnippet>35</a>        default_value = <span class="string">""
+<a href=#36 id=36 data-nosnippet>36</a>    </span>)]
+<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">pub </span>scene: String,
+<a href=#38 id=38 data-nosnippet>38</a>
+<a href=#39 id=39 data-nosnippet>39</a>    <span class="doccomment">/// Output image path
+<a href=#40 id=40 data-nosnippet>40</a>    </span><span class="attr">#[arg(short, long, default_value = <span class="string">"render.png"</span>, help_heading = OUTPUT)]
+<a href=#41 id=41 data-nosnippet>41</a>    </span><span class="kw">pub </span>output: String,
+<a href=#42 id=42 data-nosnippet>42</a>
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="doccomment">/// Image width in pixels [default: 1920; each cell of a --sweep, 640; a GIF, 960]
+<a href=#44 id=44 data-nosnippet>44</a>    </span><span class="attr">#[arg(long, help_heading = OUTPUT)]
+<a href=#45 id=45 data-nosnippet>45</a>    </span><span class="kw">pub </span>width: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#46 id=46 data-nosnippet>46</a>
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="doccomment">/// Image height in pixels [default: 1080; each cell of a --sweep, 360; a GIF, 540]
+<a href=#48 id=48 data-nosnippet>48</a>    </span><span class="attr">#[arg(long, help_heading = OUTPUT)]
+<a href=#49 id=49 data-nosnippet>49</a>    </span><span class="kw">pub </span>height: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#50 id=50 data-nosnippet>50</a>
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="attr">#[command(flatten)]
+<a href=#52 id=52 data-nosnippet>52</a>    </span><span class="kw">pub </span>out: OutputArgs,
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a>    <span class="attr">#[command(flatten)]
+<a href=#55 id=55 data-nosnippet>55</a>    </span><span class="kw">pub </span>camera: CameraArgs,
+<a href=#56 id=56 data-nosnippet>56</a>
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="doccomment">/// A look over the scene's post-processing (#279): a built-in
+<a href=#58 id=58 data-nosnippet>58</a>    /// (ascii_noir, matrix, ink_wash, graphite, watercolor,
+<a href=#59 id=59 data-nosnippet>59</a>    /// coloured_pencil, blueprint, charcoal, rotoscope), a
+<a href=#60 id=60 data-nosnippet>60</a>    /// `styles/&lt;name&gt;.look.toml` beside the scene, or a path. Merged over
+<a href=#61 id=61 data-nosnippet>61</a>    /// the scene's [post_process] key by key; --set and --style apply over
+<a href=#62 id=62 data-nosnippet>62</a>    /// it. `--look help` lists every look and what to tune
+<a href=#63 id=63 data-nosnippet>63</a>    </span><span class="attr">#[arg(long, help_heading = POST)]
+<a href=#64 id=64 data-nosnippet>64</a>    </span><span class="kw">pub </span>look: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#65 id=65 data-nosnippet>65</a>
+<a href=#66 id=66 data-nosnippet>66</a>    <span class="doccomment">/// Set one key as the scene would write it (#708), repeatable:
+<a href=#67 id=67 data-nosnippet>67</a>    /// `post.&lt;key&gt;=v`, a [post_process] key (`post.exposure=1.5`,
+<a href=#68 id=68 data-nosnippet>68</a>    /// `post.fog_color=0.7,0.75,0.82`, `post.fxaa=true`; `--list-effects`
+<a href=#69 id=69 data-nosnippet>69</a>    /// lists every key with its kind and range), or `&lt;style&gt;.&lt;key&gt;=v`, a key
+<a href=#70 id=70 data-nosnippet>70</a>    /// of a style's table, leaving the style on or off as it was
+<a href=#71 id=71 data-nosnippet>71</a>    /// (`ascii.cell=12`; `--style` turns a style on, `--list-styles` lists
+<a href=#72 id=72 data-nosnippet>72</a>    /// its keys), or `&lt;entity&gt;.&lt;component&gt;.&lt;field&gt;=v`, one field of an
+<a href=#73 id=73 data-nosnippet>73</a>    /// entity's component, written before the scene is bound
+<a href=#74 id=74 data-nosnippet>74</a>    /// (`island.terrain.grass.density=60`, `sun.light.direction=0.8,0.1,-0.3`;
+<a href=#75 id=75 data-nosnippet>75</a>    /// `flint schema &lt;component&gt;` lists its fields). The keys `--sweep`
+<a href=#76 id=76 data-nosnippet>76</a>    /// takes, one value each. Over the scene and the look, in the order
+<a href=#77 id=77 data-nosnippet>77</a>    /// given; --style applies after
+<a href=#78 id=78 data-nosnippet>78</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"KEY=VALUE"</span>, value_parser = <span class="kw">super</span>::render_post::parse_set,
+<a href=#79 id=79 data-nosnippet>79</a>          action = clap::ArgAction::Append, help_heading = POST)]
+<a href=#80 id=80 data-nosnippet>80</a>    </span><span class="kw">pub </span>set: Vec&lt;<span class="kw">super</span>::render_post::Set&gt;,
+<a href=#81 id=81 data-nosnippet>81</a>
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="attr">#[command(flatten, next_help_heading = POST)]
+<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="kw">pub </span>style: <span class="kw">crate</span>::commands::common_args::StyleArgs,
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="doccomment">/// Disable post-processing (bloom, vignette, tonemapping in composite pass)
+<a href=#86 id=86 data-nosnippet>86</a>    </span><span class="attr">#[arg(long, help_heading = POST)]
+<a href=#87 id=87 data-nosnippet>87</a>    </span><span class="kw">pub </span>no_postprocess: bool,
+<a href=#88 id=88 data-nosnippet>88</a>
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="doccomment">/// The words after `render` on the command line, for --variant to
+<a href=#90 id=90 data-nosnippet>90</a>    /// build each variant's own on. Set by whoever parsed them.
+<a href=#91 id=91 data-nosnippet>91</a>    </span><span class="attr">#[arg(skip)]
+<a href=#92 id=92 data-nosnippet>92</a>    </span><span class="kw">pub </span>command_line: Vec&lt;std::ffi::OsString&gt;,
+<a href=#93 id=93 data-nosnippet>93</a>
+<a href=#94 id=94 data-nosnippet>94</a>    <span class="attr">#[command(flatten)]
+<a href=#95 id=95 data-nosnippet>95</a>    </span><span class="kw">pub </span>shading: ShadingArgs,
+<a href=#96 id=96 data-nosnippet>96</a>
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="attr">#[command(flatten)]
+<a href=#98 id=98 data-nosnippet>98</a>    </span><span class="kw">pub </span>clock: ClockArgs,
+<a href=#99 id=99 data-nosnippet>99</a>
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="attr">#[command(flatten)]
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">pub </span>strip: StripArgs,
+<a href=#102 id=102 data-nosnippet>102</a>
+<a href=#103 id=103 data-nosnippet>103</a>    <span class="attr">#[command(flatten)]
+<a href=#104 id=104 data-nosnippet>104</a>    </span><span class="kw">pub </span>seq: SequenceArgs,
+<a href=#105 id=105 data-nosnippet>105</a>
+<a href=#106 id=106 data-nosnippet>106</a>    <span class="attr">#[command(flatten)]
+<a href=#107 id=107 data-nosnippet>107</a>    </span><span class="kw">pub </span>sweeps: SweepArgs,
+<a href=#108 id=108 data-nosnippet>108</a>
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="attr">#[command(flatten)]
+<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="kw">pub </span>measure: MeasureArgs,
+<a href=#111 id=111 data-nosnippet>111</a>
+<a href=#112 id=112 data-nosnippet>112</a>    <span class="doccomment">/// The flags packages add to `render` (#1572): the ai package's
+<a href=#113 id=113 data-nosnippet>113</a>    /// `--ai-refine` group, here so its heading keeps its place in `--help`
+<a href=#114 id=114 data-nosnippet>114</a>    /// (`flint_package::cli::flags`). A build without the package has none.
+<a href=#115 id=115 data-nosnippet>115</a>    </span><span class="attr">#[command(flatten)]
+<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">pub </span>packages: flint_package::cli::render::RenderFlags,
+<a href=#117 id=117 data-nosnippet>117</a>
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="attr">#[command(flatten)]
+<a href=#119 id=119 data-nosnippet>119</a>    </span><span class="kw">pub </span>debug: DebugArgs,
 <a href=#120 id=120 data-nosnippet>120</a>
-<a href=#121 id=121 data-nosnippet>121</a><span class="doccomment">/// What a render writes besides -o, and --watch.
-<a href=#122 id=122 data-nosnippet>122</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#123 id=123 data-nosnippet>123</a>#[command(next_help_heading = OUTPUT)]
-<a href=#124 id=124 data-nosnippet>124</a></span><span class="kw">pub struct </span>OutputArgs {
-<a href=#125 id=125 data-nosnippet>125</a>    <span class="doccomment">/// Physical pixels per point, as a high-DPI window's scale factor:
-<a href=#126 id=126 data-nosnippet>126</a>    /// styles sized in points (ASCII cells) scale by it (default 1)
-<a href=#127 id=127 data-nosnippet>127</a>    </span><span class="attr">#[arg(long)]
-<a href=#128 id=128 data-nosnippet>128</a>    </span><span class="kw">pub </span>pixels_per_point: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#129 id=129 data-nosnippet>129</a>
-<a href=#130 id=130 data-nosnippet>130</a>    <span class="doccomment">/// Also write the ASCII style's character grid as UTF-8 text (#317):
-<a href=#131 id=131 data-nosnippet>131</a>    /// one line per cell row, one character per cell, the same cells as
-<a href=#132 id=132 data-nosnippet>132</a>    /// the PNG (a cell the picture passes through is a space). Needs the
-<a href=#133 id=133 data-nosnippet>133</a>    /// ASCII style on (`--style ascii`, a look, or the scene's own ascii)
-<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
-<a href=#135 id=135 data-nosnippet>135</a>    </span><span class="kw">pub </span>ascii_text: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#136 id=136 data-nosnippet>136</a>
-<a href=#137 id=137 data-nosnippet>137</a>    <span class="doccomment">/// The same grid with 24-bit ANSI colours (each glyph's ink over its
-<a href=#138 id=138 data-nosnippet>138</a>    /// ground), for `cat` in a terminal
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="doccomment">/// The deprecated render mode (#746), hidden until #1036.
+<a href=#122 id=122 data-nosnippet>122</a>    </span><span class="attr">#[command(flatten)]
+<a href=#123 id=123 data-nosnippet>123</a>    </span><span class="kw">pub </span>render_mode: <span class="kw">super</span>::render_post::RenderModeArgs,
+<a href=#124 id=124 data-nosnippet>124</a>}
+<a href=#125 id=125 data-nosnippet>125</a>
+<a href=#126 id=126 data-nosnippet>126</a><span class="doccomment">/// What a render writes besides -o, and --watch.
+<a href=#127 id=127 data-nosnippet>127</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#128 id=128 data-nosnippet>128</a>#[command(next_help_heading = OUTPUT)]
+<a href=#129 id=129 data-nosnippet>129</a></span><span class="kw">pub struct </span>OutputArgs {
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="doccomment">/// Physical pixels per point, as a high-DPI window's scale factor:
+<a href=#131 id=131 data-nosnippet>131</a>    /// styles sized in points (ASCII cells) scale by it (default 1)
+<a href=#132 id=132 data-nosnippet>132</a>    </span><span class="attr">#[arg(long)]
+<a href=#133 id=133 data-nosnippet>133</a>    </span><span class="kw">pub </span>pixels_per_point: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#134 id=134 data-nosnippet>134</a>
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="doccomment">/// Also write the ASCII style's character grid as UTF-8 text (#317):
+<a href=#136 id=136 data-nosnippet>136</a>    /// one line per cell row, one character per cell, the same cells as
+<a href=#137 id=137 data-nosnippet>137</a>    /// the PNG (a cell the picture passes through is a space). Needs the
+<a href=#138 id=138 data-nosnippet>138</a>    /// ASCII style on (`--style ascii`, a look, or the scene's own ascii)
 <a href=#139 id=139 data-nosnippet>139</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
-<a href=#140 id=140 data-nosnippet>140</a>    </span><span class="kw">pub </span>ascii_text_ansi: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#140 id=140 data-nosnippet>140</a>    </span><span class="kw">pub </span>ascii_text: <span class="prelude-ty">Option</span>&lt;String&gt;,
 <a href=#141 id=141 data-nosnippet>141</a>
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="doccomment">/// Keep running and write -o again on every save (#432): the scene,
-<a href=#143 id=143 data-nosnippet>143</a>    /// its folder, its style folders, its schemas and the files the flags
-<a href=#144 id=144 data-nosnippet>144</a>    /// name (--look, --variants, --reference, --camera-path,
-<a href=#145 id=145 data-nosnippet>145</a>    /// --expression-timeline). A still or a sweep keeps its GPU, scene and
-<a href=#146 id=146 data-nosnippet>146</a>    /// pipelines, and a user style's WGSL is built again on them; anything
-<a href=#147 id=147 data-nosnippet>147</a>    /// else loads the scene again on the same GPU. One line a render, with
-<a href=#148 id=148 data-nosnippet>148</a>    /// its time and any style error. Ctrl-C stops it
-<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="attr">#[arg(long,
-<a href=#150 id=150 data-nosnippet>150</a>          conflicts_with_all = [<span class="string">"ai_refine"</span>, <span class="string">"list_gpus"</span>, <span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>)]
-<a href=#151 id=151 data-nosnippet>151</a>    <span class="kw">pub </span>watch: bool,
-<a href=#152 id=152 data-nosnippet>152</a>}
-<a href=#153 id=153 data-nosnippet>153</a>
-<a href=#154 id=154 data-nosnippet>154</a><span class="doccomment">/// Where the camera is and what it draws over the scene.
-<a href=#155 id=155 data-nosnippet>155</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#156 id=156 data-nosnippet>156</a>#[command(next_help_heading = CAMERA)]
-<a href=#157 id=157 data-nosnippet>157</a></span><span class="kw">pub struct </span>CameraArgs {
-<a href=#158 id=158 data-nosnippet>158</a>    <span class="doccomment">/// Camera orbit distance
-<a href=#159 id=159 data-nosnippet>159</a>    </span><span class="attr">#[arg(long)]
-<a href=#160 id=160 data-nosnippet>160</a>    </span><span class="kw">pub </span>distance: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#161 id=161 data-nosnippet>161</a>
-<a href=#162 id=162 data-nosnippet>162</a>    <span class="doccomment">/// Camera horizontal angle in degrees
-<a href=#163 id=163 data-nosnippet>163</a>    </span><span class="attr">#[arg(long)]
-<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="kw">pub </span>yaw: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#165 id=165 data-nosnippet>165</a>
-<a href=#166 id=166 data-nosnippet>166</a>    <span class="doccomment">/// Camera vertical angle in degrees
-<a href=#167 id=167 data-nosnippet>167</a>    </span><span class="attr">#[arg(long)]
-<a href=#168 id=168 data-nosnippet>168</a>    </span><span class="kw">pub </span>pitch: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#169 id=169 data-nosnippet>169</a>
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="doccomment">/// Camera look-at point (comma-separated x,y,z)
-<a href=#171 id=171 data-nosnippet>171</a>    </span><span class="attr">#[arg(long, value_parser = parse_vec3)]
-<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="kw">pub </span>target: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
-<a href=#173 id=173 data-nosnippet>173</a>
-<a href=#174 id=174 data-nosnippet>174</a>    <span class="doccomment">/// Field of view in degrees
-<a href=#175 id=175 data-nosnippet>175</a>    </span><span class="attr">#[arg(long)]
-<a href=#176 id=176 data-nosnippet>176</a>    </span><span class="kw">pub </span>fov: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#177 id=177 data-nosnippet>177</a>
-<a href=#178 id=178 data-nosnippet>178</a>    <span class="doccomment">/// Disable ground grid
-<a href=#179 id=179 data-nosnippet>179</a>    </span><span class="attr">#[arg(long)]
-<a href=#180 id=180 data-nosnippet>180</a>    </span><span class="kw">pub </span>no_grid: bool,
-<a href=#181 id=181 data-nosnippet>181</a>
-<a href=#182 id=182 data-nosnippet>182</a>    <span class="doccomment">/// Draw the editor's selection outline around this entity, by name, as
-<a href=#183 id=183 data-nosnippet>183</a>    /// `flint edit` does when it is picked (#602)
-<a href=#184 id=184 data-nosnippet>184</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ENTITY"</span>)]
-<a href=#185 id=185 data-nosnippet>185</a>    </span><span class="kw">pub </span>select: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#186 id=186 data-nosnippet>186</a>}
-<a href=#187 id=187 data-nosnippet>187</a>
-<a href=#188 id=188 data-nosnippet>188</a><span class="doccomment">/// The renderer's quality and lighting levers.
-<a href=#189 id=189 data-nosnippet>189</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#190 id=190 data-nosnippet>190</a>#[command(next_help_heading = QUALITY)]
-<a href=#191 id=191 data-nosnippet>191</a></span><span class="kw">pub struct </span>ShadingArgs {
-<a href=#192 id=192 data-nosnippet>192</a>    <span class="doccomment">/// Quality settings as `key=value,...`, as flint-player's --quality
-<a href=#193 id=193 data-nosnippet>193</a>    /// (FlintKart#55), applied after every other flag: e.g.
-<a href=#194 id=194 data-nosnippet>194</a>    /// `render_scale=0.6,shadow_cascades=1,ssao=0,bloom=0` renders a tier
-<a href=#195 id=195 data-nosnippet>195</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"KEY=VALUE,..."</span>)]
-<a href=#196 id=196 data-nosnippet>196</a>    </span><span class="kw">pub </span>quality: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#197 id=197 data-nosnippet>197</a>
-<a href=#198 id=198 data-nosnippet>198</a>    <span class="doccomment">/// Draw the scene at this fraction of the image on each side
-<a href=#199 id=199 data-nosnippet>199</a>    /// (0.25-1), upscaled in the composite, as flint-player's
-<a href=#200 id=200 data-nosnippet>200</a>    /// --render-scale (#122)
-<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="attr">#[arg(long)]
-<a href=#202 id=202 data-nosnippet>202</a>    </span><span class="kw">pub </span>render_scale: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#203 id=203 data-nosnippet>203</a>
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="doccomment">/// MSAA sample count for the scene passes: 1 (off) or 4 (ADR 0058).
-<a href=#205 id=205 data-nosnippet>205</a>    /// Default 1 keeps headless pixel gates single-sample.
-<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"1"</span>)]
-<a href=#207 id=207 data-nosnippet>207</a>    </span><span class="kw">pub </span>msaa: u32,
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="doccomment">/// The same grid with 24-bit ANSI colours (each glyph's ink over its
+<a href=#143 id=143 data-nosnippet>143</a>    /// ground), for `cat` in a terminal
+<a href=#144 id=144 data-nosnippet>144</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#145 id=145 data-nosnippet>145</a>    </span><span class="kw">pub </span>ascii_text_ansi: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#146 id=146 data-nosnippet>146</a>
+<a href=#147 id=147 data-nosnippet>147</a>    <span class="doccomment">/// Keep running and write -o again on every save (#432): the scene,
+<a href=#148 id=148 data-nosnippet>148</a>    /// its folder, its style folders, its schemas and the files the flags
+<a href=#149 id=149 data-nosnippet>149</a>    /// name (--look, --variants, --reference, --camera-path,
+<a href=#150 id=150 data-nosnippet>150</a>    /// --expression-timeline). A still or a sweep keeps its GPU, scene and
+<a href=#151 id=151 data-nosnippet>151</a>    /// pipelines, and a user style's WGSL is built again on them; anything
+<a href=#152 id=152 data-nosnippet>152</a>    /// else loads the scene again on the same GPU. One line a render, with
+<a href=#153 id=153 data-nosnippet>153</a>    /// its time and any style error. Ctrl-C stops it
+<a href=#154 id=154 data-nosnippet>154</a>    </span><span class="attr">#[arg(long,
+<a href=#155 id=155 data-nosnippet>155</a>          conflicts_with_all = [<span class="string">"list_gpus"</span>, <span class="string">"list_styles"</span>, <span class="string">"list_effects"</span>]</span>)]
+<a href=#156 id=156 data-nosnippet>156</a>    <span class="kw">pub </span>watch: bool,
+<a href=#157 id=157 data-nosnippet>157</a>}
+<a href=#158 id=158 data-nosnippet>158</a>
+<a href=#159 id=159 data-nosnippet>159</a><span class="doccomment">/// Where the camera is and what it draws over the scene.
+<a href=#160 id=160 data-nosnippet>160</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#161 id=161 data-nosnippet>161</a>#[command(next_help_heading = CAMERA)]
+<a href=#162 id=162 data-nosnippet>162</a></span><span class="kw">pub struct </span>CameraArgs {
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="doccomment">/// Camera orbit distance
+<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="attr">#[arg(long)]
+<a href=#165 id=165 data-nosnippet>165</a>    </span><span class="kw">pub </span>distance: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#166 id=166 data-nosnippet>166</a>
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="doccomment">/// Camera horizontal angle in degrees
+<a href=#168 id=168 data-nosnippet>168</a>    </span><span class="attr">#[arg(long, allow_negative_numbers = <span class="bool-val">true</span>)]
+<a href=#169 id=169 data-nosnippet>169</a>    </span><span class="kw">pub </span>yaw: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="doccomment">/// Camera vertical angle in degrees
+<a href=#172 id=172 data-nosnippet>172</a>    </span><span class="attr">#[arg(long, allow_negative_numbers = <span class="bool-val">true</span>)]
+<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">pub </span>pitch: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#174 id=174 data-nosnippet>174</a>
+<a href=#175 id=175 data-nosnippet>175</a>    <span class="doccomment">/// Camera look-at point (comma-separated x,y,z; `-60,2,120` too)
+<a href=#176 id=176 data-nosnippet>176</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"X,Y,Z"</span>, value_parser = parse_vec3, allow_hyphen_values = <span class="bool-val">true</span>)]
+<a href=#177 id=177 data-nosnippet>177</a>    </span><span class="kw">pub </span>target: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#178 id=178 data-nosnippet>178</a>
+<a href=#179 id=179 data-nosnippet>179</a>    <span class="doccomment">/// Field of view in degrees
+<a href=#180 id=180 data-nosnippet>180</a>    </span><span class="attr">#[arg(long)]
+<a href=#181 id=181 data-nosnippet>181</a>    </span><span class="kw">pub </span>fov: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#182 id=182 data-nosnippet>182</a>
+<a href=#183 id=183 data-nosnippet>183</a>    <span class="doccomment">/// Disable ground grid
+<a href=#184 id=184 data-nosnippet>184</a>    </span><span class="attr">#[arg(long)]
+<a href=#185 id=185 data-nosnippet>185</a>    </span><span class="kw">pub </span>no_grid: bool,
+<a href=#186 id=186 data-nosnippet>186</a>
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="doccomment">/// Draw the editor's selection outline around this entity, by name, as
+<a href=#188 id=188 data-nosnippet>188</a>    /// `flint edit` does when it is picked (#602)
+<a href=#189 id=189 data-nosnippet>189</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ENTITY"</span>)]
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub </span>select: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#191 id=191 data-nosnippet>191</a>}
+<a href=#192 id=192 data-nosnippet>192</a>
+<a href=#193 id=193 data-nosnippet>193</a><span class="doccomment">/// The renderer's quality and lighting levers.
+<a href=#194 id=194 data-nosnippet>194</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#195 id=195 data-nosnippet>195</a>#[command(next_help_heading = QUALITY)]
+<a href=#196 id=196 data-nosnippet>196</a></span><span class="kw">pub struct </span>ShadingArgs {
+<a href=#197 id=197 data-nosnippet>197</a>    <span class="doccomment">/// Quality settings as `key=value,...`, as flint-player's --quality
+<a href=#198 id=198 data-nosnippet>198</a>    /// (FlintKart#55), applied after every other flag: e.g.
+<a href=#199 id=199 data-nosnippet>199</a>    /// `render_scale=0.6,shadow_cascades=1,ssao=0,bloom=0` renders a tier
+<a href=#200 id=200 data-nosnippet>200</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"KEY=VALUE,..."</span>)]
+<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="kw">pub </span>quality: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#202 id=202 data-nosnippet>202</a>
+<a href=#203 id=203 data-nosnippet>203</a>    <span class="doccomment">/// Draw the scene at this fraction of the image on each side
+<a href=#204 id=204 data-nosnippet>204</a>    /// (0.25-1), upscaled in the composite, as flint-player's
+<a href=#205 id=205 data-nosnippet>205</a>    /// --render-scale (#122)
+<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="attr">#[arg(long)]
+<a href=#207 id=207 data-nosnippet>207</a>    </span><span class="kw">pub </span>render_scale: <span class="prelude-ty">Option</span>&lt;f32&gt;,
 <a href=#208 id=208 data-nosnippet>208</a>
-<a href=#209 id=209 data-nosnippet>209</a>    <span class="doccomment">/// Disable shadow mapping
-<a href=#210 id=210 data-nosnippet>210</a>    </span><span class="attr">#[arg(long)]
-<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="kw">pub </span>no_shadows: bool,
-<a href=#212 id=212 data-nosnippet>212</a>
-<a href=#213 id=213 data-nosnippet>213</a>    <span class="doccomment">/// Shadow map resolution per cascade (default: 2048, the renderer's
-<a href=#214 id=214 data-nosnippet>214</a>    /// construction default)
-<a href=#215 id=215 data-nosnippet>215</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"2048"</span>)]
-<a href=#216 id=216 data-nosnippet>216</a>    </span><span class="kw">pub </span>shadow_resolution: u32,
+<a href=#209 id=209 data-nosnippet>209</a>    <span class="doccomment">/// MSAA sample count for the scene passes: 1 (off) or 4 (ADR 0058).
+<a href=#210 id=210 data-nosnippet>210</a>    /// Default 1 keeps headless pixel gates single-sample.
+<a href=#211 id=211 data-nosnippet>211</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"1"</span>)]
+<a href=#212 id=212 data-nosnippet>212</a>    </span><span class="kw">pub </span>msaa: u32,
+<a href=#213 id=213 data-nosnippet>213</a>
+<a href=#214 id=214 data-nosnippet>214</a>    <span class="doccomment">/// Disable shadow mapping
+<a href=#215 id=215 data-nosnippet>215</a>    </span><span class="attr">#[arg(long)]
+<a href=#216 id=216 data-nosnippet>216</a>    </span><span class="kw">pub </span>no_shadows: bool,
 <a href=#217 id=217 data-nosnippet>217</a>
-<a href=#218 id=218 data-nosnippet>218</a>    <span class="doccomment">/// Disable tone mapping for raw linear output
-<a href=#219 id=219 data-nosnippet>219</a>    </span><span class="attr">#[arg(long)]
-<a href=#220 id=220 data-nosnippet>220</a>    </span><span class="kw">pub </span>no_tonemapping: bool,
-<a href=#221 id=221 data-nosnippet>221</a>
-<a href=#222 id=222 data-nosnippet>222</a>    <span class="doccomment">/// Oren-Nayar diffuse blend (0 = legacy Lambert, 1 = full Oren-Nayar;
-<a href=#223 id=223 data-nosnippet>223</a>    /// sigma comes from material roughness)
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="doccomment">/// Shadow map resolution per cascade (default: 2048, the renderer's
+<a href=#219 id=219 data-nosnippet>219</a>    /// construction default)
+<a href=#220 id=220 data-nosnippet>220</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"2048"</span>)]
+<a href=#221 id=221 data-nosnippet>221</a>    </span><span class="kw">pub </span>shadow_resolution: u32,
+<a href=#222 id=222 data-nosnippet>222</a>
+<a href=#223 id=223 data-nosnippet>223</a>    <span class="doccomment">/// Disable tone mapping for raw linear output
 <a href=#224 id=224 data-nosnippet>224</a>    </span><span class="attr">#[arg(long)]
-<a href=#225 id=225 data-nosnippet>225</a>    </span><span class="kw">pub </span>oren_nayar: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#225 id=225 data-nosnippet>225</a>    </span><span class="kw">pub </span>no_tonemapping: bool,
 <a href=#226 id=226 data-nosnippet>226</a>
-<a href=#227 id=227 data-nosnippet>227</a>    <span class="doccomment">/// Charlie-sheen rim strength (0 = off; keep &lt;= ~0.3)
-<a href=#228 id=228 data-nosnippet>228</a>    </span><span class="attr">#[arg(long)]
-<a href=#229 id=229 data-nosnippet>229</a>    </span><span class="kw">pub </span>sheen_strength: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#230 id=230 data-nosnippet>230</a>
-<a href=#231 id=231 data-nosnippet>231</a>    <span class="doccomment">/// Charlie-sheen rim tint as comma-separated R,G,B (default: 1,1,1)
-<a href=#232 id=232 data-nosnippet>232</a>    </span><span class="attr">#[arg(long, value_parser = parse_vec3)]
-<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">pub </span>sheen_color: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
-<a href=#234 id=234 data-nosnippet>234</a>}
+<a href=#227 id=227 data-nosnippet>227</a>    <span class="doccomment">/// Oren-Nayar diffuse blend (0 = legacy Lambert, 1 = full Oren-Nayar;
+<a href=#228 id=228 data-nosnippet>228</a>    /// sigma comes from material roughness)
+<a href=#229 id=229 data-nosnippet>229</a>    </span><span class="attr">#[arg(long)]
+<a href=#230 id=230 data-nosnippet>230</a>    </span><span class="kw">pub </span>oren_nayar: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#231 id=231 data-nosnippet>231</a>
+<a href=#232 id=232 data-nosnippet>232</a>    <span class="doccomment">/// Charlie-sheen rim strength (0 = off; keep &lt;= ~0.3)
+<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="attr">#[arg(long)]
+<a href=#234 id=234 data-nosnippet>234</a>    </span><span class="kw">pub </span>sheen_strength: <span class="prelude-ty">Option</span>&lt;f32&gt;,
 <a href=#235 id=235 data-nosnippet>235</a>
-<a href=#236 id=236 data-nosnippet>236</a><span class="doccomment">/// The game time a render captures, and what runs to reach it.
-<a href=#237 id=237 data-nosnippet>237</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#238 id=238 data-nosnippet>238</a>#[command(next_help_heading = TIME)]
-<a href=#239 id=239 data-nosnippet>239</a></span><span class="kw">pub struct </span>ClockArgs {
-<a href=#240 id=240 data-nosnippet>240</a>    <span class="doccomment">/// The game time to capture: living props, the wooze field and everything else
-<a href=#241 id=241 data-nosnippet>241</a>    /// a clock drives, as the player has them at that time. Seconds (3.5), a span
-<a href=#242 id=242 data-nosnippet>242</a>    /// (0..4) for an animated --output x.gif or a PNG a frame to --output
-<a href=#243 id=243 data-nosnippet>243</a>    /// frames/f-%05d.png, in one frame's memory however long, or a list (2,5,9.5) of
-<a href=#244 id=244 data-nosnippet>244</a>    /// moments of one run, each written as a still beside --output (x.png gives
-<a href=#245 id=245 data-nosnippet>245</a>    /// x_0000.png...). Physics and animation clips don't run, and scripts only with
-<a href=#246 id=246 data-nosnippet>246</a>    /// --scripts. Same value, same pixels
-<a href=#247 id=247 data-nosnippet>247</a>    </span><span class="attr">#[arg(long, value_parser = render_plan::parse_time)]
-<a href=#248 id=248 data-nosnippet>248</a>    </span><span class="kw">pub </span>time: <span class="prelude-ty">Option</span>&lt;TimeSpec&gt;,
-<a href=#249 id=249 data-nosnippet>249</a>
-<a href=#250 id=250 data-nosnippet>250</a>    <span class="doccomment">/// Run the scene's scripts as flint-player does, one tick a --frame-step, so
-<a href=#251 id=251 data-nosnippet>251</a>    /// what they write to the world, the wooze field and Living Props is in the
-<a href=#252 id=252 data-nosnippet>252</a>    /// picture. random() is seeded and scripts run in the order of their entities'
-<a href=#253 id=253 data-nosnippet>253</a>    /// names: same scene, same pixels. The HUD is drawn over it as the player
-<a href=#254 id=254 data-nosnippet>254</a>    /// draws it: on_draw_ui's draw calls and the UI documents scripts load (#731).
-<a href=#255 id=255 data-nosnippet>255</a>    /// Sound, physics and scene changes don't run, and are named on stderr when a
-<a href=#256 id=256 data-nosnippet>256</a>    /// script asks for them
-<a href=#257 id=257 data-nosnippet>257</a>    </span><span class="attr">#[arg(long)]
-<a href=#258 id=258 data-nosnippet>258</a>    </span><span class="kw">pub </span>scripts: bool,
-<a href=#259 id=259 data-nosnippet>259</a>
-<a href=#260 id=260 data-nosnippet>260</a>    <span class="doccomment">/// Show a UI document's element (and what is inside it) before the first
-<a href=#261 id=261 data-nosnippet>261</a>    /// step, as a script's ui_show would: a menu nothing opens without input,
-<a href=#262 id=262 data-nosnippet>262</a>    /// such as a pause menu. Repeatable. Implies --scripts
-<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ELEMENT"</span>)]
-<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">pub </span>ui_show: Vec&lt;String&gt;,
-<a href=#265 id=265 data-nosnippet>265</a>
-<a href=#266 id=266 data-nosnippet>266</a>    <span class="doccomment">/// Give a UI document's element focus before the first step, as the arrows
-<a href=#267 id=267 data-nosnippet>267</a>    /// or a pad would, so the capture shows its focused state. Implies --scripts
+<a href=#236 id=236 data-nosnippet>236</a>    <span class="doccomment">/// Charlie-sheen rim tint as comma-separated R,G,B (default: 1,1,1)
+<a href=#237 id=237 data-nosnippet>237</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"R,G,B"</span>, value_parser = parse_vec3, allow_hyphen_values = <span class="bool-val">true</span>)]
+<a href=#238 id=238 data-nosnippet>238</a>    </span><span class="kw">pub </span>sheen_color: <span class="prelude-ty">Option</span>&lt;[f32; <span class="number">3</span>]&gt;,
+<a href=#239 id=239 data-nosnippet>239</a>}
+<a href=#240 id=240 data-nosnippet>240</a>
+<a href=#241 id=241 data-nosnippet>241</a><span class="doccomment">/// The game time a render captures, and what runs to reach it.
+<a href=#242 id=242 data-nosnippet>242</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#243 id=243 data-nosnippet>243</a>#[command(next_help_heading = TIME)]
+<a href=#244 id=244 data-nosnippet>244</a></span><span class="kw">pub struct </span>ClockArgs {
+<a href=#245 id=245 data-nosnippet>245</a>    <span class="doccomment">/// The game time to capture: living props, the wooze field and everything else
+<a href=#246 id=246 data-nosnippet>246</a>    /// a clock drives, as the player has them at that time. Seconds (3.5), a span
+<a href=#247 id=247 data-nosnippet>247</a>    /// (0..4) for an animated --output x.gif or a PNG a frame to --output
+<a href=#248 id=248 data-nosnippet>248</a>    /// frames/f-%05d.png, in one frame's memory however long, or a list (2,5,9.5) of
+<a href=#249 id=249 data-nosnippet>249</a>    /// moments of one run, each written as a still beside --output (x.png gives
+<a href=#250 id=250 data-nosnippet>250</a>    /// x_0000.png...). Physics and animation clips don't run, and scripts only with
+<a href=#251 id=251 data-nosnippet>251</a>    /// --scripts. Same value, same pixels
+<a href=#252 id=252 data-nosnippet>252</a>    </span><span class="attr">#[arg(long, value_parser = render_plan::parse_time)]
+<a href=#253 id=253 data-nosnippet>253</a>    </span><span class="kw">pub </span>time: <span class="prelude-ty">Option</span>&lt;TimeSpec&gt;,
+<a href=#254 id=254 data-nosnippet>254</a>
+<a href=#255 id=255 data-nosnippet>255</a>    <span class="doccomment">/// Run the scene's scripts as flint-player does, one tick a --frame-step, so
+<a href=#256 id=256 data-nosnippet>256</a>    /// what they write to the world, the wooze field and Living Props is in the
+<a href=#257 id=257 data-nosnippet>257</a>    /// picture. random() is seeded and scripts run in the order of their entities'
+<a href=#258 id=258 data-nosnippet>258</a>    /// names: same scene, same pixels. The HUD is drawn over it as the player
+<a href=#259 id=259 data-nosnippet>259</a>    /// draws it: on_draw_ui's draw calls and the UI documents scripts load (#731).
+<a href=#260 id=260 data-nosnippet>260</a>    /// Sound, physics and scene changes don't run, and are named on stderr when a
+<a href=#261 id=261 data-nosnippet>261</a>    /// script asks for them
+<a href=#262 id=262 data-nosnippet>262</a>    </span><span class="attr">#[arg(long)]
+<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="kw">pub </span>scripts: bool,
+<a href=#264 id=264 data-nosnippet>264</a>
+<a href=#265 id=265 data-nosnippet>265</a>    <span class="doccomment">/// Show a UI document's element (and what is inside it) before the first
+<a href=#266 id=266 data-nosnippet>266</a>    /// step, as a script's ui_show would: a menu nothing opens without input,
+<a href=#267 id=267 data-nosnippet>267</a>    /// such as a pause menu. Repeatable. Implies --scripts
 <a href=#268 id=268 data-nosnippet>268</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ELEMENT"</span>)]
-<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="kw">pub </span>ui_focus: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#269 id=269 data-nosnippet>269</a>    </span><span class="kw">pub </span>ui_show: Vec&lt;String&gt;,
 <a href=#270 id=270 data-nosnippet>270</a>
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// Fail (exit 1) when any script failed, to load, to compile or at run
-<a href=#272 id=272 data-nosnippet>272</a>    /// time (#693), after writing the picture. Implies --scripts. Every
-<a href=#273 id=273 data-nosnippet>273</a>    /// error is counted either way: once each on stderr with its count, and
-<a href=#274 id=274 data-nosnippet>274</a>    /// in --report json's script_errors
-<a href=#275 id=275 data-nosnippet>275</a>    </span><span class="attr">#[arg(long)]
-<a href=#276 id=276 data-nosnippet>276</a>    </span><span class="kw">pub </span>strict_scripts: bool,
-<a href=#277 id=277 data-nosnippet>277</a>
-<a href=#278 id=278 data-nosnippet>278</a>    <span class="doccomment">/// Run the scene's scripts to game time T and capture there: --scripts
-<a href=#279 id=279 data-nosnippet>279</a>    /// --time T in one flag, beside --particle-time and --anim-time (#371), so a
-<a href=#280 id=280 data-nosnippet>280</a>    /// style beat, a flickering light or a door a script drives is in the
-<a href=#281 id=281 data-nosnippet>281</a>    /// picture. Takes what --time takes: 3, a span 0..8 with -o x.gif, a list 2,5
-<a href=#282 id=282 data-nosnippet>282</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"T"</span>, value_parser = render_plan::parse_time,
-<a href=#283 id=283 data-nosnippet>283</a>          conflicts_with = <span class="string">"time"</span>)]
-<a href=#284 id=284 data-nosnippet>284</a>    </span><span class="kw">pub </span>script_time: <span class="prelude-ty">Option</span>&lt;TimeSpec&gt;,
-<a href=#285 id=285 data-nosnippet>285</a>
-<a href=#286 id=286 data-nosnippet>286</a>    <span class="doccomment">/// An expression timeline (`{"events": [{"t": 0, ...}, ...]}`, as
-<a href=#287 id=287 data-nosnippet>287</a>    /// flint-player's flag) whose states scripts hear through expression() and
-<a href=#288 id=288 data-nosnippet>288</a>    /// on_expression(state), each once the clock reaches its t. Implies --scripts
-<a href=#289 id=289 data-nosnippet>289</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
-<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="kw">pub </span>expression_timeline: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#291 id=291 data-nosnippet>291</a>
-<a href=#292 id=292 data-nosnippet>292</a>    <span class="doccomment">/// With --time or --script-time: the seconds each clock tick moves, as
-<a href=#293 id=293 data-nosnippet>293</a>    /// flint-player's --frame-step, to reproduce a player run to the bit [default: 1/60]
-<a href=#294 id=294 data-nosnippet>294</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"clock"</span>, value_parser = parse_frame_step)]
-<a href=#295 id=295 data-nosnippet>295</a>    </span><span class="kw">pub </span>frame_step: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#296 id=296 data-nosnippet>296</a>
-<a href=#297 id=297 data-nosnippet>297</a>    <span class="doccomment">/// With a --time span: frames per second of game time in the GIF. With
-<a href=#298 id=298 data-nosnippet>298</a>    /// --mesh: frames per second of its GIF, and (unless --frame-dt) the
-<a href=#299 id=299 data-nosnippet>299</a>    /// time post effects and particles step between its frames
-<a href=#300 id=300 data-nosnippet>300</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"span"</span>, default_value_t = <span class="number">12.0</span>,
-<a href=#301 id=301 data-nosnippet>301</a>          value_parser = render_plan::parse_gif_fps)]
-<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub </span>fps: f32,
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="doccomment">/// Give a UI document's element focus before the first step, as the arrows
+<a href=#272 id=272 data-nosnippet>272</a>    /// or a pad would, so the capture shows its focused state. Implies --scripts
+<a href=#273 id=273 data-nosnippet>273</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ELEMENT"</span>)]
+<a href=#274 id=274 data-nosnippet>274</a>    </span><span class="kw">pub </span>ui_focus: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#275 id=275 data-nosnippet>275</a>
+<a href=#276 id=276 data-nosnippet>276</a>    <span class="doccomment">/// Fail (exit 1) when any script failed, to load, to compile or at run
+<a href=#277 id=277 data-nosnippet>277</a>    /// time (#693), after writing the picture. Implies --scripts. Every
+<a href=#278 id=278 data-nosnippet>278</a>    /// error is counted either way: once each on stderr with its count, and
+<a href=#279 id=279 data-nosnippet>279</a>    /// in --report json's script_errors
+<a href=#280 id=280 data-nosnippet>280</a>    </span><span class="attr">#[arg(long)]
+<a href=#281 id=281 data-nosnippet>281</a>    </span><span class="kw">pub </span>strict_scripts: bool,
+<a href=#282 id=282 data-nosnippet>282</a>
+<a href=#283 id=283 data-nosnippet>283</a>    <span class="doccomment">/// Run the scene's scripts to game time T and capture there: --scripts
+<a href=#284 id=284 data-nosnippet>284</a>    /// --time T in one flag, beside --particle-time and --anim-time (#371), so a
+<a href=#285 id=285 data-nosnippet>285</a>    /// style beat, a flickering light or a door a script drives is in the
+<a href=#286 id=286 data-nosnippet>286</a>    /// picture. The particles step on the scripts' clock, so an emitter a script
+<a href=#287 id=287 data-nosnippet>287</a>    /// flies lays its trail. Takes what --time takes: 3, a span 0..8 with -o
+<a href=#288 id=288 data-nosnippet>288</a>    /// x.gif, a list 2,5
+<a href=#289 id=289 data-nosnippet>289</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"T"</span>, value_parser = render_plan::parse_time,
+<a href=#290 id=290 data-nosnippet>290</a>          conflicts_with = <span class="string">"time"</span>)]
+<a href=#291 id=291 data-nosnippet>291</a>    </span><span class="kw">pub </span>script_time: <span class="prelude-ty">Option</span>&lt;TimeSpec&gt;,
+<a href=#292 id=292 data-nosnippet>292</a>
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="doccomment">/// An expression timeline (`{"events": [{"t": 0, ...}, ...]}`, as
+<a href=#294 id=294 data-nosnippet>294</a>    /// flint-player's flag) whose states scripts hear through expression() and
+<a href=#295 id=295 data-nosnippet>295</a>    /// on_expression(state), each once the clock reaches its t. Implies --scripts
+<a href=#296 id=296 data-nosnippet>296</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE"</span>)]
+<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub </span>expression_timeline: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#298 id=298 data-nosnippet>298</a>
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="doccomment">/// With --time or --script-time: the seconds each clock tick moves, as
+<a href=#300 id=300 data-nosnippet>300</a>    /// flint-player's --frame-step, to reproduce a player run to the bit [default: 1/60]
+<a href=#301 id=301 data-nosnippet>301</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"clock"</span>, value_parser = parse_frame_step)]
+<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub </span>frame_step: <span class="prelude-ty">Option</span>&lt;f64&gt;,
 <a href=#303 id=303 data-nosnippet>303</a>
-<a href=#304 id=304 data-nosnippet>304</a>    <span class="doccomment">/// Run the scene's animation for N seconds before capturing, as flint-player
-<a href=#305 id=305 data-nosnippet>305</a>    /// has it at that time: skeletal clips, blend layers, sequences, property
-<a href=#306 id=306 data-nosnippet>306</a>    /// tweens, node and sprite clips, then two-bone IK. Fixed 1/60 s steps (or
-<a href=#307 id=307 data-nosnippet>307</a>    /// --frame-step's): same value, same pixels. With --time or --frames it runs
-<a href=#308 id=308 data-nosnippet>308</a>    /// on with the clock from there. Default: none, so skinned characters draw
-<a href=#309 id=309 data-nosnippet>309</a>    /// in their bind pose and existing snapshots are unchanged
-<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECONDS"</span>)]
-<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="kw">pub </span>anim_time: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#312 id=312 data-nosnippet>312</a>
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="doccomment">/// Simulate particle emitters and effects for N seconds at a fixed
-<a href=#314 id=314 data-nosnippet>314</a>    /// 1/60 s step before capturing (deterministic: same value, same
-<a href=#315 id=315 data-nosnippet>315</a>    /// pixels). Default: no particles, so existing snapshots are unchanged
-<a href=#316 id=316 data-nosnippet>316</a>    </span><span class="attr">#[arg(long)]
-<a href=#317 id=317 data-nosnippet>317</a>    </span><span class="kw">pub </span>particle_time: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#318 id=318 data-nosnippet>318</a>
-<a href=#319 id=319 data-nosnippet>319</a>    <span class="doccomment">/// Seconds of the scene's wooze field to run before capturing, which picks
-<a href=#320 id=320 data-nosnippet>320</a>    /// the boil's drawing (default 0: same value, same pixels)
-<a href=#321 id=321 data-nosnippet>321</a>    </span><span class="attr">#[arg(long)]
-<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">pub </span>boil_time: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#323 id=323 data-nosnippet>323</a>
-<a href=#324 id=324 data-nosnippet>324</a>    <span class="doccomment">/// Post time in seconds for grain/mode animation (default 0.0 —
-<a href=#325 id=325 data-nosnippet>325</a>    /// headless renders are deterministic; two renders at the same value
-<a href=#326 id=326 data-nosnippet>326</a>    /// are identical, different values differ)
-<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="attr">#[arg(long)]
-<a href=#328 id=328 data-nosnippet>328</a>    </span><span class="kw">pub </span>grain_time: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#329 id=329 data-nosnippet>329</a>}
-<a href=#330 id=330 data-nosnippet>330</a>
-<a href=#331 id=331 data-nosnippet>331</a><span class="doccomment">/// `--strip` (#574): a span as one contact sheet, for a reviewer that can
-<a href=#332 id=332 data-nosnippet>332</a>/// open a PNG but sees only a GIF's first frame.
-<a href=#333 id=333 data-nosnippet>333</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#334 id=334 data-nosnippet>334</a>#[command(next_help_heading = TIME)]
-<a href=#335 id=335 data-nosnippet>335</a></span><span class="kw">pub struct </span>StripArgs {
-<a href=#336 id=336 data-nosnippet>336</a>    <span class="doccomment">/// With a --time span or list: write one PNG contact sheet of it to
-<a href=#337 id=337 data-nosnippet>337</a>    /// --output (#574), a tile every --every seconds, each labelled with
-<a href=#338 id=338 data-nosnippet>338</a>    /// its time. A span's end is a tile when an --every lands on it (0..8
-<a href=#339 id=339 data-nosnippet>339</a>    /// --every 1 is 9 tiles). On the GIF's clock (--frame-step), and each
-<a href=#340 id=340 data-nosnippet>340</a>    /// tile drawn as a first frame, so a tile is the pixels of --time
-<a href=#341 id=341 data-nosnippet>341</a>    /// &lt;its t&gt; rendered alone at the tile's size. Tiles default to 640x360
-<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"clock"</span>,
-<a href=#343 id=343 data-nosnippet>343</a>          conflicts_with_all = [<span class="string">"sweep"</span>, <span class="string">"frames"</span>, <span class="string">"mesh"</span>, <span class="string">"variant"</span>, <span class="string">"variants"</span>, <span class="string">"ai_refine"</span>]</span>)]
-<a href=#344 id=344 data-nosnippet>344</a>    <span class="kw">pub </span>strip: bool,
-<a href=#345 id=345 data-nosnippet>345</a>
-<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// With --strip and a span: seconds of game time from one tile to the
-<a href=#347 id=347 data-nosnippet>347</a>    /// next [default: 1]
-<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECONDS"</span>, requires = <span class="string">"strip"</span>, value_parser = parse_every)]
-<a href=#349 id=349 data-nosnippet>349</a>    </span><span class="kw">pub </span>every: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#350 id=350 data-nosnippet>350</a>
-<a href=#351 id=351 data-nosnippet>351</a>    <span class="doccomment">/// With --strip: tiles a row [default: the fewest that make the sheet
-<a href=#352 id=352 data-nosnippet>352</a>    /// no taller than it is wide]
-<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="attr">#[arg(long = <span class="string">"columns"</span>, visible_alias = <span class="string">"cols"</span>, requires = <span class="string">"strip"</span>,
-<a href=#354 id=354 data-nosnippet>354</a>          value_parser = <span class="macro">clap::value_parser!</span>(u32).range(<span class="number">1</span>..))]
-<a href=#355 id=355 data-nosnippet>355</a>    </span><span class="kw">pub </span>columns: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#356 id=356 data-nosnippet>356</a>
-<a href=#357 id=357 data-nosnippet>357</a>    <span class="doccomment">/// With --strip: `off` draws the tiles alone, no title and no times, 4
-<a href=#358 id=358 data-nosnippet>358</a>    /// pixels apart with no border, so tile (c, r) of WxH starts at
-<a href=#359 id=359 data-nosnippet>359</a>    /// (c*(W+4), r*(H+4))
-<a href=#360 id=360 data-nosnippet>360</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"strip"</span>, value_enum, default_value_t = StripLabel::On)]
-<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">pub </span>label: StripLabel,
-<a href=#362 id=362 data-nosnippet>362</a>}
-<a href=#363 id=363 data-nosnippet>363</a>
-<a href=#364 id=364 data-nosnippet>364</a><span class="doccomment">/// `--label`: whether a strip writes what each tile is.
-<a href=#365 id=365 data-nosnippet>365</a></span><span class="attr">#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-<a href=#366 id=366 data-nosnippet>366</a></span><span class="kw">pub enum </span>StripLabel {
-<a href=#367 id=367 data-nosnippet>367</a>    On,
-<a href=#368 id=368 data-nosnippet>368</a>    Off,
-<a href=#369 id=369 data-nosnippet>369</a>}
-<a href=#370 id=370 data-nosnippet>370</a>
-<a href=#371 id=371 data-nosnippet>371</a><span class="kw">fn </span>parse_every(text: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64, String&gt; {
-<a href=#372 id=372 data-nosnippet>372</a>    <span class="kw">match </span>text.parse::&lt;f64&gt;() {
-<a href=#373 id=373 data-nosnippet>373</a>        <span class="prelude-val">Ok</span>(every) <span class="kw">if </span>every.is_finite() &amp;&amp; every &gt; <span class="number">0.0 </span>=&gt; <span class="prelude-val">Ok</span>(every),
-<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
-<a href=#375 id=375 data-nosnippet>375</a>            <span class="string">"'{text}' isn't a strip's spacing: it's seconds, more than 0"
-<a href=#376 id=376 data-nosnippet>376</a>        </span>)),
-<a href=#377 id=377 data-nosnippet>377</a>    }
-<a href=#378 id=378 data-nosnippet>378</a>}
-<a href=#379 id=379 data-nosnippet>379</a>
-<a href=#380 id=380 data-nosnippet>380</a><span class="doccomment">/// A sequence of frames on one renderer: --frames or --mesh.
-<a href=#381 id=381 data-nosnippet>381</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#382 id=382 data-nosnippet>382</a>#[command(next_help_heading = SEQUENCE)]
-<a href=#383 id=383 data-nosnippet>383</a></span><span class="kw">pub struct </span>SequenceArgs {
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="doccomment">/// Draw a sequence of N frames on one renderer (#345), written as
-<a href=#385 id=385 data-nosnippet>385</a>    /// numbered PNGs beside --output (`seq.png` gives `seq_0000.png`...).
-<a href=#386 id=386 data-nosnippet>386</a>    /// Temporal styles (ASCII's history, #277) see consecutive frames, so
-<a href=#387 id=387 data-nosnippet>387</a>    /// they behave as in the player. Move the camera with --orbit or
-<a href=#388 id=388 data-nosnippet>388</a>    /// --camera-path
-<a href=#389 id=389 data-nosnippet>389</a>    </span><span class="attr">#[arg(long, value_parser = <span class="macro">clap::value_parser!</span>(u32).range(<span class="number">1</span>..))]
-<a href=#390 id=390 data-nosnippet>390</a>    </span><span class="kw">pub </span>frames: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#391 id=391 data-nosnippet>391</a>
-<a href=#392 id=392 data-nosnippet>392</a>    <span class="doccomment">/// With --frames: seconds between frames (default 1/60). Post time,
-<a href=#393 id=393 data-nosnippet>393</a>    /// grass wind and particles advance by it too
-<a href=#394 id=394 data-nosnippet>394</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
-<a href=#395 id=395 data-nosnippet>395</a>    </span><span class="kw">pub </span>frame_dt: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#396 id=396 data-nosnippet>396</a>
-<a href=#397 id=397 data-nosnippet>397</a>    <span class="doccomment">/// With --frames: orbit the camera about its target at this many
-<a href=#398 id=398 data-nosnippet>398</a>    /// degrees a second (negative turns the other way)
-<a href=#399 id=399 data-nosnippet>399</a>    </span><span class="attr">#[arg(
-<a href=#400 id=400 data-nosnippet>400</a>        long,
-<a href=#401 id=401 data-nosnippet>401</a>        requires = <span class="string">"sequence"</span>,
-<a href=#402 id=402 data-nosnippet>402</a>        allow_hyphen_values = <span class="bool-val">true</span>,
-<a href=#403 id=403 data-nosnippet>403</a>        conflicts_with = <span class="string">"camera_path"</span>,
-<a href=#404 id=404 data-nosnippet>404</a>        help_heading = SEQUENCE
-<a href=#405 id=405 data-nosnippet>405</a>    )]
-<a href=#406 id=406 data-nosnippet>406</a>    </span><span class="kw">pub </span>orbit: <span class="prelude-ty">Option</span>&lt;f32&gt;,
-<a href=#407 id=407 data-nosnippet>407</a>
-<a href=#408 id=408 data-nosnippet>408</a>    <span class="doccomment">/// With --frames: a TOML file of `[[key]] time/position/target`, the
-<a href=#409 id=409 data-nosnippet>409</a>    /// camera interpolated linearly between keys
-<a href=#410 id=410 data-nosnippet>410</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
-<a href=#411 id=411 data-nosnippet>411</a>    </span><span class="kw">pub </span>camera_path: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="doccomment">/// With --frames: write only the last frame, to --output itself (not
-<a href=#414 id=414 data-nosnippet>414</a>    /// numbered): where the sequence ends, a temporal style's history
-<a href=#415 id=415 data-nosnippet>415</a>    /// settled (#478)
-<a href=#416 id=416 data-nosnippet>416</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"frames"</span>, conflicts_with_all = [<span class="string">"no_images"</span>, <span class="string">"mesh"</span>]</span>,
-<a href=#417 id=417 data-nosnippet>417</a>          help_heading = SEQUENCE)]
-<a href=#418 id=418 data-nosnippet>418</a>    <span class="kw">pub </span>last_frame: bool,
-<a href=#419 id=419 data-nosnippet>419</a>
-<a href=#420 id=420 data-nosnippet>420</a>    <span class="doccomment">/// With --frames: write no PNGs (for a --flip-stats measurement)
-<a href=#421 id=421 data-nosnippet>421</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
-<a href=#422 id=422 data-nosnippet>422</a>    </span><span class="kw">pub </span>no_images: bool,
-<a href=#423 id=423 data-nosnippet>423</a>
-<a href=#424 id=424 data-nosnippet>424</a>    <span class="doccomment">/// With --frames: count the ASCII style's glyph flips and A-B-A
-<a href=#425 id=425 data-nosnippet>425</a>    /// reversals frame to frame, exactly, from its own character grid,
-<a href=#426 id=426 data-nosnippet>426</a>    /// and print them per frame and in sum
-<a href=#427 id=427 data-nosnippet>427</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
-<a href=#428 id=428 data-nosnippet>428</a>    </span><span class="kw">pub </span>flip_stats: bool,
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="doccomment">/// With a --time span: frames per second of game time in the GIF. With
+<a href=#305 id=305 data-nosnippet>305</a>    /// --mesh: frames per second of its GIF, and (unless --frame-dt) the
+<a href=#306 id=306 data-nosnippet>306</a>    /// time post effects and particles step between its frames
+<a href=#307 id=307 data-nosnippet>307</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"span"</span>, default_value_t = <span class="number">12.0</span>,
+<a href=#308 id=308 data-nosnippet>308</a>          value_parser = render_plan::parse_gif_fps)]
+<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="kw">pub </span>fps: f32,
+<a href=#310 id=310 data-nosnippet>310</a>
+<a href=#311 id=311 data-nosnippet>311</a>    <span class="doccomment">/// Run the scene's animation for N seconds before capturing, as flint-player
+<a href=#312 id=312 data-nosnippet>312</a>    /// has it at that time: skeletal clips, blend layers, sequences, property
+<a href=#313 id=313 data-nosnippet>313</a>    /// tweens, node and sprite clips, then two-bone IK. Fixed 1/60 s steps (or
+<a href=#314 id=314 data-nosnippet>314</a>    /// --frame-step's): same value, same pixels. With --time or --frames it runs
+<a href=#315 id=315 data-nosnippet>315</a>    /// on with the clock from there. Default: none, so skinned characters draw
+<a href=#316 id=316 data-nosnippet>316</a>    /// in their bind pose and existing snapshots are unchanged
+<a href=#317 id=317 data-nosnippet>317</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECONDS"</span>)]
+<a href=#318 id=318 data-nosnippet>318</a>    </span><span class="kw">pub </span>anim_time: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#319 id=319 data-nosnippet>319</a>
+<a href=#320 id=320 data-nosnippet>320</a>    <span class="doccomment">/// Simulate particle emitters and effects for N seconds at a fixed
+<a href=#321 id=321 data-nosnippet>321</a>    /// 1/60 s step before capturing (deterministic: same value, same
+<a href=#322 id=322 data-nosnippet>322</a>    /// pixels). With --script-time the particles keep the scripts' clock and
+<a href=#323 id=323 data-nosnippet>323</a>    /// stop at N (#1727); a still whose N is past it runs them on from the
+<a href=#324 id=324 data-nosnippet>324</a>    /// world the scripts left. Default: no particles, so existing snapshots
+<a href=#325 id=325 data-nosnippet>325</a>    /// are unchanged
+<a href=#326 id=326 data-nosnippet>326</a>    </span><span class="attr">#[arg(long)]
+<a href=#327 id=327 data-nosnippet>327</a>    </span><span class="kw">pub </span>particle_time: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#328 id=328 data-nosnippet>328</a>
+<a href=#329 id=329 data-nosnippet>329</a>    <span class="doccomment">/// Seconds of the scene's wooze field to run before capturing, which picks
+<a href=#330 id=330 data-nosnippet>330</a>    /// the boil's drawing (default 0: same value, same pixels)
+<a href=#331 id=331 data-nosnippet>331</a>    </span><span class="attr">#[arg(long)]
+<a href=#332 id=332 data-nosnippet>332</a>    </span><span class="kw">pub </span>boil_time: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#333 id=333 data-nosnippet>333</a>
+<a href=#334 id=334 data-nosnippet>334</a>    <span class="doccomment">/// Post time in seconds for grain/mode animation (default 0.0 —
+<a href=#335 id=335 data-nosnippet>335</a>    /// headless renders are deterministic; two renders at the same value
+<a href=#336 id=336 data-nosnippet>336</a>    /// are identical, different values differ)
+<a href=#337 id=337 data-nosnippet>337</a>    </span><span class="attr">#[arg(long)]
+<a href=#338 id=338 data-nosnippet>338</a>    </span><span class="kw">pub </span>grain_time: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#339 id=339 data-nosnippet>339</a>}
+<a href=#340 id=340 data-nosnippet>340</a>
+<a href=#341 id=341 data-nosnippet>341</a><span class="doccomment">/// `--strip` (#574): a span as one contact sheet, for a reviewer that can
+<a href=#342 id=342 data-nosnippet>342</a>/// open a PNG but sees only a GIF's first frame.
+<a href=#343 id=343 data-nosnippet>343</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#344 id=344 data-nosnippet>344</a>#[command(next_help_heading = TIME)]
+<a href=#345 id=345 data-nosnippet>345</a></span><span class="kw">pub struct </span>StripArgs {
+<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// With a --time span or list: write one PNG contact sheet of it to
+<a href=#347 id=347 data-nosnippet>347</a>    /// --output (#574), a tile every --every seconds, each labelled with
+<a href=#348 id=348 data-nosnippet>348</a>    /// its time. A span's end is a tile when an --every lands on it (0..8
+<a href=#349 id=349 data-nosnippet>349</a>    /// --every 1 is 9 tiles). On the GIF's clock (--frame-step), and each
+<a href=#350 id=350 data-nosnippet>350</a>    /// tile drawn as a first frame, so a tile is the pixels of --time
+<a href=#351 id=351 data-nosnippet>351</a>    /// &lt;its t&gt; rendered alone at the tile's size. Tiles default to 640x360
+<a href=#352 id=352 data-nosnippet>352</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"clock"</span>,
+<a href=#353 id=353 data-nosnippet>353</a>          conflicts_with_all = [<span class="string">"sweep"</span>, <span class="string">"frames"</span>, <span class="string">"mesh"</span>, <span class="string">"variant"</span>, <span class="string">"variants"</span>]</span>)]
+<a href=#354 id=354 data-nosnippet>354</a>    <span class="kw">pub </span>strip: bool,
+<a href=#355 id=355 data-nosnippet>355</a>
+<a href=#356 id=356 data-nosnippet>356</a>    <span class="doccomment">/// With --strip and a span: seconds of game time from one tile to the
+<a href=#357 id=357 data-nosnippet>357</a>    /// next [default: 1]
+<a href=#358 id=358 data-nosnippet>358</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"SECONDS"</span>, requires = <span class="string">"strip"</span>, value_parser = parse_every)]
+<a href=#359 id=359 data-nosnippet>359</a>    </span><span class="kw">pub </span>every: <span class="prelude-ty">Option</span>&lt;f64&gt;,
+<a href=#360 id=360 data-nosnippet>360</a>
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// With --strip: tiles a row [default: the fewest that make the sheet
+<a href=#362 id=362 data-nosnippet>362</a>    /// no taller than it is wide]
+<a href=#363 id=363 data-nosnippet>363</a>    </span><span class="attr">#[arg(long = <span class="string">"columns"</span>, visible_alias = <span class="string">"cols"</span>, requires = <span class="string">"strip"</span>,
+<a href=#364 id=364 data-nosnippet>364</a>          value_parser = <span class="macro">clap::value_parser!</span>(u32).range(<span class="number">1</span>..))]
+<a href=#365 id=365 data-nosnippet>365</a>    </span><span class="kw">pub </span>columns: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#366 id=366 data-nosnippet>366</a>
+<a href=#367 id=367 data-nosnippet>367</a>    <span class="doccomment">/// With --strip: `off` draws the tiles alone, no title and no times, 4
+<a href=#368 id=368 data-nosnippet>368</a>    /// pixels apart with no border, so tile (c, r) of WxH starts at
+<a href=#369 id=369 data-nosnippet>369</a>    /// (c*(W+4), r*(H+4))
+<a href=#370 id=370 data-nosnippet>370</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"strip"</span>, value_enum, default_value_t = StripLabel::On)]
+<a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">pub </span>label: StripLabel,
+<a href=#372 id=372 data-nosnippet>372</a>}
+<a href=#373 id=373 data-nosnippet>373</a>
+<a href=#374 id=374 data-nosnippet>374</a><span class="doccomment">/// `--label`: whether a strip writes what each tile is.
+<a href=#375 id=375 data-nosnippet>375</a></span><span class="attr">#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+<a href=#376 id=376 data-nosnippet>376</a></span><span class="kw">pub enum </span>StripLabel {
+<a href=#377 id=377 data-nosnippet>377</a>    On,
+<a href=#378 id=378 data-nosnippet>378</a>    Off,
+<a href=#379 id=379 data-nosnippet>379</a>}
+<a href=#380 id=380 data-nosnippet>380</a>
+<a href=#381 id=381 data-nosnippet>381</a><span class="kw">fn </span>parse_every(text: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64, String&gt; {
+<a href=#382 id=382 data-nosnippet>382</a>    <span class="kw">match </span>text.parse::&lt;f64&gt;() {
+<a href=#383 id=383 data-nosnippet>383</a>        <span class="prelude-val">Ok</span>(every) <span class="kw">if </span>every.is_finite() &amp;&amp; every &gt; <span class="number">0.0 </span>=&gt; <span class="prelude-val">Ok</span>(every),
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
+<a href=#385 id=385 data-nosnippet>385</a>            <span class="string">"'{text}' isn't a strip's spacing: it's seconds, more than 0"
+<a href=#386 id=386 data-nosnippet>386</a>        </span>)),
+<a href=#387 id=387 data-nosnippet>387</a>    }
+<a href=#388 id=388 data-nosnippet>388</a>}
+<a href=#389 id=389 data-nosnippet>389</a>
+<a href=#390 id=390 data-nosnippet>390</a><span class="doccomment">/// A sequence of frames on one renderer: --frames or --mesh.
+<a href=#391 id=391 data-nosnippet>391</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#392 id=392 data-nosnippet>392</a>#[command(next_help_heading = SEQUENCE)]
+<a href=#393 id=393 data-nosnippet>393</a></span><span class="kw">pub struct </span>SequenceArgs {
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="doccomment">/// Draw a sequence of N frames on one renderer (#345), written as
+<a href=#395 id=395 data-nosnippet>395</a>    /// numbered PNGs beside --output (`seq.png` gives `seq_0000.png`...).
+<a href=#396 id=396 data-nosnippet>396</a>    /// Temporal styles (ASCII's history, #277) see consecutive frames, so
+<a href=#397 id=397 data-nosnippet>397</a>    /// they behave as in the player. Move the camera with --orbit or
+<a href=#398 id=398 data-nosnippet>398</a>    /// --camera-path
+<a href=#399 id=399 data-nosnippet>399</a>    </span><span class="attr">#[arg(long, value_parser = <span class="macro">clap::value_parser!</span>(u32).range(<span class="number">1</span>..))]
+<a href=#400 id=400 data-nosnippet>400</a>    </span><span class="kw">pub </span>frames: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a>    <span class="doccomment">/// With --frames: seconds between frames (default 1/60). Post time,
+<a href=#403 id=403 data-nosnippet>403</a>    /// grass wind and particles advance by it too
+<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
+<a href=#405 id=405 data-nosnippet>405</a>    </span><span class="kw">pub </span>frame_dt: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#406 id=406 data-nosnippet>406</a>
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="doccomment">/// With --frames: orbit the camera about its target at this many
+<a href=#408 id=408 data-nosnippet>408</a>    /// degrees a second (negative turns the other way)
+<a href=#409 id=409 data-nosnippet>409</a>    </span><span class="attr">#[arg(
+<a href=#410 id=410 data-nosnippet>410</a>        long,
+<a href=#411 id=411 data-nosnippet>411</a>        requires = <span class="string">"sequence"</span>,
+<a href=#412 id=412 data-nosnippet>412</a>        allow_hyphen_values = <span class="bool-val">true</span>,
+<a href=#413 id=413 data-nosnippet>413</a>        conflicts_with = <span class="string">"camera_path"</span>,
+<a href=#414 id=414 data-nosnippet>414</a>        help_heading = SEQUENCE
+<a href=#415 id=415 data-nosnippet>415</a>    )]
+<a href=#416 id=416 data-nosnippet>416</a>    </span><span class="kw">pub </span>orbit: <span class="prelude-ty">Option</span>&lt;f32&gt;,
+<a href=#417 id=417 data-nosnippet>417</a>
+<a href=#418 id=418 data-nosnippet>418</a>    <span class="doccomment">/// With --frames: a TOML file of `[[key]] time/position/target`, the
+<a href=#419 id=419 data-nosnippet>419</a>    /// camera interpolated linearly between keys
+<a href=#420 id=420 data-nosnippet>420</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
+<a href=#421 id=421 data-nosnippet>421</a>    </span><span class="kw">pub </span>camera_path: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#422 id=422 data-nosnippet>422</a>
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// With --frames: write only the last frame, to --output itself (not
+<a href=#424 id=424 data-nosnippet>424</a>    /// numbered): where the sequence ends, a temporal style's history
+<a href=#425 id=425 data-nosnippet>425</a>    /// settled (#478)
+<a href=#426 id=426 data-nosnippet>426</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"frames"</span>, conflicts_with_all = [<span class="string">"no_images"</span>, <span class="string">"mesh"</span>]</span>,
+<a href=#427 id=427 data-nosnippet>427</a>          help_heading = SEQUENCE)]
+<a href=#428 id=428 data-nosnippet>428</a>    <span class="kw">pub </span>last_frame: bool,
 <a href=#429 id=429 data-nosnippet>429</a>
-<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// With --frames: write the flip counts (as --flip-stats) to this JSON
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// With --frames: write no PNGs (for a --flip-stats measurement)
 <a href=#431 id=431 data-nosnippet>431</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
-<a href=#432 id=432 data-nosnippet>432</a>    </span><span class="kw">pub </span>flip_json: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#432 id=432 data-nosnippet>432</a>    </span><span class="kw">pub </span>no_images: bool,
 <a href=#433 id=433 data-nosnippet>433</a>
-<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// Draw a frame per mesh file (#222): `&lt;entity&gt;=&lt;files&gt;` shows each file
-<a href=#435 id=435 data-nosnippet>435</a>    /// in turn on that entity, all on one renderer. Files are one GLB, a
-<a href=#436 id=436 data-nosnippet>436</a>    /// folder of them or a wildcard in the name (`out/f*.glb`), in natural
-<a href=#437 id=437 data-nosnippet>437</a>    /// order (f2 before f10); a GLB of several nodes is baked into one mesh.
-<a href=#438 id=438 data-nosnippet>438</a>    /// Repeat it to move several entities at once, frame for frame. Output as
-<a href=#439 id=439 data-nosnippet>439</a>    /// --frames (numbered PNGs), or `-o x.gif` at --fps, or `--sheet`
-<a href=#440 id=440 data-nosnippet>440</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ENTITY=FILES"</span>, value_parser = <span class="kw">super</span>::mesh_seq::parse_mesh_arg,
-<a href=#441 id=441 data-nosnippet>441</a>          help_heading = SEQUENCE)]
-<a href=#442 id=442 data-nosnippet>442</a>    </span><span class="kw">pub </span>mesh: Vec&lt;<span class="kw">super</span>::mesh_seq::MeshArg&gt;,
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// With --frames: count the ASCII style's glyph flips and A-B-A
+<a href=#435 id=435 data-nosnippet>435</a>    /// reversals frame to frame, exactly, from its own character grid,
+<a href=#436 id=436 data-nosnippet>436</a>    /// and print them per frame and in sum
+<a href=#437 id=437 data-nosnippet>437</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
+<a href=#438 id=438 data-nosnippet>438</a>    </span><span class="kw">pub </span>flip_stats: bool,
+<a href=#439 id=439 data-nosnippet>439</a>
+<a href=#440 id=440 data-nosnippet>440</a>    <span class="doccomment">/// With --frames: write the flip counts (as --flip-stats) to this JSON
+<a href=#441 id=441 data-nosnippet>441</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"sequence"</span>)]
+<a href=#442 id=442 data-nosnippet>442</a>    </span><span class="kw">pub </span>flip_json: <span class="prelude-ty">Option</span>&lt;String&gt;,
 <a href=#443 id=443 data-nosnippet>443</a>
-<a href=#444 id=444 data-nosnippet>444</a>    <span class="doccomment">/// With --mesh: write one labelled contact sheet of the frames (each
-<a href=#445 id=445 data-nosnippet>445</a>    /// cell named for its file) to --output instead of a file a frame
-<a href=#446 id=446 data-nosnippet>446</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"mesh"</span>)]
-<a href=#447 id=447 data-nosnippet>447</a>    </span><span class="kw">pub </span>sheet: bool,
-<a href=#448 id=448 data-nosnippet>448</a>}
-<a href=#449 id=449 data-nosnippet>449</a>
-<a href=#450 id=450 data-nosnippet>450</a><span class="doccomment">/// One render's settings side by side: a sweep or variants.
-<a href=#451 id=451 data-nosnippet>451</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#452 id=452 data-nosnippet>452</a>#[command(next_help_heading = SWEEP)]
-<a href=#453 id=453 data-nosnippet>453</a></span><span class="kw">pub struct </span>SweepArgs {
-<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// Render one setting at several values as one labelled contact sheet
-<a href=#455 id=455 data-nosnippet>455</a>    /// (#279, #353): `ascii.cell=6,8,12` (any `--style` key),
-<a href=#456 id=456 data-nosnippet>456</a>    /// `post.exposure=0.8,1.2` (a [post_process] field; split on `|` to sweep
-<a href=#457 id=457 data-nosnippet>457</a>    /// a vector), `look=ascii_noir,matrix`, or a Living Props knob,
-<a href=#458 id=458 data-nosnippet>458</a>    /// `wooze.glide=0,0.5,1` (#216: .amplitude, .step, .glide, .jitter and
-<a href=#459 id=459 data-nosnippet>459</a>    /// .preset; it sets the scene's global value, and zones still apply), or
-<a href=#460 id=460 data-nosnippet>460</a>    /// `living.echoes.spread=0,0.9,1.8` (#531: .count, .spread and .alpha,
-<a href=#461 id=461 data-nosnippet>461</a>    /// each column drawing what the scene would with that `[living] echoes`).
-<a href=#462 id=462 data-nosnippet>462</a>    /// --width/--height size each cell. Give it twice for a grid (#358):
-<a href=#463 id=463 data-nosnippet>463</a>    /// the first key across, the second down
-<a href=#464 id=464 data-nosnippet>464</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::sweep::parse_sweep, action = clap::ArgAction::Append,
-<a href=#465 id=465 data-nosnippet>465</a>          help_heading = SWEEP)]
-<a href=#466 id=466 data-nosnippet>466</a>    </span><span class="kw">pub </span>sweep: Vec&lt;<span class="kw">super</span>::sweep::Sweep&gt;,
-<a href=#467 id=467 data-nosnippet>467</a>
-<a href=#468 id=468 data-nosnippet>468</a>    <span class="doccomment">/// A sweep's cells at the final render's scale (#358): draw each at
-<a href=#469 id=469 data-nosnippet>469</a>    /// --width/--height (default 1920x1080) and keep this region pixel for
-<a href=#470 id=470 data-nosnippet>470</a>    /// pixel, X,Y,W,H. Point-sized styles (ASCII cells) then draw as many
-<a href=#471 id=471 data-nosnippet>471</a>    /// glyphs across it as the final render does there. In pixels, or with
-<a href=#472 id=472 data-nosnippet>472</a>    /// a decimal point as fractions of the frame (0.4,0.48,0.33,0.33), the
-<a href=#473 id=473 data-nosnippet>473</a>    /// same region at any size (#501). The sheet's header maps the region
-<a href=#474 id=474 data-nosnippet>474</a>    /// onto the whole frame
-<a href=#475 id=475 data-nosnippet>475</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::sweep::parse_crop, conflicts_with = <span class="string">"sweep_scale"</span>,
-<a href=#476 id=476 data-nosnippet>476</a>          help_heading = SWEEP)]
-<a href=#477 id=477 data-nosnippet>477</a>    </span><span class="kw">pub </span>sweep_crop: <span class="prelude-ty">Option</span>&lt;<span class="kw">super</span>::sweep::CellView&gt;,
-<a href=#478 id=478 data-nosnippet>478</a>
-<a href=#479 id=479 data-nosnippet>479</a>    <span class="doccomment">/// `full`: draw each sweep cell at --width/--height (default 1920x1080)
-<a href=#480 id=480 data-nosnippet>480</a>    /// and shrink it to 640 wide, so the whole frame is composed as the final
-<a href=#481 id=481 data-nosnippet>481</a>    /// render is (glyphs blur); `cell` (default): each cell a 640x360 frame
-<a href=#482 id=482 data-nosnippet>482</a>    </span><span class="attr">#[arg(long, value_parser = [<span class="string">"cell"</span>, <span class="string">"full"</span>]</span>)]
-<a href=#483 id=483 data-nosnippet>483</a>    <span class="kw">pub </span>sweep_scale: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#484 id=484 data-nosnippet>484</a>
-<a href=#485 id=485 data-nosnippet>485</a>    <span class="doccomment">/// Render the scene again under other flags, at the same camera, and
-<a href=#486 id=486 data-nosnippet>486</a>    /// write one labelled sheet to -o (#291): `"label: --flag value ..."`,
-<a href=#487 id=487 data-nosnippet>487</a>    /// repeatable. Each variant is this command line with its flags after
-<a href=#488 id=488 data-nosnippet>488</a>    /// it (a flag in both takes the variant's; --set and --style add), and
-<a href=#489 id=489 data-nosnippet>489</a>    /// its own frame is written beside the sheet as `&lt;out&gt;-&lt;label&gt;.png`. All
-<a href=#490 id=490 data-nosnippet>490</a>    /// in one process on one GPU device
-<a href=#491 id=491 data-nosnippet>491</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::variants::parse_variant,
-<a href=#492 id=492 data-nosnippet>492</a>          action = clap::ArgAction::Append, allow_hyphen_values = <span class="bool-val">true</span>,
-<a href=#493 id=493 data-nosnippet>493</a>          conflicts_with_all = [<span class="string">"ai_refine"</span>, <span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>)]
-<a href=#494 id=494 data-nosnippet>494</a>    <span class="kw">pub </span>variant: Vec&lt;<span class="kw">super</span>::variants::Variant&gt;,
-<a href=#495 id=495 data-nosnippet>495</a>
-<a href=#496 id=496 data-nosnippet>496</a>    <span class="doccomment">/// A file of variants (#291): `[[variant]]` tables of `label` and
-<a href=#497 id=497 data-nosnippet>497</a>    /// `flags` (a line, or an array of words), with an optional `title` and
-<a href=#498 id=498 data-nosnippet>498</a>    /// `zoom = ["X0,Y0,X1,Y1@N"]`. Its variants come before any --variant
-<a href=#499 id=499 data-nosnippet>499</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE.toml"</span>, conflicts_with_all = [<span class="string">"ai_refine"</span>, <span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>,
-<a href=#500 id=500 data-nosnippet>500</a>          help_heading = SWEEP)]
-<a href=#501 id=501 data-nosnippet>501</a>    <span class="kw">pub </span>variants: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#502 id=502 data-nosnippet>502</a>
-<a href=#503 id=503 data-nosnippet>503</a>    <span class="doccomment">/// With --variant(s): also crop this region of every variant's frame,
-<a href=#504 id=504 data-nosnippet>504</a>    /// X0,Y0,X1,Y1 in its pixels, drawn N times larger with nearest
-<a href=#505 id=505 data-nosnippet>505</a>    /// neighbour (`@N`; default as large as fits 640 across). Writes
-<a href=#506 id=506 data-nosnippet>506</a>    /// `&lt;out&gt;-zoom.png` (labelled) and `&lt;out&gt;-&lt;label&gt;-zoom.png` a variant,
-<a href=#507 id=507 data-nosnippet>507</a>    /// and outlines the region on the main sheet. Repeatable
-<a href=#508 id=508 data-nosnippet>508</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::variants::parse_zoom, action = clap::ArgAction::Append,
-<a href=#509 id=509 data-nosnippet>509</a>          help_heading = SWEEP)]
-<a href=#510 id=510 data-nosnippet>510</a>    </span><span class="kw">pub </span>zoom: Vec&lt;<span class="kw">super</span>::variants::Zoom&gt;,
-<a href=#511 id=511 data-nosnippet>511</a>}
-<a href=#512 id=512 data-nosnippet>512</a>
-<a href=#513 id=513 data-nosnippet>513</a><span class="doccomment">/// What a render measures and reports.
-<a href=#514 id=514 data-nosnippet>514</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#515 id=515 data-nosnippet>515</a>#[command(next_help_heading = MEASURE)]
-<a href=#516 id=516 data-nosnippet>516</a></span><span class="kw">pub struct </span>MeasureArgs {
-<a href=#517 id=517 data-nosnippet>517</a>    <span class="doccomment">/// Write the frame's (or each --sweep column's) measures as JSON
-<a href=#518 id=518 data-nosnippet>518</a>    /// (#357): mean luminance, near-black / near-white shares, edge
-<a href=#519 id=519 data-nosnippet>519</a>    /// density, the ASCII grid's ramp-step histogram when it drew, and the
-<a href=#520 id=520 data-nosnippet>520</a>    /// distance to --reference. Measured from the sheet's own pixels.
-<a href=#521 id=521 data-nosnippet>521</a>    /// `--report json` instead prints what each living prop was doing when
-<a href=#522 id=522 data-nosnippet>522</a>    /// it was captured (#216: lineage seed, pose indices, the wooze values
-<a href=#523 id=523 data-nosnippet>523</a>    /// it read, every species value and its layer) as one JSON object on
-<a href=#524 id=524 data-nosnippet>524</a>    /// stdout, with the human lines moved to stderr
-<a href=#525 id=525 data-nosnippet>525</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE.json|json"</span>)]
-<a href=#526 id=526 data-nosnippet>526</a>    </span><span class="kw">pub </span>report: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#527 id=527 data-nosnippet>527</a>
-<a href=#528 id=528 data-nosnippet>528</a>    <span class="doccomment">/// A target image: each frame or column gets its distance to it (the
-<a href=#529 id=529 data-nosnippet>529</a>    /// metric `flint gen --ai-refine` uses, a score out of 100, lower is
-<a href=#530 id=530 data-nosnippet>530</a>    /// closer), printed, labelled on a sweep sheet and in --report
-<a href=#531 id=531 data-nosnippet>531</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"PNG"</span>)]
-<a href=#532 id=532 data-nosnippet>532</a>    </span><span class="kw">pub </span>reference: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#533 id=533 data-nosnippet>533</a>
-<a href=#534 id=534 data-nosnippet>534</a>    <span class="doccomment">/// The reference's glyph grid, as `--ascii-text` wrote it (#495). With
-<a href=#535 id=535 data-nosnippet>535</a>    /// it, a frame the ASCII style drew is scored by its glyphs (mean
-<a href=#536 id=536 data-nosnippet>536</a>    /// colour, glyph coverage, glyph layout) instead of its pixels, so a
-<a href=#537 id=537 data-nosnippet>537</a>    /// halo that smears ink into the ground isn't read as the letters
-<a href=#538 id=538 data-nosnippet>538</a>    /// changing. `--reference x.png --ascii-text x.txt` on the reference's
-<a href=#539 id=539 data-nosnippet>539</a>    /// own render writes both
-<a href=#540 id=540 data-nosnippet>540</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"TXT"</span>, requires = <span class="string">"reference"</span>)]
-<a href=#541 id=541 data-nosnippet>541</a>    </span><span class="kw">pub </span>reference_text: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#542 id=542 data-nosnippet>542</a>
-<a href=#543 id=543 data-nosnippet>543</a>    <span class="doccomment">/// Render this many frames with GPU timing on and print each pass's
-<a href=#544 id=544 data-nosnippet>544</a>    /// min, p50, p90 and max GPU time over them, the first tenth (at most
-<a href=#545 id=545 data-nosnippet>545</a>    /// 30) dropped as warm-up, before writing the image (#292)
-<a href=#546 id=546 data-nosnippet>546</a>    </span><span class="attr">#[arg(long)]
-<a href=#547 id=547 data-nosnippet>547</a>    </span><span class="kw">pub </span>gpu_time: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#548 id=548 data-nosnippet>548</a>
-<a href=#549 id=549 data-nosnippet>549</a>    <span class="doccomment">/// With --gpu-time: also write the timing as JSON to this file, every
-<a href=#550 id=550 data-nosnippet>550</a>    /// kept frame's raw time per pass included
-<a href=#551 id=551 data-nosnippet>551</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"gpu_time"</span>)]
-<a href=#552 id=552 data-nosnippet>552</a>    </span><span class="kw">pub </span>gpu_time_json: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#553 id=553 data-nosnippet>553</a>
-<a href=#554 id=554 data-nosnippet>554</a>    <span class="doccomment">/// Write the rendered frame's description as JSON to this file
-<a href=#555 id=555 data-nosnippet>555</a>    /// (#1084, ADR 0126): every pass in the order drawn, with the targets
-<a href=#556 id=556 data-nosnippet>556</a>    /// it read and wrote, its draws by entity, what a cull set aside and
-<a href=#557 id=557 data-nosnippet>557</a>    /// why, why a pass was skipped, and its GPU time in that frame; then
-<a href=#558 id=558 data-nosnippet>558</a>    /// the frame's settings, targets, lights and stats. Of a span, the
-<a href=#559 id=559 data-nosnippet>559</a>    /// last frame; not with a sweep or a sequence
-<a href=#560 id=560 data-nosnippet>560</a>    </span><span class="attr">#[arg(long)]
-<a href=#561 id=561 data-nosnippet>561</a>    </span><span class="kw">pub </span>frame_dump: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#562 id=562 data-nosnippet>562</a>
-<a href=#563 id=563 data-nosnippet>563</a>    <span class="doccomment">/// Capture the rendered frame into this folder (#1085, ADR 0126): its
-<a href=#564 id=564 data-nosnippet>564</a>    /// description as `manifest.json` (written last) and, under
-<a href=#565 id=565 data-nosnippet>565</a>    /// `targets/`, every target each pass wrote, as that pass left it:
-<a href=#566 id=566 data-nosnippet>566</a>    /// 8-bit as PNG, float as OpenEXR half, depth as OpenEXR f32 (`.flintframe`
-<a href=#567 id=567 data-nosnippet>567</a>    /// by convention). The last image is the render's output byte for byte.
-<a href=#568 id=568 data-nosnippet>568</a>    /// Of a span, the last frame; not with a sweep or a sequence
-<a href=#569 id=569 data-nosnippet>569</a>    </span><span class="attr">#[arg(long)]
-<a href=#570 id=570 data-nosnippet>570</a>    </span><span class="kw">pub </span>frame_capture: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#571 id=571 data-nosnippet>571</a>
-<a href=#572 id=572 data-nosnippet>572</a>    <span class="doccomment">/// Time the load (#1092): the scene read, the GPU device, the
-<a href=#573 id=573 data-nosnippet>573</a>    /// renderer, every model, texture, pipeline and script, up to the first
-<a href=#574 id=574 data-nosnippet>574</a>    /// capture. Prints a table of each stage's ms, share and count and the
-<a href=#575 id=575 data-nosnippet>575</a>    /// five slowest assets by name; `--report json` carries it as `load`
-<a href=#576 id=576 data-nosnippet>576</a>    </span><span class="attr">#[arg(long)]
-<a href=#577 id=577 data-nosnippet>577</a>    </span><span class="kw">pub </span>load_report: bool,
-<a href=#578 id=578 data-nosnippet>578</a>
-<a href=#579 id=579 data-nosnippet>579</a>    <span class="doccomment">/// `--skip-pass LABEL` and `--repeat-pass LABEL:N` (#1317): draw a
-<a href=#580 id=580 data-nosnippet>580</a>    /// part of the frame not at all, or N times, by its `--gpu-time` name,
-<a href=#581 id=581 data-nosnippet>581</a>    /// so its cost shows on a GPU whose timestamps can't be read; with
-<a href=#582 id=582 data-nosnippet>582</a>    /// `--gpu-time`, a repeated part's row grows N-fold
-<a href=#583 id=583 data-nosnippet>583</a>    </span><span class="attr">#[command(flatten)]
-<a href=#584 id=584 data-nosnippet>584</a>    </span><span class="kw">pub </span>pass_knobs: flint_player::PassKnobArgs,
-<a href=#585 id=585 data-nosnippet>585</a>}
-<a href=#586 id=586 data-nosnippet>586</a>
-<a href=#587 id=587 data-nosnippet>587</a><span class="doccomment">/// `--ai-refine`: a look refined toward a reference.
-<a href=#588 id=588 data-nosnippet>588</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#589 id=589 data-nosnippet>589</a>#[command(next_help_heading = REFINE)]
-<a href=#590 id=590 data-nosnippet>590</a></span><span class="kw">pub struct </span>RefineArgs {
-<a href=#591 id=591 data-nosnippet>591</a>    <span class="doccomment">/// Refine --look toward --reference (#357): an agent proposes edits,
-<a href=#592 id=592 data-nosnippet>592</a>    /// each is rendered and measured, the best is kept while the distance
-<a href=#593 id=593 data-nosnippet>593</a>    /// falls. Writes the refined look (--refine-out), a JSON log beside it
-<a href=#594 id=594 data-nosnippet>594</a>    /// and a sheet of the rounds (-o). Calls go through the cost meter and
-<a href=#595 id=595 data-nosnippet>595</a>    /// ledger (.flint/procgen_costs.json)
-<a href=#596 id=596 data-nosnippet>596</a>    </span><span class="attr">#[arg(long, requires_all = [<span class="string">"look"</span>, <span class="string">"reference"</span>]</span>,
-<a href=#597 id=597 data-nosnippet>597</a>          conflicts_with_all = [<span class="string">"sweep"</span>, <span class="string">"frames"</span>, <span class="string">"mesh"</span>])]
-<a href=#598 id=598 data-nosnippet>598</a>    <span class="kw">pub </span>ai_refine: bool,
+<a href=#444 id=444 data-nosnippet>444</a>    <span class="doccomment">/// Draw a frame per mesh file (#222): `&lt;entity&gt;=&lt;files&gt;` shows each file
+<a href=#445 id=445 data-nosnippet>445</a>    /// in turn on that entity, all on one renderer. Files are one GLB, a
+<a href=#446 id=446 data-nosnippet>446</a>    /// folder of them or a wildcard in the name (`out/f*.glb`), in natural
+<a href=#447 id=447 data-nosnippet>447</a>    /// order (f2 before f10); a GLB of several nodes is baked into one mesh.
+<a href=#448 id=448 data-nosnippet>448</a>    /// Repeat it to move several entities at once, frame for frame. Output as
+<a href=#449 id=449 data-nosnippet>449</a>    /// --frames (numbered PNGs), or `-o x.gif` at --fps, or `--sheet`
+<a href=#450 id=450 data-nosnippet>450</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"ENTITY=FILES"</span>, value_parser = <span class="kw">super</span>::mesh_seq::parse_mesh_arg,
+<a href=#451 id=451 data-nosnippet>451</a>          help_heading = SEQUENCE)]
+<a href=#452 id=452 data-nosnippet>452</a>    </span><span class="kw">pub </span>mesh: Vec&lt;<span class="kw">super</span>::mesh_seq::MeshArg&gt;,
+<a href=#453 id=453 data-nosnippet>453</a>
+<a href=#454 id=454 data-nosnippet>454</a>    <span class="doccomment">/// With --mesh: write one labelled contact sheet of the frames (each
+<a href=#455 id=455 data-nosnippet>455</a>    /// cell named for its file) to --output instead of a file a frame
+<a href=#456 id=456 data-nosnippet>456</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"mesh"</span>)]
+<a href=#457 id=457 data-nosnippet>457</a>    </span><span class="kw">pub </span>sheet: bool,
+<a href=#458 id=458 data-nosnippet>458</a>}
+<a href=#459 id=459 data-nosnippet>459</a>
+<a href=#460 id=460 data-nosnippet>460</a><span class="doccomment">/// One render's settings side by side: a sweep or variants.
+<a href=#461 id=461 data-nosnippet>461</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#462 id=462 data-nosnippet>462</a>#[command(next_help_heading = SWEEP)]
+<a href=#463 id=463 data-nosnippet>463</a></span><span class="kw">pub struct </span>SweepArgs {
+<a href=#464 id=464 data-nosnippet>464</a>    <span class="doccomment">/// Render one setting at several values as one labelled contact sheet
+<a href=#465 id=465 data-nosnippet>465</a>    /// (#279, #353): `ascii.cell=6,8,12` (any `--style` key),
+<a href=#466 id=466 data-nosnippet>466</a>    /// `post.exposure=0.8,1.2` (a [post_process] field; split on `|` to sweep
+<a href=#467 id=467 data-nosnippet>467</a>    /// a vector), `look=ascii_noir,matrix`, or a Living Props knob,
+<a href=#468 id=468 data-nosnippet>468</a>    /// `wooze.glide=0,0.5,1` (#216: .amplitude, .step, .glide, .jitter and
+<a href=#469 id=469 data-nosnippet>469</a>    /// .preset; it sets the scene's global value, and zones still apply), or
+<a href=#470 id=470 data-nosnippet>470</a>    /// `living.echoes.spread=0,0.9,1.8` (#531: .count, .spread and .alpha,
+<a href=#471 id=471 data-nosnippet>471</a>    /// each column drawing what the scene would with that `[living] echoes`),
+<a href=#472 id=472 data-nosnippet>472</a>    /// or an entity's field, `island.terrain.grass.density=10,30,60` (#1699:
+<a href=#473 id=473 data-nosnippet>473</a>    /// `&lt;entity&gt;.&lt;component&gt;.&lt;field&gt;`, a world a column, so what the scene
+<a href=#474 id=474 data-nosnippet>474</a>    /// builds from it at load, a terrain's grass, differs too).
+<a href=#475 id=475 data-nosnippet>475</a>    /// --width/--height size each cell. Give it twice for a grid (#358):
+<a href=#476 id=476 data-nosnippet>476</a>    /// the first key across, the second down
+<a href=#477 id=477 data-nosnippet>477</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::sweep::parse_sweep, action = clap::ArgAction::Append,
+<a href=#478 id=478 data-nosnippet>478</a>          help_heading = SWEEP)]
+<a href=#479 id=479 data-nosnippet>479</a>    </span><span class="kw">pub </span>sweep: Vec&lt;<span class="kw">super</span>::sweep::Sweep&gt;,
+<a href=#480 id=480 data-nosnippet>480</a>
+<a href=#481 id=481 data-nosnippet>481</a>    <span class="doccomment">/// A sweep's cells at the final render's scale (#358): draw each at
+<a href=#482 id=482 data-nosnippet>482</a>    /// --width/--height (default 1920x1080) and keep this region pixel for
+<a href=#483 id=483 data-nosnippet>483</a>    /// pixel, X,Y,W,H. Point-sized styles (ASCII cells) then draw as many
+<a href=#484 id=484 data-nosnippet>484</a>    /// glyphs across it as the final render does there. In pixels, or with
+<a href=#485 id=485 data-nosnippet>485</a>    /// a decimal point as fractions of the frame (0.4,0.48,0.33,0.33), the
+<a href=#486 id=486 data-nosnippet>486</a>    /// same region at any size (#501). The sheet's header maps the region
+<a href=#487 id=487 data-nosnippet>487</a>    /// onto the whole frame
+<a href=#488 id=488 data-nosnippet>488</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::sweep::parse_crop, conflicts_with = <span class="string">"sweep_scale"</span>,
+<a href=#489 id=489 data-nosnippet>489</a>          help_heading = SWEEP)]
+<a href=#490 id=490 data-nosnippet>490</a>    </span><span class="kw">pub </span>sweep_crop: <span class="prelude-ty">Option</span>&lt;<span class="kw">super</span>::sweep::CellView&gt;,
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a>    <span class="doccomment">/// `full`: draw each sweep cell at --width/--height (default 1920x1080)
+<a href=#493 id=493 data-nosnippet>493</a>    /// and shrink it to 640 wide, so the whole frame is composed as the final
+<a href=#494 id=494 data-nosnippet>494</a>    /// render is (glyphs blur); `cell` (default): each cell a 640x360 frame
+<a href=#495 id=495 data-nosnippet>495</a>    </span><span class="attr">#[arg(long, value_parser = [<span class="string">"cell"</span>, <span class="string">"full"</span>]</span>)]
+<a href=#496 id=496 data-nosnippet>496</a>    <span class="kw">pub </span>sweep_scale: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#497 id=497 data-nosnippet>497</a>
+<a href=#498 id=498 data-nosnippet>498</a>    <span class="doccomment">/// Render the scene again under other flags, at the same camera, and
+<a href=#499 id=499 data-nosnippet>499</a>    /// write one labelled sheet to -o (#291): `"label: --flag value ..."`,
+<a href=#500 id=500 data-nosnippet>500</a>    /// repeatable. Each variant is this command line with its flags after
+<a href=#501 id=501 data-nosnippet>501</a>    /// it (a flag in both takes the variant's; --set and --style add), and
+<a href=#502 id=502 data-nosnippet>502</a>    /// its own frame is written beside the sheet as `&lt;out&gt;-&lt;label&gt;.png`. All
+<a href=#503 id=503 data-nosnippet>503</a>    /// in one process on one GPU device
+<a href=#504 id=504 data-nosnippet>504</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::variants::parse_variant,
+<a href=#505 id=505 data-nosnippet>505</a>          action = clap::ArgAction::Append, allow_hyphen_values = <span class="bool-val">true</span>,
+<a href=#506 id=506 data-nosnippet>506</a>          conflicts_with_all = [<span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>)]
+<a href=#507 id=507 data-nosnippet>507</a>    <span class="kw">pub </span>variant: Vec&lt;<span class="kw">super</span>::variants::Variant&gt;,
+<a href=#508 id=508 data-nosnippet>508</a>
+<a href=#509 id=509 data-nosnippet>509</a>    <span class="doccomment">/// A file of variants (#291): `[[variant]]` tables of `label` and
+<a href=#510 id=510 data-nosnippet>510</a>    /// `flags` (a line, or an array of words), with an optional `title` and
+<a href=#511 id=511 data-nosnippet>511</a>    /// `zoom = ["X0,Y0,X1,Y1@N"]`. Its variants come before any --variant
+<a href=#512 id=512 data-nosnippet>512</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE.toml"</span>, conflicts_with_all = [<span class="string">"frames"</span>, <span class="string">"mesh"</span>]</span>,
+<a href=#513 id=513 data-nosnippet>513</a>          help_heading = SWEEP)]
+<a href=#514 id=514 data-nosnippet>514</a>    <span class="kw">pub </span>variants: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#515 id=515 data-nosnippet>515</a>
+<a href=#516 id=516 data-nosnippet>516</a>    <span class="doccomment">/// With --variant(s): also crop this region of every variant's frame,
+<a href=#517 id=517 data-nosnippet>517</a>    /// X0,Y0,X1,Y1 in its pixels, drawn N times larger with nearest
+<a href=#518 id=518 data-nosnippet>518</a>    /// neighbour (`@N`; default as large as fits 640 across). Writes
+<a href=#519 id=519 data-nosnippet>519</a>    /// `&lt;out&gt;-zoom.png` (labelled) and `&lt;out&gt;-&lt;label&gt;-zoom.png` a variant,
+<a href=#520 id=520 data-nosnippet>520</a>    /// and outlines the region on the main sheet. Repeatable
+<a href=#521 id=521 data-nosnippet>521</a>    </span><span class="attr">#[arg(long, value_parser = <span class="kw">super</span>::variants::parse_zoom, action = clap::ArgAction::Append,
+<a href=#522 id=522 data-nosnippet>522</a>          help_heading = SWEEP)]
+<a href=#523 id=523 data-nosnippet>523</a>    </span><span class="kw">pub </span>zoom: Vec&lt;<span class="kw">super</span>::variants::Zoom&gt;,
+<a href=#524 id=524 data-nosnippet>524</a>}
+<a href=#525 id=525 data-nosnippet>525</a>
+<a href=#526 id=526 data-nosnippet>526</a><span class="doccomment">/// What a render measures and reports.
+<a href=#527 id=527 data-nosnippet>527</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#528 id=528 data-nosnippet>528</a>#[command(next_help_heading = MEASURE)]
+<a href=#529 id=529 data-nosnippet>529</a></span><span class="kw">pub struct </span>MeasureArgs {
+<a href=#530 id=530 data-nosnippet>530</a>    <span class="doccomment">/// Write the frame's (or each --sweep column's) measures as JSON
+<a href=#531 id=531 data-nosnippet>531</a>    /// (#357): mean luminance, near-black / near-white shares, edge
+<a href=#532 id=532 data-nosnippet>532</a>    /// density, the ASCII grid's ramp-step histogram when it drew, and the
+<a href=#533 id=533 data-nosnippet>533</a>    /// distance to --reference. Measured from the sheet's own pixels.
+<a href=#534 id=534 data-nosnippet>534</a>    /// `--report json` instead prints what each living prop was doing when
+<a href=#535 id=535 data-nosnippet>535</a>    /// it was captured (#216: lineage seed, pose indices, the wooze values
+<a href=#536 id=536 data-nosnippet>536</a>    /// it read, every species value and its layer) as one JSON object on
+<a href=#537 id=537 data-nosnippet>537</a>    /// stdout, with the human lines moved to stderr
+<a href=#538 id=538 data-nosnippet>538</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE.json|json"</span>)]
+<a href=#539 id=539 data-nosnippet>539</a>    </span><span class="kw">pub </span>report: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#540 id=540 data-nosnippet>540</a>
+<a href=#541 id=541 data-nosnippet>541</a>    <span class="doccomment">/// A target image: each frame or column gets its distance to it (the
+<a href=#542 id=542 data-nosnippet>542</a>    /// metric `flint gen --ai-refine` uses, a score out of 100, lower is
+<a href=#543 id=543 data-nosnippet>543</a>    /// closer), printed, labelled on a sweep sheet and in --report
+<a href=#544 id=544 data-nosnippet>544</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"PNG"</span>)]
+<a href=#545 id=545 data-nosnippet>545</a>    </span><span class="kw">pub </span>reference: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#546 id=546 data-nosnippet>546</a>
+<a href=#547 id=547 data-nosnippet>547</a>    <span class="doccomment">/// The reference's glyph grid, as `--ascii-text` wrote it (#495). With
+<a href=#548 id=548 data-nosnippet>548</a>    /// it, a frame the ASCII style drew is scored by its glyphs (mean
+<a href=#549 id=549 data-nosnippet>549</a>    /// colour, glyph coverage, glyph layout) instead of its pixels, so a
+<a href=#550 id=550 data-nosnippet>550</a>    /// halo that smears ink into the ground isn't read as the letters
+<a href=#551 id=551 data-nosnippet>551</a>    /// changing. `--reference x.png --ascii-text x.txt` on the reference's
+<a href=#552 id=552 data-nosnippet>552</a>    /// own render writes both
+<a href=#553 id=553 data-nosnippet>553</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"TXT"</span>, requires = <span class="string">"reference"</span>)]
+<a href=#554 id=554 data-nosnippet>554</a>    </span><span class="kw">pub </span>reference_text: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#555 id=555 data-nosnippet>555</a>
+<a href=#556 id=556 data-nosnippet>556</a>    <span class="doccomment">/// Render this many frames with GPU timing on and print each pass's
+<a href=#557 id=557 data-nosnippet>557</a>    /// min, p50, p90 and max GPU time over them, the first tenth (at most
+<a href=#558 id=558 data-nosnippet>558</a>    /// 30) dropped as warm-up, before writing the image (#292)
+<a href=#559 id=559 data-nosnippet>559</a>    </span><span class="attr">#[arg(long)]
+<a href=#560 id=560 data-nosnippet>560</a>    </span><span class="kw">pub </span>gpu_time: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#561 id=561 data-nosnippet>561</a>
+<a href=#562 id=562 data-nosnippet>562</a>    <span class="doccomment">/// With --gpu-time: also write the timing as JSON to this file, every
+<a href=#563 id=563 data-nosnippet>563</a>    /// kept frame's raw time per pass included
+<a href=#564 id=564 data-nosnippet>564</a>    </span><span class="attr">#[arg(long, requires = <span class="string">"gpu_time"</span>)]
+<a href=#565 id=565 data-nosnippet>565</a>    </span><span class="kw">pub </span>gpu_time_json: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#566 id=566 data-nosnippet>566</a>
+<a href=#567 id=567 data-nosnippet>567</a>    <span class="doccomment">/// Write the rendered frame's description as JSON to this file
+<a href=#568 id=568 data-nosnippet>568</a>    /// (#1084, ADR 0126): every pass in the order drawn, with the targets
+<a href=#569 id=569 data-nosnippet>569</a>    /// it read and wrote, its draws by entity, what a cull set aside and
+<a href=#570 id=570 data-nosnippet>570</a>    /// why, why a pass was skipped, and its GPU time in that frame; then
+<a href=#571 id=571 data-nosnippet>571</a>    /// the frame's settings, targets, lights and stats. Of a span, the
+<a href=#572 id=572 data-nosnippet>572</a>    /// last frame; not with a sweep or a sequence
+<a href=#573 id=573 data-nosnippet>573</a>    </span><span class="attr">#[arg(long)]
+<a href=#574 id=574 data-nosnippet>574</a>    </span><span class="kw">pub </span>frame_dump: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#575 id=575 data-nosnippet>575</a>
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="doccomment">/// Capture the rendered frame into this folder (#1085, ADR 0126): its
+<a href=#577 id=577 data-nosnippet>577</a>    /// description as `manifest.json` (written last) and, under
+<a href=#578 id=578 data-nosnippet>578</a>    /// `targets/`, every target each pass wrote, as that pass left it:
+<a href=#579 id=579 data-nosnippet>579</a>    /// 8-bit as PNG, float as OpenEXR half, depth as OpenEXR f32 (`.flintframe`
+<a href=#580 id=580 data-nosnippet>580</a>    /// by convention). The last image is the render's output byte for byte.
+<a href=#581 id=581 data-nosnippet>581</a>    /// Of a span, the last frame; not with a sweep or a sequence
+<a href=#582 id=582 data-nosnippet>582</a>    </span><span class="attr">#[arg(long)]
+<a href=#583 id=583 data-nosnippet>583</a>    </span><span class="kw">pub </span>frame_capture: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#584 id=584 data-nosnippet>584</a>
+<a href=#585 id=585 data-nosnippet>585</a>    <span class="doccomment">/// Time the load (#1092): the scene read, the GPU device, the
+<a href=#586 id=586 data-nosnippet>586</a>    /// renderer, every model, texture, pipeline and script, up to the first
+<a href=#587 id=587 data-nosnippet>587</a>    /// capture. Prints a table of each stage's ms, share and count and the
+<a href=#588 id=588 data-nosnippet>588</a>    /// five slowest assets by name; `--report json` carries it as `load`
+<a href=#589 id=589 data-nosnippet>589</a>    </span><span class="attr">#[arg(long)]
+<a href=#590 id=590 data-nosnippet>590</a>    </span><span class="kw">pub </span>load_report: bool,
+<a href=#591 id=591 data-nosnippet>591</a>
+<a href=#592 id=592 data-nosnippet>592</a>    <span class="doccomment">/// `--skip-pass LABEL` and `--repeat-pass LABEL:N` (#1317): draw a
+<a href=#593 id=593 data-nosnippet>593</a>    /// part of the frame not at all, or N times, by its `--gpu-time` name,
+<a href=#594 id=594 data-nosnippet>594</a>    /// so its cost shows on a GPU whose timestamps can't be read; with
+<a href=#595 id=595 data-nosnippet>595</a>    /// `--gpu-time`, a repeated part's row grows N-fold
+<a href=#596 id=596 data-nosnippet>596</a>    </span><span class="attr">#[command(flatten)]
+<a href=#597 id=597 data-nosnippet>597</a>    </span><span class="kw">pub </span>pass_knobs: flint_player::PassKnobArgs,
+<a href=#598 id=598 data-nosnippet>598</a>}
 <a href=#599 id=599 data-nosnippet>599</a>
-<a href=#600 id=600 data-nosnippet>600</a>    <span class="doccomment">/// Most refine rounds
-<a href=#601 id=601 data-nosnippet>601</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">4</span>)]
-<a href=#602 id=602 data-nosnippet>602</a>    </span><span class="kw">pub </span>refine_rounds: u32,
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a>    <span class="doccomment">/// Candidates rendered a round
-<a href=#605 id=605 data-nosnippet>605</a>    </span><span class="attr">#[arg(long, default_value_t = <span class="number">4</span>)]
-<a href=#606 id=606 data-nosnippet>606</a>    </span><span class="kw">pub </span>refine_candidates: usize,
-<a href=#607 id=607 data-nosnippet>607</a>
-<a href=#608 id=608 data-nosnippet>608</a>    <span class="doccomment">/// Where the refined look goes [default: &lt;look&gt;_refined.look.toml
-<a href=#609 id=609 data-nosnippet>609</a>    /// beside -o]; its log is the same path with .json
-<a href=#610 id=610 data-nosnippet>610</a>    </span><span class="attr">#[arg(long, value_name = <span class="string">"FILE.look.toml"</span>)]
-<a href=#611 id=611 data-nosnippet>611</a>    </span><span class="kw">pub </span>refine_out: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#612 id=612 data-nosnippet>612</a>
-<a href=#613 id=613 data-nosnippet>613</a>    <span class="doccomment">/// Who proposes refine edits: `anthropic` (Claude; ANTHROPIC_API_KEY)
-<a href=#614 id=614 data-nosnippet>614</a>    /// or `mock` (free, offline: walks the look's tune sweeps)
-<a href=#615 id=615 data-nosnippet>615</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"anthropic"</span>)]
-<a href=#616 id=616 data-nosnippet>616</a>    </span><span class="kw">pub </span>ai_provider: String,
-<a href=#617 id=617 data-nosnippet>617</a>
-<a href=#618 id=618 data-nosnippet>618</a>    <span class="doccomment">/// The Claude model for --ai-refine
-<a href=#619 id=619 data-nosnippet>619</a>    </span><span class="attr">#[arg(long)]
-<a href=#620 id=620 data-nosnippet>620</a>    </span><span class="kw">pub </span>ai_model: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#621 id=621 data-nosnippet>621</a>
-<a href=#622 id=622 data-nosnippet>622</a>    <span class="doccomment">/// Refuse any call that could take the run's spend past this (USD)
-<a href=#623 id=623 data-nosnippet>623</a>    </span><span class="attr">#[arg(long)]
-<a href=#624 id=624 data-nosnippet>624</a>    </span><span class="kw">pub </span>max_cost: <span class="prelude-ty">Option</span>&lt;f64&gt;,
-<a href=#625 id=625 data-nosnippet>625</a>}
-<a href=#626 id=626 data-nosnippet>626</a>
-<a href=#627 id=627 data-nosnippet>627</a><span class="doccomment">/// Debug views, the lists, the GPU and the schemas.
-<a href=#628 id=628 data-nosnippet>628</a></span><span class="attr">#[derive(clap::Args)]
-<a href=#629 id=629 data-nosnippet>629</a>#[command(next_help_heading = DEBUG_LISTS)]
-<a href=#630 id=630 data-nosnippet>630</a></span><span class="kw">pub struct </span>DebugArgs {
-<a href=#631 id=631 data-nosnippet>631</a>    <span class="doccomment">/// Debug visualization mode: wireframe, wireframe-overlay, normals,
-<a href=#632 id=632 data-nosnippet>632</a>    /// depth, uv, unlit, metalrough, style, edges
-<a href=#633 id=633 data-nosnippet>633</a>    </span><span class="attr">#[arg(long, value_parser = parse_debug_mode)]
-<a href=#634 id=634 data-nosnippet>634</a>    </span><span class="kw">pub </span>debug_mode: <span class="prelude-ty">Option</span>&lt;DebugMode&gt;,
-<a href=#635 id=635 data-nosnippet>635</a>
-<a href=#636 id=636 data-nosnippet>636</a>    <span class="doccomment">/// Enable wireframe overlay on solid geometry
-<a href=#637 id=637 data-nosnippet>637</a>    </span><span class="attr">#[arg(long)]
-<a href=#638 id=638 data-nosnippet>638</a>    </span><span class="kw">pub </span>wireframe_overlay: bool,
-<a href=#639 id=639 data-nosnippet>639</a>
-<a href=#640 id=640 data-nosnippet>640</a>    <span class="doccomment">/// Show face-normal direction arrows
-<a href=#641 id=641 data-nosnippet>641</a>    </span><span class="attr">#[arg(long)]
-<a href=#642 id=642 data-nosnippet>642</a>    </span><span class="kw">pub </span>show_normals: bool,
-<a href=#643 id=643 data-nosnippet>643</a>
-<a href=#644 id=644 data-nosnippet>644</a>    <span class="doccomment">/// List every registered style (#303): its stage, where a scene sets
-<a href=#645 id=645 data-nosnippet>645</a>    /// it, and each parameter's default and range, then exit. With a
-<a href=#646 id=646 data-nosnippet>646</a>    /// scene, the user styles in its `styles/` folder are listed too
-<a href=#647 id=647 data-nosnippet>647</a>    </span><span class="attr">#[arg(long)]
-<a href=#648 id=648 data-nosnippet>648</a>    </span><span class="kw">pub </span>list_styles: bool,
-<a href=#649 id=649 data-nosnippet>649</a>
-<a href=#650 id=650 data-nosnippet>650</a>    <span class="doccomment">/// List every built-in post effect (#741): each `[post_process]` key
-<a href=#651 id=651 data-nosnippet>651</a>    /// with its kind, default, the range its effect is tuned for and its
-<a href=#652 id=652 data-nosnippet>652</a>    /// help, by effect, then exit. Each is a `--set post.&lt;key&gt;=v`
-<a href=#653 id=653 data-nosnippet>653</a>    </span><span class="attr">#[arg(long, conflicts_with = <span class="string">"list_styles"</span>)]
-<a href=#654 id=654 data-nosnippet>654</a>    </span><span class="kw">pub </span>list_effects: bool,
-<a href=#655 id=655 data-nosnippet>655</a>
-<a href=#656 id=656 data-nosnippet>656</a>    <span class="doccomment">/// GPU adapter to use (case-insensitive substring of the adapter name,
-<a href=#657 id=657 data-nosnippet>657</a>    /// e.g. "NVIDIA"). Overrides WGPU_ADAPTER_NAME; default prefers the
-<a href=#658 id=658 data-nosnippet>658</a>    /// high-performance adapter. Use --list-gpus to see names.
-<a href=#659 id=659 data-nosnippet>659</a>    </span><span class="attr">#[arg(long)]
-<a href=#660 id=660 data-nosnippet>660</a>    </span><span class="kw">pub </span>gpu: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#661 id=661 data-nosnippet>661</a>
-<a href=#662 id=662 data-nosnippet>662</a>    <span class="doccomment">/// List available GPU adapters and exit
-<a href=#663 id=663 data-nosnippet>663</a>    </span><span class="attr">#[arg(long)]
-<a href=#664 id=664 data-nosnippet>664</a>    </span><span class="kw">pub </span>list_gpus: bool,
-<a href=#665 id=665 data-nosnippet>665</a>
-<a href=#666 id=666 data-nosnippet>666</a>    <span class="doccomment">/// Schema directories, later ones overriding earlier (repeatable).
-<a href=#667 id=667 data-nosnippet>667</a>    /// Without it: the project's flint.toml `schemas`, else schemas/ in the
-<a href=#668 id=668 data-nosnippet>668</a>    /// working directory, beside the scene and one level up
-<a href=#669 id=669 data-nosnippet>669</a>    </span><span class="attr">#[arg(long, action = clap::ArgAction::Append)]
-<a href=#670 id=670 data-nosnippet>670</a>    </span><span class="kw">pub </span>schemas: Vec&lt;String&gt;,
-<a href=#671 id=671 data-nosnippet>671</a>}
-<a href=#672 id=672 data-nosnippet>672</a>
-<a href=#673 id=673 data-nosnippet>673</a><span class="kw">fn </span>parse_frame_step(text: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64, String&gt; {
-<a href=#674 id=674 data-nosnippet>674</a>    <span class="kw">match </span>text.parse::&lt;f64&gt;() {
-<a href=#675 id=675 data-nosnippet>675</a>        <span class="prelude-val">Ok</span>(step) <span class="kw">if </span>step.is_finite() &amp;&amp; step &gt; <span class="number">0.0 </span>=&gt; <span class="prelude-val">Ok</span>(step),
-<a href=#676 id=676 data-nosnippet>676</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
-<a href=#677 id=677 data-nosnippet>677</a>            <span class="string">"'{text}' isn't a frame step: it's seconds, more than 0"
-<a href=#678 id=678 data-nosnippet>678</a>        </span>)),
-<a href=#679 id=679 data-nosnippet>679</a>    }
-<a href=#680 id=680 data-nosnippet>680</a>}
+<a href=#600 id=600 data-nosnippet>600</a><span class="doccomment">/// Debug views, the lists, the GPU and the schemas.
+<a href=#601 id=601 data-nosnippet>601</a></span><span class="attr">#[derive(clap::Args)]
+<a href=#602 id=602 data-nosnippet>602</a>#[command(next_help_heading = DEBUG_LISTS)]
+<a href=#603 id=603 data-nosnippet>603</a></span><span class="kw">pub struct </span>DebugArgs {
+<a href=#604 id=604 data-nosnippet>604</a>    <span class="doccomment">/// Debug visualization mode: wireframe, wireframe-overlay, normals,
+<a href=#605 id=605 data-nosnippet>605</a>    /// depth, uv, unlit, metalrough, style, edges; or a package's view drawn
+<a href=#606 id=606 data-nosnippet>606</a>    /// as lines over the picture (physics: every collider, joint and
+<a href=#607 id=607 data-nosnippet>607</a>    /// contact, made from the scene as authored)
+<a href=#608 id=608 data-nosnippet>608</a>    </span><span class="attr">#[arg(long, value_parser = parse_debug_mode)]
+<a href=#609 id=609 data-nosnippet>609</a>    </span><span class="kw">pub </span>debug_mode: <span class="prelude-ty">Option</span>&lt;flint_package::debug_view::DebugChoice&gt;,
+<a href=#610 id=610 data-nosnippet>610</a>
+<a href=#611 id=611 data-nosnippet>611</a>    <span class="doccomment">/// Enable wireframe overlay on solid geometry
+<a href=#612 id=612 data-nosnippet>612</a>    </span><span class="attr">#[arg(long)]
+<a href=#613 id=613 data-nosnippet>613</a>    </span><span class="kw">pub </span>wireframe_overlay: bool,
+<a href=#614 id=614 data-nosnippet>614</a>
+<a href=#615 id=615 data-nosnippet>615</a>    <span class="doccomment">/// Show face-normal direction arrows
+<a href=#616 id=616 data-nosnippet>616</a>    </span><span class="attr">#[arg(long)]
+<a href=#617 id=617 data-nosnippet>617</a>    </span><span class="kw">pub </span>show_normals: bool,
+<a href=#618 id=618 data-nosnippet>618</a>
+<a href=#619 id=619 data-nosnippet>619</a>    <span class="doccomment">/// List every registered style (#303): its stage, where a scene sets
+<a href=#620 id=620 data-nosnippet>620</a>    /// it, and each parameter's default and range, then exit. With a
+<a href=#621 id=621 data-nosnippet>621</a>    /// scene, the user styles in its `styles/` folder are listed too
+<a href=#622 id=622 data-nosnippet>622</a>    </span><span class="attr">#[arg(long)]
+<a href=#623 id=623 data-nosnippet>623</a>    </span><span class="kw">pub </span>list_styles: bool,
+<a href=#624 id=624 data-nosnippet>624</a>
+<a href=#625 id=625 data-nosnippet>625</a>    <span class="doccomment">/// List every built-in post effect (#741): each `[post_process]` key
+<a href=#626 id=626 data-nosnippet>626</a>    /// with its kind, default, the range its effect is tuned for and its
+<a href=#627 id=627 data-nosnippet>627</a>    /// help, by effect, then exit. Each is a `--set post.&lt;key&gt;=v`
+<a href=#628 id=628 data-nosnippet>628</a>    </span><span class="attr">#[arg(long, conflicts_with = <span class="string">"list_styles"</span>)]
+<a href=#629 id=629 data-nosnippet>629</a>    </span><span class="kw">pub </span>list_effects: bool,
+<a href=#630 id=630 data-nosnippet>630</a>
+<a href=#631 id=631 data-nosnippet>631</a>    <span class="doccomment">/// GPU adapter to use (case-insensitive substring of the adapter name,
+<a href=#632 id=632 data-nosnippet>632</a>    /// e.g. "NVIDIA"). Overrides WGPU_ADAPTER_NAME; default prefers the
+<a href=#633 id=633 data-nosnippet>633</a>    /// high-performance adapter. Use --list-gpus to see names.
+<a href=#634 id=634 data-nosnippet>634</a>    </span><span class="attr">#[arg(long)]
+<a href=#635 id=635 data-nosnippet>635</a>    </span><span class="kw">pub </span>gpu: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#636 id=636 data-nosnippet>636</a>
+<a href=#637 id=637 data-nosnippet>637</a>    <span class="doccomment">/// List available GPU adapters and exit
+<a href=#638 id=638 data-nosnippet>638</a>    </span><span class="attr">#[arg(long)]
+<a href=#639 id=639 data-nosnippet>639</a>    </span><span class="kw">pub </span>list_gpus: bool,
+<a href=#640 id=640 data-nosnippet>640</a>
+<a href=#641 id=641 data-nosnippet>641</a>    <span class="doccomment">/// Schema directories, later ones overriding earlier (repeatable).
+<a href=#642 id=642 data-nosnippet>642</a>    /// Without it: the project's flint.toml `schemas`, else schemas/ in the
+<a href=#643 id=643 data-nosnippet>643</a>    /// working directory, beside the scene and one level up
+<a href=#644 id=644 data-nosnippet>644</a>    </span><span class="attr">#[arg(long, action = clap::ArgAction::Append)]
+<a href=#645 id=645 data-nosnippet>645</a>    </span><span class="kw">pub </span>schemas: Vec&lt;String&gt;,
+<a href=#646 id=646 data-nosnippet>646</a>}
+<a href=#647 id=647 data-nosnippet>647</a>
+<a href=#648 id=648 data-nosnippet>648</a><span class="kw">fn </span>parse_frame_step(text: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Result</span>&lt;f64, String&gt; {
+<a href=#649 id=649 data-nosnippet>649</a>    <span class="kw">match </span>text.parse::&lt;f64&gt;() {
+<a href=#650 id=650 data-nosnippet>650</a>        <span class="prelude-val">Ok</span>(step) <span class="kw">if </span>step.is_finite() &amp;&amp; step &gt; <span class="number">0.0 </span>=&gt; <span class="prelude-val">Ok</span>(step),
+<a href=#651 id=651 data-nosnippet>651</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(
+<a href=#652 id=652 data-nosnippet>652</a>            <span class="string">"'{text}' isn't a frame step: it's seconds, more than 0"
+<a href=#653 id=653 data-nosnippet>653</a>        </span>)),
+<a href=#654 id=654 data-nosnippet>654</a>    }
+<a href=#655 id=655 data-nosnippet>655</a>}
 </code></pre></div></section></main></body></html>

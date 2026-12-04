@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["TERRAIN_GENERATOR","TERRAIN_SUFFIX"],"fn":["check_terrain_toml","from_terrain_toml","is_terrain_spec","param_schema","terrain_spec"],"struct":["TerrainGenerator"]};
+window.SIDEBAR_ITEMS = {"constant":["TERRAIN_GENERATOR","TERRAIN_SUFFIX"],"fn":["check_terrain_toml","from_terrain_toml","is_terrain_spec","param_schema","terrain_spec","uncovered_of"],"struct":["TerrainGenerator","Uncovered"]};

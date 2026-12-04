@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="`flint render --look &#60;x&#62; --reference ref.png --ai-refine` (#357): a measured refine loop for looks, the way `flint gen --ai-refine` refines a procgen spec (#183). The ai package’s since #1572: its flags (`RefineArgs`) go in the slot the kernel’s `render` declares, and the render runs it through the `LookRefines` point this package registers, lending a `RefineHost` that draws and measures."><title>flint_asset_gen::cli::look_refine - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_asset_gen" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module look_refine</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../flint_asset_gen/index.html">flint_<wbr>asset_<wbr>gen</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module look_<wbr>refine</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In flint_<wbr>asset_<wbr>gen::<wbr>cli</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">flint_asset_gen</a>::<wbr><a href="../index.html">cli</a></div><h1>Module <span>look_<wbr>refine</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/flint_asset_gen/cli/look_refine.rs.html#1-897">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p><code>flint render --look &lt;x&gt; --reference ref.png --ai-refine</code> (#357): a
+measured refine loop for looks, the way <code>flint gen --ai-refine</code> refines
+a procgen spec (#183). The ai package’s since #1572: its flags
+(<a href="struct.RefineArgs.html" title="struct flint_asset_gen::cli::look_refine::RefineArgs"><code>RefineArgs</code></a>) go in the slot the kernel’s <code>render</code> declares, and the
+render runs it through the <a href="../../../flint_package/cli/look/struct.LookRefines.html" title="struct flint_package::cli::look::LookRefines"><code>LookRefines</code></a> point this package registers,
+lending a <a href="../../../flint_package/cli/look/trait.RefineHost.html" title="trait flint_package::cli::look::RefineHost"><code>RefineHost</code></a> that draws and measures.</p>
+<p>Each round an agent sees the reference, the look’s current render, its
+<code>[post_process]</code> block, the keys it may change (with their ranges) and
+every edit tried so far with the distance it scored. It proposes a few
+candidate edits in <code>--sweep</code> key syntax (<code>ascii.brightness=0.25</code>,
+<code>post.exposure=1.3</code>). Each candidate is drawn and measured against the
+reference by the host (#183’s metric, or with the reference’s glyph
+grid, #495’s, which reads an ASCII frame as letters of some ink rather
+than as pixel texture); the best one is kept if it moves the distance
+down, and the loop stops when no candidate does, or after
+<code>--refine-rounds</code>. What’s kept is written as a new <code>.look.toml</code>, the run
+as a JSON log beside it, and the rounds as a contact sheet (reference,
+start, each kept round).</p>
+<p>Agents: <code>anthropic</code> asks Claude, every call through a <a href="../../../flint_ai_core/cost/struct.CostMeter.html" title="struct flint_ai_core::cost::CostMeter"><code>CostMeter</code></a>
+(priced, ledgered in <code>.flint/procgen_costs.json</code>, refused before sending
+past <code>--max-cost</code>). <code>mock</code> is free and offline: it walks the look’s own
+<code>tune</code> sweeps, one untried value at a time, so the loop is a measured
+coordinate search, the same loop with a simpler proposer.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Ask.html" title="struct flint_asset_gen::cli::look_refine::Ask">Ask</a></dt><dd>What an agent is shown each round.</dd><dt><a class="struct" href="struct.Candidate.html" title="struct flint_asset_gen::cli::look_refine::Candidate">Candidate</a></dt><dd>A set of edits tried together.</dd><dt><a class="struct" href="struct.ClaudeLooks.html" title="struct flint_asset_gen::cli::look_refine::ClaudeLooks">Claude<wbr>Looks</a></dt><dd>Asks Claude, through the meter.</dd><dt><a class="struct" href="struct.Edit.html" title="struct flint_asset_gen::cli::look_refine::Edit">Edit</a></dt><dd>One change to a look: a <code>--sweep</code> key and one value.</dd><dt><a class="struct" href="struct.Options.html" title="struct flint_asset_gen::cli::look_refine::Options">Options</a></dt><dd>What the run is asked to do: how long it may go on. The look and the
+reference are the host’s.</dd><dt><a class="struct" href="struct.RefineArgs.html" title="struct flint_asset_gen::cli::look_refine::RefineArgs">Refine<wbr>Args</a></dt><dd><code>--ai-refine</code>: a look refined toward a reference. Added to the kernel’s
+<code>render</code> at its slot (<code>RenderFlags</code>), so <code>flint render --help</code> lists
+them under the heading they have always had.</dd><dt><a class="struct" href="struct.RefineLog.html" title="struct flint_asset_gen::cli::look_refine::RefineLog">Refine<wbr>Log</a></dt><dd>The run, as logged.</dd><dt><a class="struct" href="struct.Tried.html" title="struct flint_asset_gen::cli::look_refine::Tried">Tried</a></dt><dd>A candidate after it was rendered (or refused).</dd><dt><a class="struct" href="struct.TuneWalker.html" title="struct flint_asset_gen::cli::look_refine::TuneWalker">Tune<wbr>Walker</a></dt><dd>Walks the look’s <code>tune</code> sweeps: each round, the next untried value of
+each tune key in turn, so a round tries several keys. Free, offline,
+deterministic.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.MIN_GAIN.html" title="constant flint_asset_gen::cli::look_refine::MIN_GAIN">MIN_<wbr>GAIN</a></dt><dd>A distance must fall by more than this (score points out of 100) for a
+round to count as a step: below it is render noise and rounding.</dd><dt><a class="constant" href="constant.PATIENCE.html" title="constant flint_asset_gen::cli::look_refine::PATIENCE">PATIENCE</a></dt><dd>Rounds in a row without a gain before the loop stops.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.LookAgent.html" title="trait flint_asset_gen::cli::look_refine::LookAgent">Look<wbr>Agent</a></dt><dd>Something that proposes edits.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.build_agent.html" title="fn flint_asset_gen::cli::look_refine::build_agent">build_<wbr>agent</a></dt><dd>The agent for <code>provider</code>, and the meter its calls go through.</dd><dt><a class="fn" href="fn.default_out.html" title="fn flint_asset_gen::cli::look_refine::default_out">default_<wbr>out</a></dt><dd>Where the refined look goes by default: beside the sheet, named for it.</dd><dt><a class="fn" href="fn.flags.html" title="fn flint_asset_gen::cli::look_refine::flags">flags</a></dt><dd>The group on <code>render</code>, as the package’s extension returns it.</dd><dt><a class="fn" href="fn.key_catalogue.html" title="fn flint_asset_gen::cli::look_refine::key_catalogue">key_<wbr>catalogue</a></dt><dd>The keys an agent may change: every param and option of each style the
+block names, then the [post_process] fields.</dd><dt><a class="fn" href="fn.parse_candidates.html" title="fn flint_asset_gen::cli::look_refine::parse_candidates">parse_<wbr>candidates</a></dt><dd>The candidates in a reply. A malformed entry is skipped, not fatal: the
+rest are still worth rendering.</dd><dt><a class="fn" href="fn.point.html" title="fn flint_asset_gen::cli::look_refine::point">point</a></dt><dd>The point this package registers: <code>render --ai-refine</code>.</dd><dt><a class="fn" href="fn.refine_look.html" title="fn flint_asset_gen::cli::look_refine::refine_look">refine_<wbr>look</a></dt><dd><code>--ai-refine</code> (#357): run the loop, then write the refined look, its log
+and the sheet of rounds.</dd><dt><a class="fn" href="fn.refined_look_toml.html" title="fn flint_asset_gen::cli::look_refine::refined_look_toml">refined_<wbr>look_<wbr>toml</a></dt><dd>The refined look as a <code>.look.toml</code>: the original’s description, tune
+and notes, a line saying what the refine did, and the kept block.</dd><dt><a class="fn" href="fn.run.html" title="fn flint_asset_gen::cli::look_refine::run">run</a></dt><dd>Run the loop over what <code>host</code> lends: its look toward its reference,
+each candidate drawn and scored by it. <code>meter</code> is read for the log.</dd></dl></section></div></main></body></html>

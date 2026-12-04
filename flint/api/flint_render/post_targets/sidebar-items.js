@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["StageTarget"],"mod":["input_id"],"struct":["HdrStage","PostInput","PostTexture","StageTargets","TargetEntry","TargetSummary"]};

@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The render-feature seam (ADR 0141, #1736): what a package’s render half implements to draw in the renderer’s frame without the renderer naming it."><title>flint_render::feature - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_render" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module feature</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module feature</a></h2><h3><a href="#modules">Module Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#traits" title="Traits">Traits</a></li><li><a href="#functions" title="Functions">Functions</a></li><li><a href="#types" title="Type Aliases">Type Aliases</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>render</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a></div><h1>Module <span>feature</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/feature.rs.html#1-1573">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The render-feature seam (ADR 0141, #1736): what a package’s render half
+implements to draw in the renderer’s frame without the renderer naming it.</p>
+<p>A feature is a <a href="trait.RenderFeature.html" title="trait flint_render::feature::RenderFeature"><code>RenderFeature</code></a>. A package registers a <strong>maker</strong> for one
+(<code>flint_package::render::RenderFeatures</code>, on the player’s <code>Registry</code> and
+the CLI’s <code>Points</code>), and each host hands the renderer the made features
+in the launcher’s package order through
+<a href="../struct.RendererConfig.html#structfield.features" title="field flint_render::RendererConfig::features"><code>RendererConfig::features</code></a>, before its
+first pipeline is built. A host reaches one by type with
+<a href="../struct.SceneRenderer.html#method.feature" title="method flint_render::SceneRenderer::feature"><code>SceneRenderer::feature</code></a> /
+<a href="../struct.SceneRenderer.html#method.feature_mut" title="method flint_render::SceneRenderer::feature_mut"><code>feature_mut</code></a>; no host and no kernel
+crate names the type.</p>
+<p>What a feature brings, and where the core asks for it:</p>
+<div><table><thead><tr><th>Point</th><th>What</th><th>Asked</th></tr></thead><tbody>
+<tr><td><a href="struct.KindAnswers.html" title="struct flint_render::feature::KindAnswers"><code>KindAnswers</code></a></td><td>its draw kinds, each a table of answers every pass reads</td><td>once, at the renderer’s build</td></tr>
+<tr><td><a href="struct.PlaceAt.html" title="struct flint_render::feature::PlaceAt"><code>PlaceAt</code></a></td><td>where in the frame it records, a closed list (<a href="enum.Place.html" title="enum flint_render::feature::Place"><code>Place</code></a>)</td><td>once</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.build_pipelines" title="method flint_render::feature::RenderFeature::build_pipelines"><code>build_pipelines</code></a></td><td>every pipeline it bakes the sample count into</td><td><code>ScenePipelines::build</code>: at the build and every <code>set_msaa</code></td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.bind_scene" title="method flint_render::feature::RenderFeature::bind_scene"><code>bind_scene</code></a></td><td>a scene’s load</td><td><code>SceneRenderer::bind_scene</code></td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.prepare" title="method flint_render::feature::RenderFeature::prepare"><code>prepare</code></a></td><td>the frame’s input (<a href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs"><code>FeatureInputs</code></a>) and the world, into its draw items; it may ask for the refraction grab (<a href="struct.PrepareCx.html#method.ask_grab" title="method flint_render::feature::PrepareCx::ask_grab"><code>PrepareCx::ask_grab</code></a>)</td><td><code>SceneRenderer::prepare</code></td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.camera" title="method flint_render::feature::RenderFeature::camera"><code>camera</code></a></td><td>a camera’s uniforms</td><td>each <code>encode_to</code> (each comic panel)</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.encode" title="method flint_render::feature::RenderFeature::encode"><code>encode</code></a> / <a href="trait.RenderFeature.html#tymethod.draw" title="method flint_render::feature::RenderFeature::draw"><code>draw</code></a></td><td>its places, on the frame’s encoder or inside a pass (<a href="trait.RenderFeature.html#tymethod.draws_at" title="method flint_render::feature::RenderFeature::draws_at"><code>draws_at</code></a> says whether an in-pass one draws this frame)</td><td>at the place</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.records" title="method flint_render::feature::RenderFeature::records"><code>records</code></a> / <a href="trait.RenderFeature.html#tymethod.casts_into" title="method flint_render::feature::RenderFeature::casts_into"><code>casts_into</code></a> / <a href="trait.RenderFeature.html#tymethod.listed" title="method flint_render::feature::RenderFeature::listed"><code>listed</code></a></td><td>whether a place records this frame (and why not), the shadow layers its <code>InShadows</code> draw reaches, the draws a scene place lists (#1742)</td><td>before the place; the description, a replay’s draw limit, the draw timer, the stats</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.targets" title="method flint_render::feature::RenderFeature::targets"><code>targets</code></a></td><td>the textures it writes, by id, for a frame’s description and its capture (#1741)</td><td>a described or captured frame</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.draw_items" title="method flint_render::feature::RenderFeature::draw_items"><code>draw_items</code></a></td><td>its items in a pass its kind answered <code>Own</code> for (the scene pass always)</td><td>once a run of its items</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.capture" title="method flint_render::feature::RenderFeature::capture"><code>capture</code></a> / <a href="trait.RenderFeature.html#tymethod.restore" title="method flint_render::feature::RenderFeature::restore"><code>restore</code></a></td><td>its share of a replay’s renderer state</td><td>a captured frame, a replay</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.fresh_only" title="method flint_render::feature::RenderFeature::fresh_only"><code>fresh_only</code></a></td><td>what of its share a replay draws fresh, a note each (#1882)</td><td>a captured frame</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.capture_input" title="method flint_render::feature::RenderFeature::capture_input"><code>capture_input</code></a> / <a href="trait.RenderFeature.html#tymethod.restore_input" title="method flint_render::feature::RenderFeature::restore_input"><code>restore_input</code></a></td><td>its input as a section of a capture (#1737), and its files under <code>replay/&lt;name&gt;/</code> (<a href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles"><code>InputFiles</code></a>, #1738)</td><td>a frame a host keeps, a replay</td></tr>
+<tr><td><a href="trait.RenderFeature.html#tymethod.knobs" title="method flint_render::feature::RenderFeature::knobs"><code>knobs</code></a> / <a href="trait.RenderFeature.html#tymethod.knob_mut" title="method flint_render::feature::RenderFeature::knob_mut"><code>knob_mut</code></a></td><td>its F4 rows, as descriptors</td><td>the render panel</td></tr>
+</tbody></table>
+</div>
+<p><strong>Every method is required.</strong> None has a default body, so a feature that
+doesn’t draw at a place still says so, as ADR 0118’s selectors still say
+<code>None</code> for a kind that doesn’t cast. <strong>A new pass question is a new field
+of <a href="struct.KindAnswers.html" title="struct flint_render::feature::KindAnswers"><code>KindAnswers</code></a></strong>, which has no <code>Default</code>: written as a struct literal,
+it won’t compile in any feature until the feature answers it, the same
+guarantee as a match with no wildcard arm.</p>
+<p>The answers are read, not called: every pass’s <code>Draw::Feature</code> arm reads
+a field of its kind’s table (a pointer and a field read, no virtual call
+per item). Only <code>Own</code> calls the feature, once a run of items.</p>
+<p><strong>Bind groups</strong> (section 5): a feature’s pipelines that draw in a core
+pass, and its <code>AsMesh</code> items, use the core’s layouts for group 0 (the
+transform, <a href="struct.TransformUniforms.html" title="struct flint_render::feature::TransformUniforms"><code>TransformUniforms</code></a>) and group 2 (lights, shadow maps, the
+material sampler), both in <a href="struct.FeatureLayouts.html" title="struct flint_render::feature::FeatureLayouts"><code>FeatureLayouts</code></a>; it owns groups 1 and 3. A
+feature that rebinds group 2 needn’t put the lights back: the core
+rebinds them after every feature call in the scene pass.</p>
+<p><strong>Shaders</strong> (section 7) come from <a href="../wgsl/index.html" title="mod flint_render::wgsl"><code>crate::wgsl</code></a>, composed once at
+<code>build_pipelines</code>.</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="mesh/index.html" title="mod flint_render::feature::mesh">mesh</a></dt><dd>A mesh draw’s material and binds, from the core (#1744).
+What a render feature that draws a model’s meshes builds its draws with
+(#1744, ADR 0141 sections 3 and 4): the core’s own material reading and
+bind cache, lent through <a href="super::PrepareCx"><code>PrepareCx</code></a>, so a model a
+feature draws (a skinned one, rig’s) takes its entity’s <code>material</code> and
+<code>material_overrides</code> exactly as the core’s model draws do, and shares
+their transform arena and materials.</dd><dt><a class="mod" href="targets/index.html" title="mod flint_render::feature::targets">targets</a></dt><dd>The target states of the passes a feature draws into besides the scene.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Billboard.html" title="struct flint_render::feature::Billboard">Billboard</a></dt><dd>A camera-facing quad the core draws for a feature (#1665): what the
+<code>sprite</code> component’s <code>billboard</code> mode was to the renderer.</dd><dt><a class="struct" href="struct.BindCx.html" title="struct flint_render::feature::BindCx">BindCx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.bind_scene" title="method flint_render::feature::RenderFeature::bind_scene"><code>bind_scene</code></a> loads with.</dd><dt><a class="struct" href="struct.CameraCx.html" title="struct flint_render::feature::CameraCx">Camera<wbr>Cx</a></dt><dd>A camera’s uniforms, at each <code>encode_to</code>.</dd><dt><a class="struct" href="struct.CaptureCx.html" title="struct flint_render::feature::CaptureCx">Capture<wbr>Cx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.capture" title="method flint_render::feature::RenderFeature::capture"><code>capture</code></a> is handed: the world to name
+entities by, and the captured frame’s encoder for its GPU copies.</dd><dt><a class="struct" href="struct.EncodeCx.html" title="struct flint_render::feature::EncodeCx">Encode<wbr>Cx</a></dt><dd>An encoder place’s recording.</dd><dt><a class="struct" href="struct.EntityCx.html" title="struct flint_render::feature::EntityCx">Entity<wbr>Cx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.entity" title="method flint_render::feature::RenderFeature::entity"><code>entity</code></a> draws with, in the core’s walk.</dd><dt><a class="struct" href="struct.FeatureCx.html" title="struct flint_render::feature::FeatureCx">Feature<wbr>Cx</a></dt><dd>What a maker is told about the host it makes a feature for.</dd><dt><a class="struct" href="struct.FeatureDraw.html" title="struct flint_render::feature::FeatureDraw">Feature<wbr>Draw</a></dt><dd>One of a feature’s draws as a pass hands it back.</dd><dt><a class="struct" href="struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">Feature<wbr>Inputs</a></dt><dd>Each feature’s input this frame, by type (section 6): what a package
+lends in its <code>Subsystem::frame_inputs</code>, read by its feature’s
+<a href="trait.RenderFeature.html#tymethod.prepare" title="method flint_render::feature::RenderFeature::prepare"><code>prepare</code></a>. A fixed array on the stack, so a
+frame allocates nothing for it. Absent: the feature is off for the
+frame, and nothing a host forgot lingers (ADR 0118’s rule).</dd><dt><a class="struct" href="struct.FeatureItem.html" title="struct flint_render::feature::FeatureItem">Feature<wbr>Item</a></dt><dd>One draw a feature pushes at <a href="trait.RenderFeature.html#tymethod.prepare" title="method flint_render::feature::RenderFeature::prepare"><code>prepare</code></a>.</dd><dt><a class="struct" href="struct.FeatureLayouts.html" title="struct flint_render::feature::FeatureLayouts">Feature<wbr>Layouts</a></dt><dd>The core’s three shared layouts a feature’s pipelines take groups 0 and
+2 from (and 1, for a material its items lend the albedo).</dd><dt><a class="struct" href="struct.FeatureLod.html" title="struct flint_render::feature::FeatureLod">Feature<wbr>Lod</a></dt><dd>A feature item’s level of detail (#1822): drawn while the camera is at
+least <code>near</code> and less than <code>far</code> metres from the closest point of
+<code>ref_min..ref_max</code> (a box every level of the thing shares, so the
+levels hand over at one distance), both times the renderer’s
+<code>lod_scale</code> (the quality key), as a model’s <code>flint_lod</code> levels are.</dd><dt><a class="struct" href="struct.InputFiles.html" title="struct flint_render::feature::InputFiles">Input<wbr>Files</a></dt><dd>A feature’s files in a capture (#1738, ADR 0141 section 9 as built):
+each a plain name (<code>particles.bin</code>) and its bytes, written under
+<code>replay/&lt;feature&gt;/</code>. In <code>inputs.json</code> it is the list of names
+(<code>frame.feature_files.&lt;feature&gt;</code>), so a replay reads the bytes back by
+them (<a href="../frame_replay/fn.read_feature_files.html" title="fn flint_render::frame_replay::read_feature_files"><code>read_feature_files</code></a>).
+For a <a href="enum.InputSection.html#variant.Legacy" title="variant flint_render::feature::InputSection::Legacy"><code>InputSection::Legacy</code></a> capture it is the files <code>replay/</code> held
+besides the core’s own, by name.</dd><dt><a class="struct" href="struct.KeptBinds.html" title="struct flint_render::feature::KeptBinds">Kept<wbr>Binds</a></dt><dd>A mesh draw’s transform slot and material as the core’s bind cache keeps
+them (#1744): what <a href="struct.PrepareCx.html#method.mesh_binds" title="method flint_render::feature::PrepareCx::mesh_binds"><code>PrepareCx::mesh_binds</code></a> and
+<a href="struct.PrepareCx.html#method.shared_material" title="method flint_render::feature::PrepareCx::shared_material"><code>PrepareCx::shared_material</code></a> hand back, for <a href="struct.MeshRef.html#structfield.kept" title="field flint_render::feature::MeshRef::kept"><code>MeshRef::kept</code></a>.</dd><dt><a class="struct" href="struct.KindAnswers.html" title="struct flint_render::feature::KindAnswers">Kind<wbr>Answers</a></dt><dd>What every pass does with a kind’s items (section 3). A plain struct
+with no <code>Default</code>: a feature writes it as a struct literal, so a new
+question (a new field) won’t compile in any feature until answered.
+The questions describe the draw, not the pass that asks: <code>geometry</code> is
+one answer for the style mask, the selection mask and the style bounds,
+<code>coverage</code> one for the fog veil and the style veil.</dd><dt><a class="struct" href="struct.KindId.html" title="struct flint_render::feature::KindId">KindId</a></dt><dd>Which kind of a feature an item is: its place in
+<a href="trait.RenderFeature.html#tymethod.kinds" title="method flint_render::feature::RenderFeature::kinds"><code>RenderFeature::kinds</code></a>.</dd><dt><a class="struct" href="struct.Knob.html" title="struct flint_render::feature::Knob">Knob</a></dt><dd>One of a feature’s knobs (section 10): a row of its F4 section, as the
+post effects’ descriptors are rows of theirs (#741).</dd><dt><a class="struct" href="struct.Listed.html" title="struct flint_render::feature::Listed">Listed</a></dt><dd>One draw a feature makes at a scene place that is no item
+(<a href="trait.RenderFeature.html#tymethod.listed" title="method flint_render::feature::RenderFeature::listed"><code>RenderFeature::listed</code></a>): a row of the frame’s description.</dd><dt><a class="struct" href="struct.MeshRef.html" title="struct flint_render::feature::MeshRef">MeshRef</a></dt><dd>The handles a pass needs to draw geometry it doesn’t own (<code>Arc</code>s, never
+buffers of its own: ADR 0118’s no-allocation rule). Its vertices are
+<a href="../struct.Vertex.html" title="struct flint_render::Vertex"><code>Vertex</code></a>, its indices <code>u32</code>.</dd><dt><a class="struct" href="struct.PassCx.html" title="struct flint_render::feature::PassCx">PassCx</a></dt><dd>A pass a feature draws into: its place’s or its items’.</dd><dt><a class="struct" href="struct.PipelineCx.html" title="struct flint_render::feature::PipelineCx">Pipeline<wbr>Cx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.build_pipelines" title="method flint_render::feature::RenderFeature::build_pipelines"><code>build_pipelines</code></a> builds against.</dd><dt><a class="struct" href="struct.PlaceAt.html" title="struct flint_render::feature::PlaceAt">PlaceAt</a></dt><dd>One place a feature records at, and the label its GPU timer scope (an
+encoder place) or debug group (an in-pass place) takes. A label is
+unique in the frame: F2, RenderDoc, the pass knobs and the frame’s
+description name the part by it.</dd><dt><a class="struct" href="struct.PrepareCx.html" title="struct flint_render::feature::PrepareCx">Prepare<wbr>Cx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.prepare" title="method flint_render::feature::RenderFeature::prepare"><code>prepare</code></a> pushes its items into.</dd><dt><a class="struct" href="struct.RestoreCx.html" title="struct flint_render::feature::RestoreCx">Restore<wbr>Cx</a></dt><dd>What <a href="trait.RenderFeature.html#tymethod.restore" title="method flint_render::feature::RenderFeature::restore"><code>restore</code></a> is handed.</dd><dt><a class="struct" href="struct.SkinnedVertex.html" title="struct flint_render::feature::SkinnedVertex">Skinned<wbr>Vertex</a></dt><dd>A vertex with position, normal, color, UV, and bone skinning data</dd><dt><a class="struct" href="struct.SkyColours.html" title="struct flint_render::feature::SkyColours">SkyColours</a></dt><dd>The procedural sky’s gradient (the <code>sky</code> component’s), linear RGBA.</dd><dt><a class="struct" href="struct.TransformUniforms.html" title="struct flint_render::feature::TransformUniforms">Transform<wbr>Uniforms</a></dt><dd>Transform uniform buffer data (bind group 0)</dd><dt><a class="struct" href="struct.Vertex.html" title="struct flint_render::feature::Vertex">Vertex</a></dt><dd>A vertex with position, normal, color, and UV coordinates.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.Band.html" title="enum flint_render::feature::Band">Band</a></dt><dd>The scene pass’s bands, in the order it draws them. The number is the
+rank inside the band, which the feature declares, so the order doesn’t
+depend on the launcher’s package list. The core keeps ranks for what it
+still draws itself (<a href="constant.RESERVED_RANKS.html" title="constant flint_render::feature::RESERVED_RANKS"><code>RESERVED_RANKS</code></a>); no two kinds or places may share
+a band and rank.</dd><dt><a class="enum" href="enum.Blend.html" title="enum flint_render::feature::Blend">Blend</a></dt><dd>How an item’s colour goes onto what’s behind it.</dd><dt><a class="enum" href="enum.Blends.html" title="enum flint_render::feature::Blends">Blends</a></dt><dd>Whether a kind’s items write depth.</dd><dt><a class="enum" href="enum.Coverage.html" title="enum flint_render::feature::Coverage">Coverage</a></dt><dd>How a blended item is veiled.</dd><dt><a class="enum" href="enum.Cull.html" title="enum flint_render::feature::Cull">Cull</a></dt><dd>Whether the camera’s frustum culls a kind’s items.</dd><dt><a class="enum" href="enum.InputSection.html" title="enum flint_render::feature::InputSection">Input<wbr>Section</a></dt><dd>Where a replay reads a feature’s input from
+(<a href="trait.RenderFeature.html#tymethod.restore_input" title="method flint_render::feature::RenderFeature::restore_input"><code>RenderFeature::restore_input</code></a>).</dd><dt><a class="enum" href="enum.KnobKind.html" title="enum flint_render::feature::KnobKind">Knob<wbr>Kind</a></dt><dd>A knob’s kind.</dd><dt><a class="enum" href="enum.KnobMut.html" title="enum flint_render::feature::KnobMut">KnobMut</a></dt><dd>A knob’s value, to read or write in place.</dd><dt><a class="enum" href="enum.KnobValue.html" title="enum flint_render::feature::KnobValue">Knob<wbr>Value</a></dt><dd>A knob’s value, held apart from the feature (the render panel’s mirror).</dd><dt><a class="enum" href="enum.Lines.html" title="enum flint_render::feature::Lines">Lines</a></dt><dd>What the wireframe views draw a kind’s items as (#1740).</dd><dt><a class="enum" href="enum.PassKind.html" title="enum flint_render::feature::PassKind">Pass<wbr>Kind</a></dt><dd>The pass a <a href="trait.RenderFeature.html#tymethod.draw_items" title="method flint_render::feature::RenderFeature::draw_items"><code>draw_items</code></a> call draws in.</dd><dt><a class="enum" href="enum.Place.html" title="enum flint_render::feature::Place">Place</a></dt><dd>Where in the frame a feature records (section 2). The list is closed,
+and each place is where the core’s frame order already has one: a
+feature names its places and declares no inputs, outputs or order (ADR
+0118 decision 3: no render graph).</dd><dt><a class="enum" href="enum.Records.html" title="enum flint_render::feature::Records">Records</a></dt><dd>Whether a feature records at one of its places this frame
+(<a href="trait.RenderFeature.html#tymethod.records" title="method flint_render::feature::RenderFeature::records"><code>RenderFeature::records</code></a>, #1742).</dd><dt><a class="enum" href="enum.Redraw.html" title="enum flint_render::feature::Redraw">Redraw</a></dt><dd>What a pass that redraws geometry draws an item as. <code>AsMesh</code> draws its
+<a href="struct.MeshRef.html" title="struct flint_render::feature::MeshRef"><code>MeshRef</code></a> through the pass’s own pipeline, as the core’s meshes are,
+so the pass reaches into no feature. (<code>Own</code> comes with the first feature
+that needs it.)</dd><dt><a class="enum" href="enum.RestoreSection.html" title="enum flint_render::feature::RestoreSection">Restore<wbr>Section</a></dt><dd>Where a replay reads a feature’s renderer state from.</dd><dt><a class="enum" href="enum.Sort.html" title="enum flint_render::feature::Sort">Sort</a></dt><dd>How a kind’s items are ordered for each camera.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.MAX_FEATURE_INPUTS.html" title="constant flint_render::feature::MAX_FEATURE_INPUTS">MAX_<wbr>FEATURE_<wbr>INPUTS</a></dt><dd>How many features’ inputs a frame holds.</dd><dt><a class="constant" href="constant.RESERVED_RANKS.html" title="constant flint_render::feature::RESERVED_RANKS">RESERVED_<wbr>RANKS</a></dt><dd>The ranks the core still draws at itself, and what draws there: the
+features ADR 0141’s moves take out of flint-render, one per PR. A move
+takes its rank with it.
+Particles took theirs, <code>Blended(30)</code>, with them (#1738), the heightmap
+chunks <code>Ground(10)</code> (#1740), the 2D sprites <code>Sprites(10)</code> (#1665), the
+rig its three, <code>Opaque(10)</code>, <code>Blended(10)</code> and <code>Blended(20)</code> (#1744), and
+the water <code>Water(10)</code> (#1741) and the grass <code>Ground(20)</code> (#1742): none
+is left.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.RenderFeature.html" title="trait flint_render::feature::RenderFeature">Render<wbr>Feature</a></dt><dd>One package’s render half (ADR 0141 section 1).</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.bone_bind.html" title="fn flint_render::feature::bone_bind">bone_<wbr>bind</a></dt><dd>A bind group over <code>bones</code> in <code>layout</code>, the core’s bone layout.</dd><dt><a class="fn" href="fn.inverse_transpose.html" title="fn flint_render::feature::inverse_transpose">inverse_<wbr>transpose</a></dt><dd>The inverse transpose of a model matrix’s upper 3x3, embedded in a 4x4,
+as the core’s own draws compute <a href="struct.TransformUniforms.html#structfield.model_inv_transpose" title="field flint_render::feature::TransformUniforms::model_inv_transpose"><code>TransformUniforms::model_inv_transpose</code></a>
+(#1740): a feature’s mesh that writes its own transform takes the same
+bits.</dd></dl><h2 id="types" class="section-header">Type Aliases<a href="#types" class="anchor">§</a></h2><dl class="item-table"><dt><a class="type" href="type.Aabb.html" title="type flint_render::feature::Aabb">Aabb</a></dt><dd>A world box, min then max.</dd><dt><a class="type" href="type.MakeFeature.html" title="type flint_render::feature::MakeFeature">Make<wbr>Feature</a></dt><dd>What makes a feature: the shape a package registers (never an instance,
+so each renderer gets its own).</dd><dt><a class="type" href="type.OwnedInput.html" title="type flint_render::feature::OwnedInput">Owned<wbr>Input</a></dt><dd>A feature’s input as a replay holds it: owned, lent to the frame by
+<a href="struct.FeatureInputs.html#method.give_owned" title="method flint_render::feature::FeatureInputs::give_owned"><code>FeatureInputs::give_owned</code></a>.</dd></dl></section></div></main></body></html>

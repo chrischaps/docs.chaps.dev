@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["BUILTIN_PALETTES","MAX_COLORS","PALETTE_SUFFIX","PALETTE_WGSL"],"enum":["PaletteError","PaletteMatch"],"fn":["bayer4","luma","nearest_two_in","oklab","parse_hex","pick_in"],"struct":["Palette","PaletteCache"]};
+window.SIDEBAR_ITEMS = {"constant":["BUILTIN_PALETTES","MAX_COLORS","PALETTE_SUFFIX","PALETTE_WGSL"],"enum":["PaletteError","PaletteMatch"],"fn":["bayer4","luma","nearest_two_in","oklab","palette_choices","parse_hex","pick_in"],"struct":["Palette","PaletteCache"]};

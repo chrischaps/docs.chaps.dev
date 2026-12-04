@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PACKAGE_NAME"],"mod":["config","living","player","render","terrain"]};

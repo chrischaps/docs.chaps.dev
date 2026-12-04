@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LAYER_NORMAL","LAYER_TRIPLANAR","SWITCH_MARGIN"],"enum":["TerrainSplat"],"fn":["band","source"],"mod":["impostor"],"struct":["TerrainFeature","TerrainFrameFlags","TerrainLayerUniforms","TerrainUniforms"]};

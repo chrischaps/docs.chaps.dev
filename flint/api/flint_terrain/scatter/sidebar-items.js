@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["IMPOSTOR_LIMIT","MODEL_LOOKUP","SCATTER_LIMIT"],"fn":["beside_recipe","model_asset","place","placed","range_placed","scatter_made","scattered_children","share_of","spawn"],"struct":["Capped","ModelAssets","Placement","ScatterReport","Scattered","Spawned"]};

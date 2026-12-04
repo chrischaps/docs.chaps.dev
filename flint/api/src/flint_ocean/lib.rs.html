@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `packages\ocean\crates\flint-ocean\src\lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_ocean" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_ocean/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-2"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! The ocean package (#1741, ADR 0141): the sea, a game's lakes and rivers
+<a href=#2 id=2 data-nosnippet>2</a>//! (ADR 0094) and the contact foam round what floats (#749), drawn by its
+<a href=#3 id=3 data-nosnippet>3</a>//! own render feature, with the `ocean` script module that samples the
+<a href=#4 id=4 data-nosnippet>4</a>//! same waves.
+<a href=#5 id=5 data-nosnippet>5</a>//!
+<a href=#6 id=6 data-nosnippet>6</a>//! | part | what | Cargo feature |
+<a href=#7 id=7 data-nosnippet>7</a>//! |---|---|---|
+<a href=#8 id=8 data-nosnippet>8</a>//! | [`components`], [`look`], [`OceanInput`] | the component names, the sea's look and tint as plain data, the frame's input | none |
+<a href=#9 id=9 data-nosnippet>9</a>//! | [`render`] | [`OceanFeature`](render::OceanFeature): the pipelines, the shader, the refraction grab and the water bodies on the GPU | `render` |
+<a href=#10 id=10 data-nosnippet>10</a>//! | [`player`] | [`PACKAGE`](player::PACKAGE): the feature registered for every host's renderer, the subsystem that lends the frame's input, the `ocean` module | `player` |
+<a href=#11 id=11 data-nosnippet>11</a>//!
+<a href=#12 id=12 data-nosnippet>12</a>//! The waves themselves are flint-geometry's plain data
+<a href=#13 id=13 data-nosnippet>13</a>//! ([`flint_geometry::ocean`]: the Gerstner spectrum the shader and the
+<a href=#14 id=14 data-nosnippet>14</a>//! scripts both sum), and so is a water body's mesh
+<a href=#15 id=15 data-nosnippet>15</a>//! ([`flint_geometry::water_body`], which `flint_player` re-exports), so a
+<a href=#16 id=16 data-nosnippet>16</a>//! game builds both without linking this crate's renderer.
+<a href=#17 id=17 data-nosnippet>17</a>
+<a href=#18 id=18 data-nosnippet>18</a></span><span class="kw">pub mod </span>components;
+<a href=#19 id=19 data-nosnippet>19</a><span class="kw">pub mod </span>look;
+<a href=#20 id=20 data-nosnippet>20</a><span class="attr">#[cfg(feature = <span class="string">"player"</span>)]
+<a href=#21 id=21 data-nosnippet>21</a></span><span class="kw">pub mod </span>player;
+<a href=#22 id=22 data-nosnippet>22</a><span class="attr">#[cfg(feature = <span class="string">"render"</span>)]
+<a href=#23 id=23 data-nosnippet>23</a></span><span class="kw">pub mod </span>render;
+<a href=#24 id=24 data-nosnippet>24</a>
+<a href=#25 id=25 data-nosnippet>25</a><span class="kw">pub use </span>look::{OceanTint, OceanVisuals};
+<a href=#26 id=26 data-nosnippet>26</a>
+<a href=#27 id=27 data-nosnippet>27</a><span class="doccomment">/// The package's name (`packages/ocean/package.toml`): its render feature's
+<a href=#28 id=28 data-nosnippet>28</a>/// and its capture section's.
+<a href=#29 id=29 data-nosnippet>29</a></span><span class="kw">pub const </span>PACKAGE_NAME: <span class="kw-2">&amp;</span>str = <span class="string">"ocean"</span>;
+<a href=#30 id=30 data-nosnippet>30</a>
+<a href=#31 id=31 data-nosnippet>31</a><span class="doccomment">/// What a host lends the ocean's render feature for a frame
+<a href=#32 id=32 data-nosnippet>32</a>/// (`FrameInputs::features`, ADR 0141 section 6): what it knows that the
+<a href=#33 id=33 data-nosnippet>33</a>/// world doesn't say. It was `FrameInputs::contact_velocities` and
+<a href=#34 id=34 data-nosnippet>34</a>/// `ocean_tint` before #1741. Nothing lent: the hulls' motion is their
+<a href=#35 id=35 data-nosnippet>35</a>/// drawn positions differenced, and the sea takes its component's tint (or
+<a href=#36 id=36 data-nosnippet>36</a>/// the deprecated render mode's, which a host lends on its own).
+<a href=#37 id=37 data-nosnippet>37</a></span><span class="attr">#[derive(Debug, Clone, Default, PartialEq)]
+<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">pub struct </span>OceanInput {
+<a href=#39 id=39 data-nosnippet>39</a>    <span class="doccomment">/// A tint for the sea over its `ocean` component's (#746): a replay's,
+<a href=#40 id=40 data-nosnippet>40</a>    /// made from a capture. `None` draws the component's (or the render
+<a href=#41 id=41 data-nosnippet>41</a>    /// mode's).
+<a href=#42 id=42 data-nosnippet>42</a>    </span><span class="kw">pub </span>tint: <span class="prelude-ty">Option</span>&lt;OceanTint&gt;,
+<a href=#43 id=43 data-nosnippet>43</a>    <span class="doccomment">/// Each `ocean_contact` hull's velocity in m/s this frame, from whoever
+<a href=#44 id=44 data-nosnippet>44</a>    /// knows it (physics, for a dynamic body; #749). A hull not listed has
+<a href=#45 id=45 data-nosnippet>45</a>    /// its drawn position differenced across frames instead.
+<a href=#46 id=46 data-nosnippet>46</a>    </span><span class="kw">pub </span>contact_velocities: Vec&lt;(flint_core::EntityId, [f32; <span class="number">3</span>])&gt;,
+<a href=#47 id=47 data-nosnippet>47</a>}
+</code></pre></div></section></main></body></html>

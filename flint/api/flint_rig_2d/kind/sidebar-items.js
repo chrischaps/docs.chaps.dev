@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["KIND","SLOT_CUTOUT"],"struct":["CutoutKind"]};

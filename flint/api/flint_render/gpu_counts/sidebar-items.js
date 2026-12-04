@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["bytes_of","device_memory","format_bytes","texture_bytes","totals"],"struct":["GpuCalls","GpuMemory"],"trait":["CountedDevice","CountedQueue"]};
+window.SIDEBAR_ITEMS = {"enum":["BufferClass"],"fn":["bytes_of","device_memory","format_bytes","live_buffers","texture_bytes","totals"],"struct":["BufferMemory","CountedBuffer","GpuCalls","GpuMemory"],"trait":["CountedDevice","CountedQueue"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PARTICLES_BIN","SOFT_DISC_PREMULTIPLIED_TEXTURE","SOFT_DISC_TEXTURE"],"fn":["blend_state","fragment_entry","load_scene_particle_textures","source"],"struct":["ParticleUniforms","ParticlesFeature"]};

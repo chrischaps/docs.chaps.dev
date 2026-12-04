@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ENABLED"],"enum":["LivingCommand"],"static":["DEBUG","LIVING","WOOZE"],"struct":["DebugModule","LivingModule","ScriptClocks","WoozeModule","WoozeReading"]};

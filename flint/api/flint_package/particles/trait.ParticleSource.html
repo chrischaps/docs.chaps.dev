@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="A scene’s particles, as a host that draws them steps them (#1622): the particles package’s system, which the player’s frame, `flint render`’s captures and the scene viewer reach through `Particles`, so none of them names the package’s crate. The package makes one and is the one implementation."><title>ParticleSource in flint_package::particles - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_package" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc trait"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">ParticleSource</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_package/index.html">flint_<wbr>package</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Particle<wbr>Source</a></h2><h3><a href="#required-methods">Required Methods</a></h3><ul class="block"><li><a href="#tymethod.as_any" title="as_any">as_any</a></li><li><a href="#tymethod.as_any_mut" title="as_any_mut">as_any_mut</a></li><li><a href="#tymethod.clear" title="clear">clear</a></li><li><a href="#tymethod.emitter_count" title="emitter_count">emitter_count</a></li><li><a href="#tymethod.entity_effects" title="entity_effects">entity_effects</a></li><li><a href="#tymethod.instance_count" title="instance_count">instance_count</a></li><li><a href="#tymethod.lend" title="lend">lend</a></li><li><a href="#tymethod.load" title="load">load</a></li><li><a href="#tymethod.load_textures" title="load_textures">load_textures</a></li><li><a href="#tymethod.pack" title="pack">pack</a></li><li><a href="#tymethod.restart_all" title="restart_all">restart_all</a></li><li><a href="#tymethod.set_motion" title="set_motion">set_motion</a></li><li><a href="#tymethod.simulate_to" title="simulate_to">simulate_to</a></li><li><a href="#tymethod.step" title="step">step</a></li><li><a href="#tymethod.sync_from_world" title="sync_from_world">sync_from_world</a></li><li><a href="#tymethod.texture_names" title="texture_names">texture_names</a></li><li><a href="#tymethod.total_alive" title="total_alive">total_alive</a></li></ul><h3><a href="#implementors">Implementors</a></h3></section><div id="rustdoc-modnav"><h2><a href="index.html">In flint_<wbr>package::<wbr>particles</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_package</a>::<wbr><a href="index.html">particles</a></div><h1>Trait <span class="trait">Particle<wbr>Source</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_package/particles.rs.html#34-108">Source</a> </span></div><pre class="rust item-decl"><code>pub trait ParticleSource: <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a> + <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/marker/trait.Send.html" title="trait core::marker::Send">Send</a> {
+<details class="toggle type-contents-toggle"><summary class="hideme"><span>Show 17 methods</span></summary>    // Required methods
+    fn <a href="#tymethod.load" class="fn">load</a>(
+        &amp;mut self,
+        project: &amp;<a class="struct" href="../../flint_core/project/struct.Project.html" title="struct flint_core::project::Project">Project</a>,
+        scene_path: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>,
+        world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+    ) -&gt; <a class="type" href="../../flint_core/error/type.Result.html" title="type flint_core::error::Result">Result</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.unit.html">()</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.texture_names" class="fn">texture_names</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.load_textures" class="fn">load_textures</a>(
+        &amp;self,
+        renderer: &amp;mut <a class="struct" href="../../flint_render/scene_renderer/struct.SceneRenderer.html" title="struct flint_render::scene_renderer::SceneRenderer">SceneRenderer</a>,
+        device: &amp;Device,
+        queue: &amp;Queue,
+        project: &amp;<a class="struct" href="../../flint_core/project/struct.Project.html" title="struct flint_core::project::Project">Project</a>,
+        scene_dir: &amp;<a class="struct" href="https://doc.rust-lang.org/1.99.1/std/path/struct.Path.html" title="struct std::path::Path">Path</a>,
+    );
+<span class="item-spacer"></span>    fn <a href="#tymethod.sync_from_world" class="fn">sync_from_world</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>);
+<span class="item-spacer"></span>    fn <a href="#tymethod.step" class="fn">step</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>, dt: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>);
+<span class="item-spacer"></span>    fn <a href="#tymethod.simulate_to" class="fn">simulate_to</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>, seconds: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>, dt: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>);
+<span class="item-spacer"></span>    fn <a href="#tymethod.set_motion" class="fn">set_motion</a>(&amp;mut self, seconds: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f64.html">f64</a>, whole_hold: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.pack" class="fn">pack</a>(&amp;mut self, eye: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;[<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">3</a>]&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.lend" class="fn">lend</a>&lt;'a&gt;(&amp;'a self, inputs: &amp;mut <a class="struct" href="../../flint_render/feature/struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'a&gt;);
+<span class="item-spacer"></span>    fn <a href="#tymethod.total_alive" class="fn">total_alive</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.emitter_count" class="fn">emitter_count</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.instance_count" class="fn">instance_count</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.entity_effects" class="fn">entity_effects</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;(<a class="struct" href="../../flint_core/id/struct.EntityId.html" title="struct flint_core::id::EntityId">EntityId</a>, <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>)&gt;;
+<span class="item-spacer"></span>    fn <a href="#tymethod.restart_all" class="fn">restart_all</a>(&amp;mut self);
+<span class="item-spacer"></span>    fn <a href="#tymethod.clear" class="fn">clear</a>(&amp;mut self);
+<span class="item-spacer"></span>    fn <a href="#tymethod.as_any" class="fn">as_any</a>(&amp;self) -&gt; &amp;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a>;
+<span class="item-spacer"></span>    fn <a href="#tymethod.as_any_mut" class="fn">as_any_mut</a>(&amp;mut self) -&gt; &amp;mut dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a>;
+</details>}</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>A scene’s particles, as a host that draws them steps them (#1622): the
+particles package’s system, which the player’s frame, <code>flint render</code>’s
+captures and the scene viewer reach through <a href="struct.Particles.html" title="struct flint_package::particles::Particles"><code>Particles</code></a>, so none of
+them names the package’s crate. The package makes one and is the one
+implementation.</p>
+<p>Every call is what the host did on the system itself before the package
+was one, so a frame steps, packs and draws the same.</p>
+</div></details><h2 id="required-methods" class="section-header">Required Methods<a href="#required-methods" class="anchor">§</a></h2><div class="methods"><details class="toggle method-toggle" open><summary><section id="tymethod.load" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#37-42">Source</a><h4 class="code-header">fn <a href="#tymethod.load" class="fn">load</a>(
+    &amp;mut self,
+    project: &amp;<a class="struct" href="../../flint_core/project/struct.Project.html" title="struct flint_core::project::Project">Project</a>,
+    scene_path: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a>,
+    world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>,
+) -&gt; <a class="type" href="../../flint_core/error/type.Result.html" title="type flint_core::error::Result">Result</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.unit.html">()</a>&gt;</h4></section></summary><div class="docblock"><p>The effects the scene at <code>scene_path</code> can see (<code>particles/*.particles.toml</code>,
+through the project’s search), then the world’s emitters found.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.texture_names" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#45">Source</a><h4 class="code-header">fn <a href="#tymethod.texture_names" class="fn">texture_names</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;<a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>&gt;</h4></section></summary><div class="docblock"><p>Every texture the emitters and effects name.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.load_textures" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#51-58">Source</a><h4 class="code-header">fn <a href="#tymethod.load_textures" class="fn">load_textures</a>(
+    &amp;self,
+    renderer: &amp;mut <a class="struct" href="../../flint_render/scene_renderer/struct.SceneRenderer.html" title="struct flint_render::scene_renderer::SceneRenderer">SceneRenderer</a>,
+    device: &amp;Device,
+    queue: &amp;Queue,
+    project: &amp;<a class="struct" href="../../flint_core/project/struct.Project.html" title="struct flint_core::project::Project">Project</a>,
+    scene_dir: &amp;<a class="struct" href="https://doc.rust-lang.org/1.99.1/std/path/struct.Path.html" title="struct std::path::Path">Path</a>,
+)</h4></section></summary><div class="docblock"><p>Load every texture its emitters and effects name, each found by the
+project’s one asset search (<code>AssetKind::ParticleTextures</code>, ADR 0114)
+from <code>scene_dir</code>, into the renderer’s particles feature (#1738). A
+renderer without the feature loads nothing.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.sync_from_world" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#62">Source</a><h4 class="code-header">fn <a href="#tymethod.sync_from_world" class="fn">sync_from_world</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>)</h4></section></summary><div class="docblock"><p>Pick up the world’s emitters (a component edited, an entity gone)
+without moving time on.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.step" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#66">Source</a><h4 class="code-header">fn <a href="#tymethod.step" class="fn">step</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>, dt: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>)</h4></section></summary><div class="docblock"><p>One step of <code>dt</code> seconds: the world’s emitters picked up, then every
+particle moved on.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.simulate_to" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#70">Source</a><h4 class="code-header">fn <a href="#tymethod.simulate_to" class="fn">simulate_to</a>(&amp;mut self, world: &amp;<a class="struct" href="../../flint_ecs/world/struct.FlintWorld.html" title="struct flint_ecs::world::FlintWorld">FlintWorld</a>, seconds: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>, dt: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>)</h4></section></summary><div class="docblock"><p><code>seconds</code> on from where it stands, in fixed steps of <code>dt</code> (the count
+rounded, ADR 0068), so a capture at a time is the same run to run.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.set_motion" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#74">Source</a><h4 class="code-header">fn <a href="#tymethod.set_motion" class="fn">set_motion</a>(&amp;mut self, seconds: <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f64.html">f64</a>, whole_hold: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>&gt;)</h4></section></summary><div class="docblock"><p>The clock emitters under a <code>motion_hold</code> emit on (#873), and the
+frame’s whole hold rate.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.pack" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#77">Source</a><h4 class="code-header">fn <a href="#tymethod.pack" class="fn">pack</a>(&amp;mut self, eye: <a class="enum" href="https://doc.rust-lang.org/1.99.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;[<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.f32.html">f32</a>; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.array.html">3</a>]&gt;)</h4></section></summary><div class="docblock"><p>Pack the alive particles for the frame, sorted from <code>eye</code>.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.lend" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#82">Source</a><h4 class="code-header">fn <a href="#tymethod.lend" class="fn">lend</a>&lt;'a&gt;(&amp;'a self, inputs: &amp;mut <a class="struct" href="../../flint_render/feature/struct.FeatureInputs.html" title="struct flint_render::feature::FeatureInputs">FeatureInputs</a>&lt;'a&gt;)</h4></section></summary><div class="docblock"><p>Lend the particles as packed last to the frame’s inputs (#1738):
+the package’s render feature draws what it finds there, and a frame
+with none lent draws none.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.total_alive" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#85">Source</a><h4 class="code-header">fn <a href="#tymethod.total_alive" class="fn">total_alive</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a></h4></section></summary><div class="docblock"><p>Particles alive.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.emitter_count" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#88">Source</a><h4 class="code-header">fn <a href="#tymethod.emitter_count" class="fn">emitter_count</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a></h4></section></summary><div class="docblock"><p>Emitters, across every effect instance.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.instance_count" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#91">Source</a><h4 class="code-header">fn <a href="#tymethod.instance_count" class="fn">instance_count</a>(&amp;self) -&gt; <a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.usize.html">usize</a></h4></section></summary><div class="docblock"><p>Effect instances: an entity’s emitter or effect, or a detached one.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.entity_effects" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#95">Source</a><h4 class="code-header">fn <a href="#tymethod.entity_effects" class="fn">entity_effects</a>(&amp;self) -&gt; <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/vec/struct.Vec.html" title="struct alloc::vec::Vec">Vec</a>&lt;(<a class="struct" href="../../flint_core/id/struct.EntityId.html" title="struct flint_core::id::EntityId">EntityId</a>, <a class="struct" href="https://doc.rust-lang.org/1.99.1/alloc/string/struct.String.html" title="struct alloc::string::String">String</a>)&gt;</h4></section></summary><div class="docblock"><p>Each entity whose instance plays an effect asset, with the effect’s
+name (the viewer’s F4 offers to edit each).</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.restart_all" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#98">Source</a><h4 class="code-header">fn <a href="#tymethod.restart_all" class="fn">restart_all</a>(&amp;mut self)</h4></section></summary><div class="docblock"><p>Every instance started again from its beginning.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.clear" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#101">Source</a><h4 class="code-header">fn <a href="#tymethod.clear" class="fn">clear</a>(&amp;mut self)</h4></section></summary><div class="docblock"><p>Every instance and particle dropped, for a new scene.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.as_any" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#104">Source</a><h4 class="code-header">fn <a href="#tymethod.as_any" class="fn">as_any</a>(&amp;self) -&gt; &amp;dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a></h4></section></summary><div class="docblock"><p>Itself, for the package’s own code to read back.</p>
+</div></details><details class="toggle method-toggle" open><summary><section id="tymethod.as_any_mut" class="method"><a class="src rightside" href="../../src/flint_package/particles.rs.html#107">Source</a><h4 class="code-header">fn <a href="#tymethod.as_any_mut" class="fn">as_any_mut</a>(&amp;mut self) -&gt; &amp;mut dyn <a class="trait" href="https://doc.rust-lang.org/1.99.1/core/any/trait.Any.html" title="trait core::any::Any">Any</a></h4></section></summary><div class="docblock"><p>Itself, for the package’s own code to change.</p>
+</div></details></div><h2 id="dyn-compatibility" class="section-header">Dyn Compatibility<a href="#dyn-compatibility" class="anchor">§</a></h2><div class="dyn-compatibility-info"><p>This trait <b>is</b> <a href="https://doc.rust-lang.org/1.99.1/reference/items/traits.html#dyn-compatibility">dyn compatible</a>.</p><p><i>In older versions of Rust, dyn compatibility was called "object safety".</i></p></div><h2 id="implementors" class="section-header">Implementors<a href="#implementors" class="anchor">§</a></h2><div id="implementors-list"></div><script src="../../trait.impl/flint_package/particles/trait.ParticleSource.js" async></script></section></div></main></body></html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["sweep_held_spline","sweep_scene_splines"],"struct":["HeldSpline","MeshLook","SceneSweep","SplineCollider","Surface","SweptPart","SweptSplineMesh"]};

@@ -1,0 +1,523 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `packages\living\crates\flint-living\src\player\props.rs`."><title>props.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_living" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">flint_living\player/</div>props.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Living props in the player (#211): a scene's `living_prop` components become
+<a href=#2 id=2 data-nosnippet>2</a>//! skinned meshes, each with its own bones, and rings of poses the resolver
+<a href=#3 id=3 data-nosnippet>3</a>//! keeps full.
+<a href=#4 id=4 data-nosnippet>4</a>//!
+<a href=#5 id=5 data-nosnippet>5</a>//! Each prop's `model.asset` is rewritten at load from the spec's name to its
+<a href=#6 id=6 data-nosnippet>6</a>//! lineage's mesh, `&lt;spec&gt;@&lt;lineage seed&gt;`, and marked `runtime`: the file
+<a href=#7 id=7 data-nosnippet>7</a>//! loader and the plain procgen path leave it alone from then on. An entity
+<a href=#8 id=8 data-nosnippet>8</a>//! whose spec can't live keeps its model and takes the plain path, as a still
+<a href=#9 id=9 data-nosnippet>9</a>//! tree, with a warning saying why.
+<a href=#10 id=10 data-nosnippet>10</a>//!
+<a href=#11 id=11 data-nosnippet>11</a>//! The mesh goes up through the same `load_skinned_model` a skinned GLB does,
+<a href=#12 id=12 data-nosnippet>12</a>//! and each prop's bones through the rig package's render half (its
+<a href=#13 id=13 data-nosnippet>13</a>//! `RigFeature`, this crate's `[with.rig]` part, #1744), so each one has its
+<a href=#14 id=14 data-nosnippet>14</a>//! own bone buffer. The buffer is the prop's skeleton instance: a pose reaches
+<a href=#15 id=15 data-nosnippet>15</a>//! it as a whole palette from [`LivingRig::palette`], which holds scale the
+<a href=#16 id=16 data-nosnippet>16</a>//! animation system's joint hierarchy can't, so props don't register a
+<a href=#17 id=17 data-nosnippet>17</a>//! `Skeleton` there, and cost nothing per frame while they hold still.
+<a href=#18 id=18 data-nosnippet>18</a>//!
+<a href=#19 id=19 data-nosnippet>19</a>//! Every frame [`upload_blends`] blends each prop's two poses per part on the
+<a href=#20 id=20 data-nosnippet>20</a>//! warped clock (#212) and writes what changed. All of that is on the CPU, so
+<a href=#21 id=21 data-nosnippet>21</a>//! no new shader or vertex data: the leaf cards' jitter fits in the palette
+<a href=#22 id=22 data-nosnippet>22</a>//! (see [`flint_procgen::CardBoil`]) and their tint is a material change.
+<a href=#23 id=23 data-nosnippet>23</a>//!
+<a href=#24 id=24 data-nosnippet>24</a>//! A prop's echoes (#228) blend the same way at their own places on the clock,
+<a href=#25 id=25 data-nosnippet>25</a>//! each into a bone buffer of its own, and the renderer draws them in the
+<a href=#26 id=26 data-nosnippet>26</a>//! transparent pass in the prop's own materials.
+<a href=#27 id=27 data-nosnippet>27</a>
+<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">use crate</span>::{BlendFrame, LineageDone, LivingPropId, LivingPropRequest, LivingProps, LivingStats};
+<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>flint_core::components <span class="kw">as </span>comp;
+<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>flint_core::toml_util::toml_f32;
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>flint_ecs::FlintWorld;
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span>flint_procgen::{AssetKind, ProcGenResolver, Stagger};
+<a href=#33 id=33 data-nosnippet>33</a><span class="kw">use </span>flint_render::model_loader::ModelLoadConfig;
+<a href=#34 id=34 data-nosnippet>34</a><span class="kw">use </span>flint_render::SceneRenderer;
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span>flint_wooze::WoozeField;
+<a href=#36 id=36 data-nosnippet>36</a>
+<a href=#37 id=37 data-nosnippet>37</a><span class="kw">use </span>flint_procgen::player::{AssetSink, ProcGenMode};
+<a href=#38 id=38 data-nosnippet>38</a>
+<a href=#39 id=39 data-nosnippet>39</a><span class="comment">// A scene's `[living]` tables in the runtime's terms are flint-living's (#1025),
+<a href=#40 id=40 data-nosnippet>40</a>// beside the layers they fill; these names stay for the player's callers.
+<a href=#41 id=41 data-nosnippet>41</a></span><span class="kw">pub use crate</span>::{apply_preset, defaults_of, species_of, species_problems};
+<a href=#42 id=42 data-nosnippet>42</a>
+<a href=#43 id=43 data-nosnippet>43</a><span class="doccomment">/// The field a scene's `[wooze]` table describes, if it has one. For the same
+<a href=#44 id=44 data-nosnippet>44</a>/// reason as above, what's wrong with it is named and left out, here where
+<a href=#45 id=45 data-nosnippet>45</a>/// `flint validate` fails on it.
+<a href=#46 id=46 data-nosnippet>46</a></span><span class="kw">pub fn </span>field_of(table: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>flint_procgen::WoozeDef&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;WoozeField&gt; {
+<a href=#47 id=47 data-nosnippet>47</a>    <span class="kw">let </span>(field, issues) = <span class="kw">crate</span>::WoozeTable::field(table<span class="question-mark">?</span>);
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">for </span>issue <span class="kw">in </span>issues {
+<a href=#49 id=49 data-nosnippet>49</a>        <span class="macro">tracing::warn!</span>(<span class="string">"{issue}; going without it"</span>);
+<a href=#50 id=50 data-nosnippet>50</a>    }
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="prelude-val">Some</span>(field)
+<a href=#52 id=52 data-nosnippet>52</a>}
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a><span class="doccomment">/// Whether `world` has a living prop. A capture of a scene with none, and no
+<a href=#55 id=55 data-nosnippet>55</a>/// `[wooze]` table, draws as `flint render` always has.
+<a href=#56 id=56 data-nosnippet>56</a></span><span class="kw">pub fn </span>wanted_by(world: <span class="kw-2">&amp;</span>FlintWorld) -&gt; bool {
+<a href=#57 id=57 data-nosnippet>57</a>    world.all_entities().iter().any(|entity| {
+<a href=#58 id=58 data-nosnippet>58</a>        world
+<a href=#59 id=59 data-nosnippet>59</a>            .get_components(entity.id)
+<a href=#60 id=60 data-nosnippet>60</a>            .is_some_and(|comps| comps.get(<span class="kw">crate</span>::components::LIVING_PROP).is_some())
+<a href=#61 id=61 data-nosnippet>61</a>    })
+<a href=#62 id=62 data-nosnippet>62</a>}
+<a href=#63 id=63 data-nosnippet>63</a>
+<a href=#64 id=64 data-nosnippet>64</a><span class="doccomment">/// A scene's `[wooze]` field with `knobs` laid over it (a sweep's column), or
+<a href=#65 id=65 data-nosnippet>65</a>/// `None` if the scene has no table and nothing is laid over it.
+<a href=#66 id=66 data-nosnippet>66</a></span><span class="kw">pub fn </span>wooze_of_scene(
+<a href=#67 id=67 data-nosnippet>67</a>    table: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>flint_procgen::WoozeDef&gt;,
+<a href=#68 id=68 data-nosnippet>68</a>    knobs: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>toml::Table&gt;,
+<a href=#69 id=69 data-nosnippet>69</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;WoozeField&gt;, String&gt; {
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="kw">let </span><span class="kw-2">mut </span>field = field_of(table);
+<a href=#71 id=71 data-nosnippet>71</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(knobs) = knobs {
+<a href=#72 id=72 data-nosnippet>72</a>        field
+<a href=#73 id=73 data-nosnippet>73</a>            .get_or_insert_with(|| WoozeField::new(flint_wooze::WoozeSample::NEUTRAL))
+<a href=#74 id=74 data-nosnippet>74</a>            .set_global(knobs, <span class="number">0.0</span>, <span class="number">0.0</span>)<span class="question-mark">?</span>;
+<a href=#75 id=75 data-nosnippet>75</a>    }
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="prelude-val">Ok</span>(field)
+<a href=#77 id=77 data-nosnippet>77</a>}
+<a href=#78 id=78 data-nosnippet>78</a>
+<a href=#79 id=79 data-nosnippet>79</a><span class="doccomment">/// The shading boil's drawing at `time` for a viewer at `viewer`, in one tick
+<a href=#80 id=80 data-nosnippet>80</a>/// at the tempo of that moment, whatever a clock says: `--boil-time`.
+<a href=#81 id=81 data-nosnippet>81</a></span><span class="kw">pub fn </span>boil_at(field: <span class="kw-2">&amp;</span>WoozeField, viewer: [f32; <span class="number">3</span>], time: f64, on: u32) -&gt; flint_wooze::BoilFrame {
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">let </span>sample = field.sample(viewer, time);
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">let </span><span class="kw-2">mut </span>clock = flint_wooze::BoilClock::default();
+<a href=#84 id=84 data-nosnippet>84</a>    clock.tick(time, <span class="kw-2">&amp;</span>sample);
+<a href=#85 id=85 data-nosnippet>85</a>    clock.frame(<span class="kw-2">&amp;</span>sample, on)
+<a href=#86 id=86 data-nosnippet>86</a>}
+<a href=#87 id=87 data-nosnippet>87</a>
+<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// One frame's blending and upload for every prop, timed for `--exit-after`.
+<a href=#89 id=89 data-nosnippet>89</a>/// The clock moved in `process_living`, so this draws where it now stands.
+<a href=#90 id=90 data-nosnippet>90</a></span><span class="kw">pub fn </span>upload_blends(
+<a href=#91 id=91 data-nosnippet>91</a>    props: <span class="kw-2">&amp;mut </span>LivingProps,
+<a href=#92 id=92 data-nosnippet>92</a>    frame: <span class="kw-2">&amp;mut </span>BlendFrame,
+<a href=#93 id=93 data-nosnippet>93</a>    renderer: <span class="kw-2">&amp;mut </span>SceneRenderer,
+<a href=#94 id=94 data-nosnippet>94</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#95 id=95 data-nosnippet>95</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#96 id=96 data-nosnippet>96</a>) {
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="macro">flint_core::scope!</span>(<span class="string">"living::blend_upload"</span>);
+<a href=#98 id=98 data-nosnippet>98</a>    upload_props(props, frame, renderer, device, queue);
+<a href=#99 id=99 data-nosnippet>99</a>}
+<a href=#100 id=100 data-nosnippet>100</a>
+<a href=#101 id=101 data-nosnippet>101</a><span class="doccomment">/// [`upload_blends`] for any set of props: the scene's, or the other side of an
+<a href=#102 id=102 data-nosnippet>102</a>/// A/B (#238), whose bones go into the same buffers.
+<a href=#103 id=103 data-nosnippet>103</a></span><span class="kw">pub fn </span>upload_props(
+<a href=#104 id=104 data-nosnippet>104</a>    props: <span class="kw-2">&amp;mut </span>LivingProps,
+<a href=#105 id=105 data-nosnippet>105</a>    frame: <span class="kw-2">&amp;mut </span>BlendFrame,
+<a href=#106 id=106 data-nosnippet>106</a>    renderer: <span class="kw-2">&amp;mut </span>SceneRenderer,
+<a href=#107 id=107 data-nosnippet>107</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#108 id=108 data-nosnippet>108</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#109 id=109 data-nosnippet>109</a>) {
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">if </span>props.is_empty() {
+<a href=#111 id=111 data-nosnippet>111</a>        <span class="kw">return</span>;
+<a href=#112 id=112 data-nosnippet>112</a>    }
+<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span>started = web_time::Instant::now();
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span><span class="kw-2">mut </span>writes = <span class="number">0</span>;
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="comment">// The props, then their echoes: two loops, so a profiler can tell the
+<a href=#116 id=116 data-nosnippet>116</a>    // halves apart without a scope a prop (#1096). Each prop's echoes read
+<a href=#117 id=117 data-nosnippet>117</a>    // only that prop, so the order across props changes nothing.
+<a href=#118 id=118 data-nosnippet>118</a>    </span>{
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">flint_core::scope!</span>(<span class="string">"living::blend_props"</span>, props.props().len());
+<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..props.props().len() {
+<a href=#121 id=121 data-nosnippet>121</a>            writes += upload_prop(props, LivingPropId(i), frame, renderer, device, queue);
+<a href=#122 id=122 data-nosnippet>122</a>        }
+<a href=#123 id=123 data-nosnippet>123</a>    }
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="macro">flint_core::scope!</span>(<span class="string">"living::blend_echoes"</span>);
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="kw">for </span>i <span class="kw">in </span><span class="number">0</span>..props.props().len() {
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw">let </span>id = LivingPropId(i);
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">let </span>entity = props.prop(id).entity();
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="kw">for </span>echo <span class="kw">in </span><span class="number">0</span>..props.prop(id).echo_count() {
+<a href=#129 id=129 data-nosnippet>129</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(first) = props.blend_echo(id, echo, frame) {
+<a href=#130 id=130 data-nosnippet>130</a>                <span class="kw">let </span>opacity = props.prop(id).echo(echo).opacity;
+<a href=#131 id=131 data-nosnippet>131</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(rig) = <span class="kw">crate</span>::rig_bones::bones(renderer) {
+<a href=#132 id=132 data-nosnippet>132</a>                    rig.write_entity_echo_bones(
+<a href=#133 id=133 data-nosnippet>133</a>                        device,
+<a href=#134 id=134 data-nosnippet>134</a>                        queue,
+<a href=#135 id=135 data-nosnippet>135</a>                        entity,
+<a href=#136 id=136 data-nosnippet>136</a>                        echo,
+<a href=#137 id=137 data-nosnippet>137</a>                        opacity,
+<a href=#138 id=138 data-nosnippet>138</a>                        first,
+<a href=#139 id=139 data-nosnippet>139</a>                        <span class="kw-2">&amp;</span>frame.bones,
+<a href=#140 id=140 data-nosnippet>140</a>                    );
+<a href=#141 id=141 data-nosnippet>141</a>                }
+<a href=#142 id=142 data-nosnippet>142</a>                writes += <span class="number">1</span>;
+<a href=#143 id=143 data-nosnippet>143</a>            }
+<a href=#144 id=144 data-nosnippet>144</a>        }
+<a href=#145 id=145 data-nosnippet>145</a>    }
+<a href=#146 id=146 data-nosnippet>146</a>    props.record_blend(started.elapsed().as_secs_f64() * <span class="number">1e3</span>, writes);
+<a href=#147 id=147 data-nosnippet>147</a>}
+<a href=#148 id=148 data-nosnippet>148</a>
+<a href=#149 id=149 data-nosnippet>149</a><span class="doccomment">/// One prop's own blend (not its echoes'): its bones, shadow bones, echo
+<a href=#150 id=150 data-nosnippet>150</a>/// count and blend, tints and softness. Returns how many buffers it wrote.
+<a href=#151 id=151 data-nosnippet>151</a></span><span class="kw">fn </span>upload_prop(
+<a href=#152 id=152 data-nosnippet>152</a>    props: <span class="kw-2">&amp;mut </span>LivingProps,
+<a href=#153 id=153 data-nosnippet>153</a>    id: LivingPropId,
+<a href=#154 id=154 data-nosnippet>154</a>    frame: <span class="kw-2">&amp;mut </span>BlendFrame,
+<a href=#155 id=155 data-nosnippet>155</a>    renderer: <span class="kw-2">&amp;mut </span>SceneRenderer,
+<a href=#156 id=156 data-nosnippet>156</a>    device: <span class="kw-2">&amp;</span>wgpu::Device,
+<a href=#157 id=157 data-nosnippet>157</a>    queue: <span class="kw-2">&amp;</span>wgpu::Queue,
+<a href=#158 id=158 data-nosnippet>158</a>) -&gt; u64 {
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">let </span><span class="kw-2">mut </span>writes = <span class="number">0</span>;
+<a href=#160 id=160 data-nosnippet>160</a>    {
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">let </span>blend = props.blend_prop(id, frame);
+<a href=#162 id=162 data-nosnippet>162</a>        <span class="comment">// The rig's render half takes them (#1744); a build without it
+<a href=#163 id=163 data-nosnippet>163</a>        // draws no skinned mesh, so they go nowhere
+<a href=#164 id=164 data-nosnippet>164</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>bones = <span class="kw">crate</span>::rig_bones::bones(renderer);
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">if let </span>(<span class="prelude-val">Some</span>(count), <span class="prelude-val">Some</span>(b)) = (blend.echo_count, bones.as_mut()) {
+<a href=#166 id=166 data-nosnippet>166</a>            b.set_entity_echo_count(blend.entity, count);
+<a href=#167 id=167 data-nosnippet>167</a>        }
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="kw">let </span>lighten = props.prop(id).echo_blend() == flint_procgen::EchoBlend::Lighten;
+<a href=#169 id=169 data-nosnippet>169</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(b) = bones.as_mut() {
+<a href=#170 id=170 data-nosnippet>170</a>            b.set_entity_echo_lighten(blend.entity, lighten);
+<a href=#171 id=171 data-nosnippet>171</a>        }
+<a href=#172 id=172 data-nosnippet>172</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(first) = blend.first_bone {
+<a href=#173 id=173 data-nosnippet>173</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(b) = bones.as_mut() {
+<a href=#174 id=174 data-nosnippet>174</a>                b.write_entity_bones(device, queue, blend.entity, first, <span class="kw-2">&amp;</span>frame.bones);
+<a href=#175 id=175 data-nosnippet>175</a>            }
+<a href=#176 id=176 data-nosnippet>176</a>            writes += <span class="number">1</span>;
+<a href=#177 id=177 data-nosnippet>177</a>        }
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="kw">if </span>blend.shadow_changed {
+<a href=#179 id=179 data-nosnippet>179</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(b) = bones.as_mut() {
+<a href=#180 id=180 data-nosnippet>180</a>                b.write_entity_shadow_bones(device, queue, blend.entity, <span class="kw-2">&amp;</span>frame.shadow_bones);
+<a href=#181 id=181 data-nosnippet>181</a>            }
+<a href=#182 id=182 data-nosnippet>182</a>            writes += <span class="number">1</span>;
+<a href=#183 id=183 data-nosnippet>183</a>        }
+<a href=#184 id=184 data-nosnippet>184</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(b) = bones.as_mut() {
+<a href=#185 id=185 data-nosnippet>185</a>            <span class="kw">for </span>(part, tint) <span class="kw">in </span><span class="kw-2">&amp;</span>frame.tints {
+<a href=#186 id=186 data-nosnippet>186</a>                b.set_entity_part_tint(blend.entity, <span class="kw-2">*</span>part, <span class="kw-2">*</span>tint);
+<a href=#187 id=187 data-nosnippet>187</a>            }
+<a href=#188 id=188 data-nosnippet>188</a>        }
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="comment">// The body's silhouette (#582); the cards keep their edges. A write of
+<a href=#190 id=190 data-nosnippet>190</a>        // what's there already changes nothing, so it can go every frame.
+<a href=#191 id=191 data-nosnippet>191</a>        </span><span class="kw">if let </span>(<span class="prelude-val">Some</span>((<span class="kw">_</span>, rig)), <span class="prelude-val">Some</span>(b)) = (props.rig_of(id), bones.as_mut()) {
+<a href=#192 id=192 data-nosnippet>192</a>            <span class="kw">let </span>softness = props.softness(id);
+<a href=#193 id=193 data-nosnippet>193</a>            <span class="kw">for </span>part <span class="kw">in </span>rig.body_parts() {
+<a href=#194 id=194 data-nosnippet>194</a>                b.set_entity_part_softness(blend.entity, part, softness);
+<a href=#195 id=195 data-nosnippet>195</a>            }
+<a href=#196 id=196 data-nosnippet>196</a>        }
+<a href=#197 id=197 data-nosnippet>197</a>    }
+<a href=#198 id=198 data-nosnippet>198</a>    writes
+<a href=#199 id=199 data-nosnippet>199</a>}
+<a href=#200 id=200 data-nosnippet>200</a>
+<a href=#201 id=201 data-nosnippet>201</a><span class="doccomment">/// Read an entity's `living_prop` component into a request for `spec_name`.
+<a href=#202 id=202 data-nosnippet>202</a>/// A bad field is named in the error, rather than quietly meaning its default.
+<a href=#203 id=203 data-nosnippet>203</a></span><span class="kw">pub fn </span>read_request(
+<a href=#204 id=204 data-nosnippet>204</a>    entity: flint_core::EntityId,
+<a href=#205 id=205 data-nosnippet>205</a>    entity_name: <span class="kw-2">&amp;</span>str,
+<a href=#206 id=206 data-nosnippet>206</a>    position: [f32; <span class="number">3</span>],
+<a href=#207 id=207 data-nosnippet>207</a>    spec_name: <span class="kw-2">&amp;</span>str,
+<a href=#208 id=208 data-nosnippet>208</a>    component: <span class="kw-2">&amp;</span>toml::Value,
+<a href=#209 id=209 data-nosnippet>209</a>) -&gt; <span class="prelude-ty">Result</span>&lt;LivingPropRequest, String&gt; {
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="kw">let </span>lineage_seed = <span class="kw">match </span>component.get(<span class="string">"lineage_seed"</span>) {
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="prelude-val">Some</span>(v) =&gt; <span class="prelude-val">Some</span>(
+<a href=#213 id=213 data-nosnippet>213</a>            v.as_integer()
+<a href=#214 id=214 data-nosnippet>214</a>                .and_then(|seed| u64::try_from(seed).ok())
+<a href=#215 id=215 data-nosnippet>215</a>                .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"lineage_seed {v} isn't a seed: it must be 0 or more"</span>))<span class="question-mark">?</span>,
+<a href=#216 id=216 data-nosnippet>216</a>        ),
+<a href=#217 id=217 data-nosnippet>217</a>    };
+<a href=#218 id=218 data-nosnippet>218</a>    <span class="kw">let </span>pose_ring = <span class="kw">match </span>component.get(<span class="string">"pose_ring"</span>) {
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="prelude-val">Some</span>(v) =&gt; <span class="prelude-val">Some</span>(
+<a href=#221 id=221 data-nosnippet>221</a>            v.as_integer()
+<a href=#222 id=222 data-nosnippet>222</a>                .and_then(|ring| u32::try_from(ring).ok())
+<a href=#223 id=223 data-nosnippet>223</a>                .filter(|ring| <span class="kw-2">*</span>ring &gt;= <span class="number">2</span>)
+<a href=#224 id=224 data-nosnippet>224</a>                .ok_or_else(|| {
+<a href=#225 id=225 data-nosnippet>225</a>                    <span class="macro">format!</span>(<span class="string">"pose_ring {v} is too small to blend: it must be 2 or more"</span>)
+<a href=#226 id=226 data-nosnippet>226</a>                })<span class="question-mark">?</span>,
+<a href=#227 id=227 data-nosnippet>227</a>        ),
+<a href=#228 id=228 data-nosnippet>228</a>    };
+<a href=#229 id=229 data-nosnippet>229</a>    <span class="kw">let </span>phase_offset = <span class="kw">match </span>component.get(<span class="string">"phase_offset"</span>) {
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="prelude-val">Some</span>(v) =&gt; <span class="prelude-val">Some</span>(
+<a href=#232 id=232 data-nosnippet>232</a>            toml_f32(v)
+<a href=#233 id=233 data-nosnippet>233</a>                .filter(|phase| phase.is_finite())
+<a href=#234 id=234 data-nosnippet>234</a>                .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"phase_offset {v} isn't a number"</span>))<span class="question-mark">?</span>,
+<a href=#235 id=235 data-nosnippet>235</a>        ),
+<a href=#236 id=236 data-nosnippet>236</a>    };
+<a href=#237 id=237 data-nosnippet>237</a>    <span class="kw">let </span>stagger = <span class="kw">match </span>component.get(<span class="string">"stagger"</span>) {
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#239 id=239 data-nosnippet>239</a>        <span class="prelude-val">Some</span>(v) =&gt; <span class="prelude-val">Some</span>(v.clone().try_into::&lt;Stagger&gt;().map_err(|<span class="kw">_</span>| {
+<a href=#240 id=240 data-nosnippet>240</a>            <span class="macro">format!</span>(<span class="string">"stagger {v} isn't one of \"none\", \"per_level\", \"per_branch\""</span>)
+<a href=#241 id=241 data-nosnippet>241</a>        })<span class="question-mark">?</span>),
+<a href=#242 id=242 data-nosnippet>242</a>    };
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="prelude-val">Ok</span>(LivingPropRequest {
+<a href=#244 id=244 data-nosnippet>244</a>        entity,
+<a href=#245 id=245 data-nosnippet>245</a>        entity_name: entity_name.to_string(),
+<a href=#246 id=246 data-nosnippet>246</a>        position,
+<a href=#247 id=247 data-nosnippet>247</a>        spec_name: spec_name.to_string(),
+<a href=#248 id=248 data-nosnippet>248</a>        lineage_seed,
+<a href=#249 id=249 data-nosnippet>249</a>        pose_ring,
+<a href=#250 id=250 data-nosnippet>250</a>        phase_offset,
+<a href=#251 id=251 data-nosnippet>251</a>        stagger,
+<a href=#252 id=252 data-nosnippet>252</a>    })
+<a href=#253 id=253 data-nosnippet>253</a>}
+<a href=#254 id=254 data-nosnippet>254</a>
+<a href=#255 id=255 data-nosnippet>255</a><span class="doccomment">/// Turn the world's `living_prop` entities into living props: register each
+<a href=#256 id=256 data-nosnippet>256</a>/// with the resolver, point its model at its lineage's mesh, and either build
+<a href=#257 id=257 data-nosnippet>257</a>/// everything now or queue it behind placeholders.
+<a href=#258 id=258 data-nosnippet>258</a></span><span class="kw">pub fn </span>resolve(
+<a href=#259 id=259 data-nosnippet>259</a>    world: <span class="kw-2">&amp;mut </span>FlintWorld,
+<a href=#260 id=260 data-nosnippet>260</a>    config: <span class="kw-2">&amp;</span>ModelLoadConfig,
+<a href=#261 id=261 data-nosnippet>261</a>    resolver: <span class="kw-2">&amp;mut </span>ProcGenResolver,
+<a href=#262 id=262 data-nosnippet>262</a>    living: <span class="kw-2">&amp;mut </span>LivingProps,
+<a href=#263 id=263 data-nosnippet>263</a>    sink: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>AssetSink,
+<a href=#264 id=264 data-nosnippet>264</a>    mode: ProcGenMode,
+<a href=#265 id=265 data-nosnippet>265</a>) {
+<a href=#266 id=266 data-nosnippet>266</a>    <span class="comment">// Not a single scan per frame: this is load, and it's all the cost a scene
+<a href=#267 id=267 data-nosnippet>267</a>    // with no living props pays.
+<a href=#268 id=268 data-nosnippet>268</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>assets: Vec&lt;(flint_core::EntityId, String)&gt; = Vec::new();
+<a href=#269 id=269 data-nosnippet>269</a>    <span class="kw">for </span>entity <span class="kw">in </span>world.all_entities() {
+<a href=#270 id=270 data-nosnippet>270</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(comps) = world.get_components(entity.id) <span class="kw">else </span>{
+<a href=#271 id=271 data-nosnippet>271</a>            <span class="kw">continue</span>;
+<a href=#272 id=272 data-nosnippet>272</a>        };
+<a href=#273 id=273 data-nosnippet>273</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(component) = comps.get(<span class="kw">crate</span>::components::LIVING_PROP) <span class="kw">else </span>{
+<a href=#274 id=274 data-nosnippet>274</a>            <span class="kw">continue</span>;
+<a href=#275 id=275 data-nosnippet>275</a>        };
+<a href=#276 id=276 data-nosnippet>276</a>        <span class="kw">let </span>name = <span class="kw-2">&amp;</span>entity.name;
+<a href=#277 id=277 data-nosnippet>277</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(spec_name) = world.view(entity.id, comp::MODEL).opt_str(<span class="string">"asset"</span>) <span class="kw">else </span>{
+<a href=#278 id=278 data-nosnippet>278</a>            <span class="macro">tracing::warn!</span>(<span class="string">"Living prop '{name}' has no model.asset naming its spec; ignoring it"</span>);
+<a href=#279 id=279 data-nosnippet>279</a>            <span class="kw">continue</span>;
+<a href=#280 id=280 data-nosnippet>280</a>        };
+<a href=#281 id=281 data-nosnippet>281</a>        <span class="kw">if </span>config.overrides.contains_key(spec_name) {
+<a href=#282 id=282 data-nosnippet>282</a>            <span class="macro">tracing::warn!</span>(
+<a href=#283 id=283 data-nosnippet>283</a>                <span class="string">"Living prop '{name}': the catalog has '{spec_name}', and a catalog entry can't \
+<a href=#284 id=284 data-nosnippet>284</a>                 live, so it stays a still model"
+<a href=#285 id=285 data-nosnippet>285</a>            </span>);
+<a href=#286 id=286 data-nosnippet>286</a>            <span class="kw">continue</span>;
+<a href=#287 id=287 data-nosnippet>287</a>        }
+<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>position = world
+<a href=#289 id=289 data-nosnippet>289</a>            .get_world_position(entity.id)
+<a href=#290 id=290 data-nosnippet>290</a>            .map_or([<span class="number">0.0</span>; <span class="number">3</span>], |p| [p.x, p.y, p.z]);
+<a href=#291 id=291 data-nosnippet>291</a>        <span class="kw">let </span>added = read_request(entity.id, name, position, spec_name, component)
+<a href=#292 id=292 data-nosnippet>292</a>            .and_then(|request| living.add_prop(resolver, request));
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">match </span>added {
+<a href=#294 id=294 data-nosnippet>294</a>            <span class="prelude-val">Ok</span>((<span class="kw">_</span>, asset)) =&gt; assets.push((entity.id, asset)),
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="prelude-val">Err</span>(reason) =&gt; {
+<a href=#296 id=296 data-nosnippet>296</a>                <span class="macro">tracing::warn!</span>(<span class="string">"Living prop '{name}' stays a still model: {reason}"</span>);
+<a href=#297 id=297 data-nosnippet>297</a>            }
+<a href=#298 id=298 data-nosnippet>298</a>        }
+<a href=#299 id=299 data-nosnippet>299</a>    }
+<a href=#300 id=300 data-nosnippet>300</a>    <span class="kw">if </span>assets.is_empty() {
+<a href=#301 id=301 data-nosnippet>301</a>        <span class="kw">return</span>;
+<a href=#302 id=302 data-nosnippet>302</a>    }
+<a href=#303 id=303 data-nosnippet>303</a>
+<a href=#304 id=304 data-nosnippet>304</a>    <span class="kw">for </span>(id, asset) <span class="kw">in </span><span class="kw-2">&amp;</span>assets {
+<a href=#305 id=305 data-nosnippet>305</a>        <span class="kw">let </span>model = world
+<a href=#306 id=306 data-nosnippet>306</a>            .get_component_mut(<span class="kw-2">*</span>id, comp::MODEL)
+<a href=#307 id=307 data-nosnippet>307</a>            .and_then(|model| model.as_table_mut());
+<a href=#308 id=308 data-nosnippet>308</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(model) = model {
+<a href=#309 id=309 data-nosnippet>309</a>            model.insert(<span class="string">"asset"</span>.into(), toml::Value::String(asset.clone()));
+<a href=#310 id=310 data-nosnippet>310</a>            model.insert(<span class="string">"runtime"</span>.into(), toml::Value::Boolean(<span class="bool-val">true</span>));
+<a href=#311 id=311 data-nosnippet>311</a>        }
+<a href=#312 id=312 data-nosnippet>312</a>    }
+<a href=#313 id=313 data-nosnippet>313</a>
+<a href=#314 id=314 data-nosnippet>314</a>    <span class="kw">let </span>props = <span class="kw-2">&amp;*</span>living;
+<a href=#315 id=315 data-nosnippet>315</a>    <span class="macro">tracing::debug!</span>(target: <span class="string">"load"</span>,
+<a href=#316 id=316 data-nosnippet>316</a>        <span class="string">"[living] {} prop(s) on {} lineage(s)"</span>,
+<a href=#317 id=317 data-nosnippet>317</a>        props.props().len(),
+<a href=#318 id=318 data-nosnippet>318</a>        props.lineage_count()
+<a href=#319 id=319 data-nosnippet>319</a>    );
+<a href=#320 id=320 data-nosnippet>320</a>    <span class="kw">match </span>mode {
+<a href=#321 id=321 data-nosnippet>321</a>        ProcGenMode::Immediate =&gt; {
+<a href=#322 id=322 data-nosnippet>322</a>            <span class="kw">let </span>started = web_time::Instant::now();
+<a href=#323 id=323 data-nosnippet>323</a>            <span class="kw">let </span>done = living.make_now(resolver);
+<a href=#324 id=324 data-nosnippet>324</a>            apply_lineages(<span class="kw-2">&amp;</span>done, sink);
+<a href=#325 id=325 data-nosnippet>325</a>            <span class="kw">let </span>props = <span class="kw-2">&amp;*</span>living;
+<a href=#326 id=326 data-nosnippet>326</a>            <span class="kw">let </span>poses: usize = props.props().iter().map(|p| p.ready()).sum();
+<a href=#327 id=327 data-nosnippet>327</a>            <span class="macro">tracing::debug!</span>(target: <span class="string">"load"</span>,
+<a href=#328 id=328 data-nosnippet>328</a>                <span class="string">"[living] {} lineage(s) and {poses} poses in {:.0} ms"</span>,
+<a href=#329 id=329 data-nosnippet>329</a>                done.len(),
+<a href=#330 id=330 data-nosnippet>330</a>                started.elapsed().as_secs_f64() * <span class="number">1e3</span>,
+<a href=#331 id=331 data-nosnippet>331</a>            );
+<a href=#332 id=332 data-nosnippet>332</a>        }
+<a href=#333 id=333 data-nosnippet>333</a>        ProcGenMode::Deferred =&gt; {
+<a href=#334 id=334 data-nosnippet>334</a>            <span class="kw">let </span><span class="kw-2">mut </span>uploaded: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = Vec::new();
+<a href=#335 id=335 data-nosnippet>335</a>            <span class="kw">for </span>(<span class="kw">_</span>, asset) <span class="kw">in </span><span class="kw-2">&amp;</span>assets {
+<a href=#336 id=336 data-nosnippet>336</a>                <span class="kw">if </span>!uploaded.contains(<span class="kw-2">&amp;</span>asset.as_str()) {
+<a href=#337 id=337 data-nosnippet>337</a>                    sink.upload_placeholder(asset, AssetKind::Model);
+<a href=#338 id=338 data-nosnippet>338</a>                    uploaded.push(asset);
+<a href=#339 id=339 data-nosnippet>339</a>                }
+<a href=#340 id=340 data-nosnippet>340</a>            }
+<a href=#341 id=341 data-nosnippet>341</a>        }
+<a href=#342 id=342 data-nosnippet>342</a>    }
+<a href=#343 id=343 data-nosnippet>343</a>}
+<a href=#344 id=344 data-nosnippet>344</a>
+<a href=#345 id=345 data-nosnippet>345</a><span class="doccomment">/// Send up finished lineages: the mesh once, and rest bones for each prop. One
+<a href=#346 id=346 data-nosnippet>346</a>/// that couldn't be made leaves a placeholder under its name.
+<a href=#347 id=347 data-nosnippet>347</a></span><span class="kw">pub fn </span>apply_lineages(done: <span class="kw-2">&amp;</span>[LineageDone], sink: <span class="kw-2">&amp;mut </span><span class="kw">dyn </span>AssetSink) {
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="macro">flint_core::scope!</span>(<span class="string">"living::upload_lineages"</span>, done.len());
+<a href=#349 id=349 data-nosnippet>349</a>    <span class="kw">for </span>lineage <span class="kw">in </span>done {
+<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>lineage.rig {
+<a href=#351 id=351 data-nosnippet>351</a>            <span class="prelude-val">Ok</span>(rig) =&gt; {
+<a href=#352 id=352 data-nosnippet>352</a>                sink.upload_living(<span class="kw-2">&amp;</span>lineage.asset_name, rig);
+<a href=#353 id=353 data-nosnippet>353</a>                <span class="kw">for </span>entity <span class="kw">in </span><span class="kw-2">&amp;</span>lineage.entities {
+<a href=#354 id=354 data-nosnippet>354</a>                    sink.upload_bones(<span class="kw-2">*</span>entity, <span class="kw-2">&amp;</span>lineage.asset_name, <span class="kw-2">&amp;</span>lineage.rest_palette);
+<a href=#355 id=355 data-nosnippet>355</a>                }
+<a href=#356 id=356 data-nosnippet>356</a>            }
+<a href=#357 id=357 data-nosnippet>357</a>            <span class="prelude-val">Err</span>(reason) =&gt; {
+<a href=#358 id=358 data-nosnippet>358</a>                <span class="macro">tracing::warn!</span>(
+<a href=#359 id=359 data-nosnippet>359</a>                    <span class="string">"Couldn't build living lineage '{}': {reason}; showing a placeholder"</span>,
+<a href=#360 id=360 data-nosnippet>360</a>                    lineage.asset_name
+<a href=#361 id=361 data-nosnippet>361</a>                );
+<a href=#362 id=362 data-nosnippet>362</a>                sink.upload_placeholder(<span class="kw-2">&amp;</span>lineage.asset_name, AssetKind::Model);
+<a href=#363 id=363 data-nosnippet>363</a>            }
+<a href=#364 id=364 data-nosnippet>364</a>        }
+<a href=#365 id=365 data-nosnippet>365</a>    }
+<a href=#366 id=366 data-nosnippet>366</a>}
+<a href=#367 id=367 data-nosnippet>367</a>
+<a href=#368 id=368 data-nosnippet>368</a><span class="doccomment">/// The `[living]` lines `--exit-after` prints, so a run can be read headlessly:
+<a href=#369 id=369 data-nosnippet>369</a>/// whether the rings stayed full and whether they kept to the budget.
+<a href=#370 id=370 data-nosnippet>370</a></span><span class="kw">pub fn </span>report(
+<a href=#371 id=371 data-nosnippet>371</a>    stats: <span class="kw-2">&amp;</span>LivingStats,
+<a href=#372 id=372 data-nosnippet>372</a>    prop_count: usize,
+<a href=#373 id=373 data-nosnippet>373</a>    lineages: usize,
+<a href=#374 id=374 data-nosnippet>374</a>    ring: usize,
+<a href=#375 id=375 data-nosnippet>375</a>    budget_ms: f64,
+<a href=#376 id=376 data-nosnippet>376</a>) -&gt; [String; <span class="number">3</span>] {
+<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">let </span>avg = stats.total_ms / stats.frames.max(<span class="number">1</span>) <span class="kw">as </span>f64;
+<a href=#378 id=378 data-nosnippet>378</a>    [
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">format!</span>(
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="string">"[living] {prop_count} props on {lineages} lineages, {ring} poses a ring: {} of {} frames \
+<a href=#381 id=381 data-nosnippet>381</a>             ended full, never more than {} short, {} frames missing a pose in use"</span>,
+<a href=#382 id=382 data-nosnippet>382</a>            stats.frames_full, stats.frames, stats.most_short, stats.frames_starved,
+<a href=#383 id=383 data-nosnippet>383</a>        ),
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="macro">format!</span>(
+<a href=#385 id=385 data-nosnippet>385</a>            <span class="string">"[living] {} poses made, {} from cache, {} failed: avg {avg:.2} ms/frame, worst {:.2} ms, \
+<a href=#386 id=386 data-nosnippet>386</a>             budget {budget_ms:.0} ms, over it on {} frames"</span>,
+<a href=#387 id=387 data-nosnippet>387</a>            stats.poses_made, stats.poses_from_cache, stats.pose_failures, stats.worst_ms,
+<a href=#388 id=388 data-nosnippet>388</a>            stats.frames_over_budget,
+<a href=#389 id=389 data-nosnippet>389</a>        ),
+<a href=#390 id=390 data-nosnippet>390</a>        <span class="macro">format!</span>(
+<a href=#391 id=391 data-nosnippet>391</a>            <span class="string">"[living] blending and upload: avg {:.3} ms/frame, worst {:.2} ms, over 1 ms on {} \
+<a href=#392 id=392 data-nosnippet>392</a>             frames, {:.1} bone writes a frame, {} kept their last bones for want of a pose"</span>,
+<a href=#393 id=393 data-nosnippet>393</a>            stats.blend_total_ms / stats.blend_frames.max(<span class="number">1</span>) <span class="kw">as </span>f64,
+<a href=#394 id=394 data-nosnippet>394</a>            stats.blend_worst_ms,
+<a href=#395 id=395 data-nosnippet>395</a>            stats.blend_frames_over_1ms,
+<a href=#396 id=396 data-nosnippet>396</a>            stats.bone_writes <span class="kw">as </span>f64 / stats.blend_frames.max(<span class="number">1</span>) <span class="kw">as </span>f64,
+<a href=#397 id=397 data-nosnippet>397</a>            stats.blends_starved,
+<a href=#398 id=398 data-nosnippet>398</a>        ),
+<a href=#399 id=399 data-nosnippet>399</a>    ]
+<a href=#400 id=400 data-nosnippet>400</a>}
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a><span class="doccomment">/// The `[living]` line for a run whose knobs were turned, if any were.
+<a href=#403 id=403 data-nosnippet>403</a></span><span class="kw">pub fn </span>knobs_report(stats: <span class="kw-2">&amp;</span>LivingStats, props: <span class="kw-2">&amp;</span>LivingProps) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">let </span>waiting = props.props().iter().filter(|p| p.is_waiting()).count();
+<a href=#405 id=405 data-nosnippet>405</a>    (stats.poses_reheld &gt; <span class="number">0 </span>|| waiting &gt; <span class="number">0</span>).then(|| {
+<a href=#406 id=406 data-nosnippet>406</a>        <span class="macro">format!</span>(
+<a href=#407 id=407 data-nosnippet>407</a>            <span class="string">"[living] knobs: {} poses held again at a new variance, {waiting} props still waiting \
+<a href=#408 id=408 data-nosnippet>408</a>             on poses for new clocks"</span>,
+<a href=#409 id=409 data-nosnippet>409</a>            stats.poses_reheld,
+<a href=#410 id=410 data-nosnippet>410</a>        )
+<a href=#411 id=411 data-nosnippet>411</a>    })
+<a href=#412 id=412 data-nosnippet>412</a>}
+<a href=#413 id=413 data-nosnippet>413</a>
+<a href=#414 id=414 data-nosnippet>414</a><span class="doccomment">/// The `[wooze]` line `--exit-after` prints: how far apart the field has put the
+<a href=#415 id=415 data-nosnippet>415</a>/// props, knob by knob, so that a run says whether its zones reached anything.
+<a href=#416 id=416 data-nosnippet>416</a></span><span class="kw">pub fn </span>wooze_report(field: <span class="kw-2">&amp;</span>WoozeField, props: <span class="kw-2">&amp;</span>LivingProps) -&gt; String {
+<a href=#417 id=417 data-nosnippet>417</a>    <span class="kw">let </span>range = |read: <span class="kw">fn</span>(<span class="kw-2">&amp;</span>flint_wooze::WoozeSample) -&gt; f32| {
+<a href=#418 id=418 data-nosnippet>418</a>        props
+<a href=#419 id=419 data-nosnippet>419</a>            .props()
+<a href=#420 id=420 data-nosnippet>420</a>            .iter()
+<a href=#421 id=421 data-nosnippet>421</a>            .map(|p| read(<span class="kw-2">&amp;</span>p.wooze()))
+<a href=#422 id=422 data-nosnippet>422</a>            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), value| {
+<a href=#423 id=423 data-nosnippet>423</a>                (lo.min(value), hi.max(value))
+<a href=#424 id=424 data-nosnippet>424</a>            })
+<a href=#425 id=425 data-nosnippet>425</a>    };
+<a href=#426 id=426 data-nosnippet>426</a>    <span class="kw">let </span>[step, glide, amplitude, jitter] = [
+<a href=#427 id=427 data-nosnippet>427</a>        range(|s| s.step),
+<a href=#428 id=428 data-nosnippet>428</a>        range(|s| s.glide),
+<a href=#429 id=429 data-nosnippet>429</a>        range(|s| s.amplitude),
+<a href=#430 id=430 data-nosnippet>430</a>        range(|s| s.jitter),
+<a href=#431 id=431 data-nosnippet>431</a>    ];
+<a href=#432 id=432 data-nosnippet>432</a>    <span class="macro">format!</span>(
+<a href=#433 id=433 data-nosnippet>433</a>        <span class="string">"[wooze] {} zones over {} props: step {:.2}..{:.2}, glide {:.2}..{:.2}, amplitude \
+<a href=#434 id=434 data-nosnippet>434</a>         {:.2}..{:.2}, jitter {:.2}..{:.2}"</span>,
+<a href=#435 id=435 data-nosnippet>435</a>        field.zones().len(),
+<a href=#436 id=436 data-nosnippet>436</a>        props.props().len(),
+<a href=#437 id=437 data-nosnippet>437</a>        step.<span class="number">0</span>,
+<a href=#438 id=438 data-nosnippet>438</a>        step.<span class="number">1</span>,
+<a href=#439 id=439 data-nosnippet>439</a>        glide.<span class="number">0</span>,
+<a href=#440 id=440 data-nosnippet>440</a>        glide.<span class="number">1</span>,
+<a href=#441 id=441 data-nosnippet>441</a>        amplitude.<span class="number">0</span>,
+<a href=#442 id=442 data-nosnippet>442</a>        amplitude.<span class="number">1</span>,
+<a href=#443 id=443 data-nosnippet>443</a>        jitter.<span class="number">0</span>,
+<a href=#444 id=444 data-nosnippet>444</a>        jitter.<span class="number">1</span>,
+<a href=#445 id=445 data-nosnippet>445</a>    )
+<a href=#446 id=446 data-nosnippet>446</a>}
+</code></pre></div></section></main></body></html>

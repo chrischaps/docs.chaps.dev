@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["apply_mode"],"mod":["player","reality"],"static":["MODE_STYLES","STYLES"]};

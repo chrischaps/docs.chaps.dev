@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LEGACY_KEYS","ORDER","PACKAGE_NAME"],"fn":["shader"],"mod":["player"],"static":["STYLE"],"struct":["ContourUniforms"]};

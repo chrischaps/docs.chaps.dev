@@ -104,7 +104,7 @@
 <a href=#28 id=28 data-nosnippet>28</a>//!
 <a href=#29 id=29 data-nosnippet>29</a>//! **What the copies cost on the GPU** (#1160): each copy is bracketed by
 <a href=#30 id=30 data-nosnippet>30</a>//! two timestamps of the capture's own query set (`CopyTimer`), not the
-<a href=#31 id=31 data-nosnippet>31</a>//! frame's [`GpuTimer`](crate::GpuTimer), whose 32 scopes a frame belong to
+<a href=#31 id=31 data-nosnippet>31</a>//! frame's [`GpuTimer`](crate::GpuTimer), whose scopes (`MAX_SCOPES`) belong to
 <a href=#32 id=32 data-nosnippet>32</a>//! the passes; a capture makes 17-29 copies. Each pair is resolved in the
 <a href=#33 id=33 data-nosnippet>33</a>//! frame's encoder right after its copy, so no submission is added (#139),
 <a href=#34 id=34 data-nosnippet>34</a>//! and read back with the images. A device without `TIMESTAMP_QUERY`
@@ -113,7 +113,7 @@
 <a href=#37 id=37 data-nosnippet>37</a>//! [`SceneRenderer::capture_next_frame`]: crate::SceneRenderer::capture_next_frame
 <a href=#38 id=38 data-nosnippet>38</a>
 <a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">use </span><span class="kw">crate</span>::frame_capture::{ImageDescription, LoggedPass};
-<a href=#40 id=40 data-nosnippet>40</a><span class="kw">use </span><span class="kw">crate</span>::gpu_counts::CountedDevice;
+<a href=#40 id=40 data-nosnippet>40</a><span class="kw">use </span><span class="kw">crate</span>::gpu_counts::{CountedBuffer, CountedDevice};
 <a href=#41 id=41 data-nosnippet>41</a><span class="kw">use </span>std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 <a href=#42 id=42 data-nosnippet>42</a><span class="kw">use </span>std::sync::Arc;
 <a href=#43 id=43 data-nosnippet>43</a><span class="kw">use </span>web_time::Instant;
@@ -220,8 +220,8 @@
 <a href=#144 id=144 data-nosnippet>144</a>/// into 16 bytes of `readback`, which is mapped with the images.
 <a href=#145 id=145 data-nosnippet>145</a></span><span class="kw">struct </span>CopyTimer {
 <a href=#146 id=146 data-nosnippet>146</a>    queries: wgpu::QuerySet,
-<a href=#147 id=147 data-nosnippet>147</a>    resolve: wgpu::Buffer,
-<a href=#148 id=148 data-nosnippet>148</a>    readback: wgpu::Buffer,
+<a href=#147 id=147 data-nosnippet>147</a>    resolve: CountedBuffer,
+<a href=#148 id=148 data-nosnippet>148</a>    readback: CountedBuffer,
 <a href=#149 id=149 data-nosnippet>149</a>    <span class="doccomment">/// Copies timed so far this frame.
 <a href=#150 id=150 data-nosnippet>150</a>    </span>used: u32,
 <a href=#151 id=151 data-nosnippet>151</a>}
@@ -309,7 +309,7 @@
 <a href=#233 id=233 data-nosnippet>233</a>    <span class="doccomment">/// Bytes per row in the buffer (aligned) and per row of texels.
 <a href=#234 id=234 data-nosnippet>234</a>    </span>padded_row: u32,
 <a href=#235 id=235 data-nosnippet>235</a>    row: u32,
-<a href=#236 id=236 data-nosnippet>236</a>    buffer: wgpu::Buffer,
+<a href=#236 id=236 data-nosnippet>236</a>    buffer: CountedBuffer,
 <a href=#237 id=237 data-nosnippet>237</a>    <span class="doccomment">/// Its slot in the capture's `CopyTimer`, when it was timed.
 <a href=#238 id=238 data-nosnippet>238</a>    </span>timed: <span class="prelude-ty">Option</span>&lt;u32&gt;,
 <a href=#239 id=239 data-nosnippet>239</a>}

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["bind"],"static":["PACKAGE"],"struct":["Rig2dPackage"]};

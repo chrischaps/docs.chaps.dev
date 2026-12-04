@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Backdrop"],"fn":["editor"],"struct":["EmitterView","ParticleEditApp","PlayState","UiActions"],"type":["ParticleEditArgs"]};

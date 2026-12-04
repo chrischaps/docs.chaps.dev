@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The frame’s tear (#397, #746): `tear_mask_at(uv, aspect, tear)`, the mask the composite, the style mask, a style’s `blend_source = &#34;tear&#34;` and the reality styles all cut along, with the noise under it (`hash2`, `value_noise`, `fbm`; the composite’s grain hashes with `hash2`). The tear’s `vec4` is `postprocess::tear_params`. Public since #1912, so a style that leaves the kernel (ADR 0143) still tears where the frame does."><title>TEAR_MASK in flint_render::wgsl - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_render" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc constant"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">TEAR_MASK</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_render/index.html">flint_<wbr>render</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><div id="rustdoc-modnav"><h2><a href="index.html">In flint_<wbr>render::<wbr>wgsl</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_render</a>::<wbr><a href="index.html">wgsl</a></div><h1>Constant <span class="constant">TEAR_<wbr>MASK</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_render/wgsl.rs.html#77">Source</a> </span></div><pre class="rust item-decl"><code>pub const TEAR_MASK: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.99.1/std/primitive.str.html">str</a> = &quot;// The frame\&#39;s tear (`[post_process] tear`, #746; render modes 1-4 and 6\r\n// before it), shared by the blend draw, which shows a whole-frame style\r\n// with `blend_source = \&quot;tear\&quot;` only inside it (stylize/blend.rs), and the\r\n// style mask, which multiplies it into the blend of entities whose style\r\n// follows it (#397). One copy, so the two can\&#39;t drift: a styled prop turns\r\n// exactly where the frame tears. Rust prepends this file to each\r\n// (`TEAR_MASK_WGSL`); WGSL has no include.\r\n//\r\n// Noise ported from ocean_shader.wgsl: Hoskins-style sinless hash so\r\n// large time-drifted coords don\&#39;t degenerate. The composite\&#39;s film grain,\r\n// the reveal\&#39;s edge and the reality styles (matrix, underwater) use these\r\n// too.\r\nfn hash2(p: vec2&lt;f32&gt;) -&gt; f32 {\r\n    var p3 = fract(vec3&lt;f32&gt;(p.x, p.y, p.x) * 0.1031);\r\n    p3 += dot(p3, p3.yzx + 33.33);\r\n    return fract((p3.x + p3.y) * p3.z);\r\n}\r\n\r\nfn value_noise(p: vec2&lt;f32&gt;) -&gt; f32 {\r\n    let i = floor(p);\r\n    let f = fract(p);\r\n    let u = f * f * (3.0 - 2.0 * f);\r\n    let a = hash2(i);\r\n    let b = hash2(i + vec2&lt;f32&gt;(1.0, 0.0));\r\n    let c = hash2(i + vec2&lt;f32&gt;(0.0, 1.0));\r\n    let d = hash2(i + vec2&lt;f32&gt;(1.0, 1.0));\r\n    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);\r\n}\r\n\r\nfn fbm(p: vec2&lt;f32&gt;) -&gt; f32 {\r\n    var v = 0.0;\r\n    var a = 0.5;\r\n    var q = p;\r\n    for (var i = 0; i &lt; 3; i = i + 1) {\r\n        v += a * value_noise(q);\r\n        q = q * 2.13 + vec2&lt;f32&gt;(17.0, 9.2);\r\n        a *= 0.5;\r\n    }\r\n    return v;\r\n}\r\n\r\n// Where the other reality shows through: 1 = torn, 0 = normal view, at\r\n// screen `uv` (0..1, y down) of a frame `aspect` = width / height wide.\r\n// `tear` is `postprocess::tear_params`: x = the amount (`tear`), y = the\r\n// scale (`tear_scale`), z = 1 for the iris (`tear_iris`), w = the post time.\r\n// Patches (z &lt; 0.5): drifting fbm patches whose coverage grows from\r\n// scattered holes to full-screen as the amount rises \u{2014} patch interiors are\r\n// fully torn so the effect reads as reality tearing, not a crossfade.\r\n// Iris: radial from screen center with an fbm-wobbled rim.\r\n// A scale of 0 or less gets the default 3 (#395): at ~0 the noise is one\r\n// value over the whole screen, so the sweep tears all or nothing.\r\nfn tear_mask_at(uv: vec2&lt;f32&gt;, aspect: f32, tear: vec4&lt;f32&gt;) -&gt; f32 {\r\n    let m = tear.x;\r\n    let t = tear.w;\r\n    var scale = tear.y;\r\n    if (scale &lt;= 0.0) { scale = 3.0; }\r\n    if (tear.z &lt; 0.5) {\r\n        let p = uv * vec2&lt;f32&gt;(aspect, 1.0) * scale\r\n            + vec2&lt;f32&gt;(t * 0.02, -t * 0.013);\r\n        // 3-octave fbm lives in ~[0, 0.875] with mean \u{2248} 0.44: sweep the\r\n        // threshold across that span so coverage tracks m, and pin\r\n        // the top so m = 1 is guaranteed fully torn.\r\n        let th = 0.44 + 0.4 * (1.0 - 2.0 * m);\r\n        let patches = smoothstep(th - 0.08, th + 0.08, fbm(p));\r\n        return max(patches, smoothstep(0.85, 1.0, m));\r\n    }\r\n    let d = length((uv - vec2&lt;f32&gt;(0.5, 0.5)) * vec2&lt;f32&gt;(aspect, 1.0));\r\n    let dir = normalize(uv - vec2&lt;f32&gt;(0.5, 0.5) + vec2&lt;f32&gt;(0.0001, 0.0));\r\n    let wobble = (fbm(dir * 3.0 + vec2&lt;f32&gt;(t * 0.1, 0.0)) - 0.5) * 0.1;\r\n    let r0 = m * (0.5 * aspect + 0.65) + wobble;\r\n    return smoothstep(r0, r0 - 0.15, d);\r\n}\r\n&quot;;</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The frame’s tear (#397, #746): <code>tear_mask_at(uv, aspect, tear)</code>, the
+mask the composite, the style mask, a style’s <code>blend_source = "tear"</code>
+and the reality styles all cut along, with the noise under it (<code>hash2</code>,
+<code>value_noise</code>, <code>fbm</code>; the composite’s grain hashes with <code>hash2</code>). The
+tear’s <code>vec4</code> is <code>postprocess::tear_params</code>. Public since #1912, so a
+style that leaves the kernel (ADR 0143) still tears where the frame does.</p>
+</div></details></section></div></main></body></html>

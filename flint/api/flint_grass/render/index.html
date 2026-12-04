@@ -1,0 +1,112 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The grass package’s render half (ADR 0141, #1742): the grass’s compute and draw pipelines, its two shaders and every buffer they read, which flint-render held until this move. Behind the crate’s `render` feature, which its `player` part turns on, so a game with `grass = false` links no grass pipeline and its renderer names none."><title>flint_grass::render - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="flint_grass" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module render</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../flint_grass/index.html">flint_<wbr>grass</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module render</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#constants" title="Constants">Constants</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate flint_<wbr>grass</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">flint_grass</a></div><h1>Module <span>render</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/flint_grass/render/mod.rs.html#1-639">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The grass package’s render half (ADR 0141, #1742): the grass’s compute
+and draw pipelines, its two shaders and every buffer they read, which
+flint-render held until this move. Behind the crate’s <code>render</code> feature,
+which its <code>player</code> part turns on, so a game with <code>grass = false</code> links
+no grass pipeline and its renderer names none.</p>
+<p><a href="struct.GrassFeature.html" title="struct flint_grass::render::GrassFeature"><code>GrassFeature</code></a> is a <code>RenderFeature</code> with no draw kind: grass is no
+item. It records at three places, all labelled <code>Grass</code>, where the core’s
+grass ran:</p>
+<div><table><thead><tr><th>place</th><th>what</th></tr></thead><tbody>
+<tr><td><code>BeforeShadows</code></td><td>the compute that scatters this camera’s tufts and counts them into the indirect draws’ arguments (ADR 0092), refusing a pass knob’s repeat (it adds into its target)</td></tr>
+<tr><td><code>InShadows</code></td><td>the blades into the nearest sun cascades its shadows reach (<code>shadow_distance</code>, #1788), after the ground’s casters</td></tr>
+<tr><td><code>Scene(Ground(20))</code></td><td>the blades, after the terrain package’s chunks (<code>Ground(10)</code>): one draw it lists, for the description, a replay’s draw limit, the draw timer and the stats</td></tr>
+</tbody></table>
+</div>
+<p>It reads the scene’s <code>grass_ground</code> itself at the bind; a terrain’s grass
+comes from this package’s <code>[with.terrain]</code> part, over the scene’s
+ground. Its input is <a href="struct.GrassInput.html" title="struct flint_grass::render::GrassInput"><code>GrassInput</code></a> (the wind’s clock, the comb, the
+benders), lent by its player part; the comb of woozy grass comes from
+the living package’s beat, read by its <code>[with.living]</code> part.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.BoundGrass.html" title="struct flint_grass::render::BoundGrass">Bound<wbr>Grass</a></dt><dd>The grass a scene’s bind grew, and where its settings live (the grass
+panel’s commit writes them there).</dd><dt><a class="struct" href="struct.GrassEntityPosition.html" title="struct flint_grass::render::GrassEntityPosition">Grass<wbr>Entity<wbr>Position</a></dt><dd>Entity position for bend-on-contact (max 8).</dd><dt><a class="struct" href="struct.GrassFeature.html" title="struct flint_grass::render::GrassFeature">Grass<wbr>Feature</a></dt><dd>The grass’s render feature: the pipelines, the ground it grows on and
+every buffer the compute and the draws read.</dd><dt><a class="struct" href="struct.GrassGround.html" title="struct flint_grass::render::GrassGround">Grass<wbr>Ground</a></dt><dd>The ground a game grows grass on instead of a Flint terrain (ADR 0089).</dd><dt><a class="struct" href="struct.GrassInput.html" title="struct flint_grass::render::GrassInput">Grass<wbr>Input</a></dt><dd>What the grass reads of the frame (ADR 0141 section 6): lent by the
+package’s player part through <code>FrameInputs::features</code>. Absent, the wind
+runs on the frame’s sway clock (<code>FrameInputs::sway_time</code>, else <code>time</code>),
+nothing combs it and nothing bends it.</dd><dt><a class="struct" href="struct.GrassInstanceGpu.html" title="struct flint_grass::render::GrassInstanceGpu">Grass<wbr>Instance<wbr>Gpu</a></dt><dd>One tuft, written by the compute shader and read by the vertex shader.
+32 bytes — must match WGSL <code>GrassInstance</code> stride (vec3<f32> forces 16-byte alignment).</dd><dt><a class="struct" href="struct.LoadedGrassGround.html" title="struct flint_grass::render::LoadedGrassGround">Loaded<wbr>Grass<wbr>Ground</a></dt><dd>What <a href="fn.load_grass_ground_in.html" title="fn flint_grass::render::load_grass_ground_in"><code>load_grass_ground_in</code></a> set: the grass settings and the entity
+they came from (the player’s grass panel edits them).</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.GrassHeight.html" title="enum flint_grass::render::GrassHeight">Grass<wbr>Height</a></dt><dd>The height of a <a href="struct.GrassGround.html" title="struct flint_grass::render::GrassGround"><code>GrassGround</code></a>.</dd></dl><h2 id="constants" class="section-header">Constants<a href="#constants" class="anchor">§</a></h2><dl class="item-table"><dt><a class="constant" href="constant.BLADE_TRIANGLES.html" title="constant flint_grass::render::BLADE_TRIANGLES">BLADE_<wbr>TRIANGLES</a></dt><dd>Triangles in one blade: two a segment between rows, and the tip.</dd><dt><a class="constant" href="constant.GRASS_SHADOW_CASCADES.html" title="constant flint_grass::render::GRASS_SHADOW_CASCADES">GRASS_<wbr>SHADOW_<wbr>CASCADES</a></dt><dd>The most shadow cascades the grass casts into: the nearest ones.</dd><dt><a class="constant" href="constant.MAX_GRASS_ENTITIES.html" title="constant flint_grass::render::MAX_GRASS_ENTITIES">MAX_<wbr>GRASS_<wbr>ENTITIES</a></dt><dd>Maximum number of entities that can bend grass</dd><dt><a class="constant" href="constant.NAME.html" title="constant flint_grass::render::NAME">NAME</a></dt><dd>The package’s name: the feature’s, its capture section’s.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.load_grass_ground_in.html" title="fn flint_grass::render::load_grass_ground_in">load_<wbr>grass_<wbr>ground_<wbr>in</a></dt><dd>Load the first <code>grass_ground</code> entity’s mask and hand it to the renderer
+(ADR 0089). The ground is level at the entity’s <code>y</code>, from its <code>x</code>, <code>z</code>
+across <code>width</code> × <code>depth</code>. The mask is found by the project’s search
+(<code>Project::file_or_beside</code>), read through the vfs.</dd><dt><a class="fn" href="fn.load_scene_grass_ground.html" title="fn flint_grass::render::load_scene_grass_ground">load_<wbr>scene_<wbr>grass_<wbr>ground</a></dt><dd>Load a scene’s <code>grass_ground</code> into the grass feature <code>renderer</code>, finding the project from
+the scene’s path. Returns what was set, or <code>None</code> when the scene has no
+enabled <code>grass_ground</code> or its mask can’t be read (warned).</dd><dt><a class="fn" href="fn.render_source.html" title="fn flint_grass::render::render_source">render_<wbr>source</a></dt><dd>The blades’ module (#1742): shallow wooze’s noise first, for the comb of
+woozy grass (#252: grass and a bench standing in it are moved by one
+field), then the core’s lighting and vertex side (lanterns reach the
+blades through <code>local_lights.wgsl</code>, #1048), then the blades’ own stages.
+The bytes flint-render’s <code>wgsl_sources::GRASS</code> made, piece for piece.</dd></dl></section></div></main></body></html>

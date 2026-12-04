@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["KEPT_REPORTS"],"mod":["motion_hold"],"struct":["ComponentView","ComponentsMut","DynamicComponents","EntityInfo","FlintWorld","ReadReports"]};
+window.SIDEBAR_ITEMS = {"constant":["KEPT_REPORTS","WRITE_LOG"],"mod":["motion_hold"],"struct":["ComponentView","ComponentsMut","DynamicComponents","EntityInfo","FlintWorld","ReadReports","WriteMark"]};

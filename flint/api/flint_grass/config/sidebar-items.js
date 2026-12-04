@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DENSITY_SOURCE_FIELD","ENABLED_FIELD","GRASS_KEYS","LOD_FALLOFF","MAX_BLADES","PRESET_FIELD"],"enum":["DensitySource","GrassKind","GrassPreset","GrassValue"],"struct":["GrassConfig","GrassKey"]};

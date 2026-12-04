@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Living props and the wooze field as one of the player’s subsystems (ADR 0117, #724 step 3c): the props’ clock and the field it reads, the shading boil’s beats, shallow wooze and the field’s beat at the viewer (which woozy grass sways on: the grass package’s `[with.living]` part), the hand tuning and the A/B comparison, in one place a scene without them never runs."><title>flint_living::player::subsystem - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="flint_living" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.1 (58cf8f9c3 2026-10-13)" data-channel="1.99.1" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"><style>
+    /* Flint rustdoc theme overrides - match the mdBook dark theme */
+    :root {
+        --flint-ember: #E8913A;
+        --flint-ember-glow: #F0A050;
+        --flint-bg: #1a1a1a;
+        --flint-bg-deep: #141414;
+        --flint-border: #333333;
+    }
+
+    /* Navigation bar linking back to guide */
+    #flint-nav {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        background: var(--flint-bg-deep);
+        border-bottom: 1px solid var(--flint-border);
+        padding: 0.5em 1.2em;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 0.9em;
+        display: flex;
+        align-items: center;
+        gap: 1.5em;
+    }
+
+    #flint-nav a {
+        color: var(--flint-ember);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+
+    #flint-nav a:hover {
+        color: var(--flint-ember-glow);
+    }
+
+    #flint-nav .flint-nav-title {
+        font-weight: 700;
+        color: #e8e8e8;
+    }
+
+    #flint-nav .flint-nav-sep {
+        color: #555;
+    }
+
+    /* Override rustdoc dark theme colors */
+    body.rustdoc {
+        background-color: var(--flint-bg) !important;
+    }
+
+    /* Accent color overrides for links */
+    .rustdoc a {
+        color: var(--flint-ember) !important;
+    }
+
+    .rustdoc a:hover {
+        color: var(--flint-ember-glow) !important;
+    }
+
+    /* Code blocks left border */
+    .rustdoc pre {
+        border-left: 3px solid var(--flint-ember);
+    }
+
+    /* Sidebar active item */
+    .rustdoc .sidebar a.current {
+        color: var(--flint-ember) !important;
+    }
+</style>
+<div id="flint-nav">
+    <a href="/flint/" class="flint-nav-title">Flint Engine</a>
+    <span class="flint-nav-sep">/</span>
+    <a href="/flint/">Guide</a>
+    <span class="flint-nav-sep">/</span>
+    <span style="color: #999;">API Reference</span>
+</div>
+
+</head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module subsystem</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../flint_living/index.html">flint_<wbr>living</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module subsystem</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In flint_<wbr>living::<wbr>player</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">flint_living</a>::<wbr><a href="../index.html">player</a></div><h1>Module <span>subsystem</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/flint_living/player/subsystem.rs.html#1-727">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Living props and the wooze field as one of the player’s subsystems (ADR
+0117, #724 step 3c): the props’ clock and the field it reads, the shading
+boil’s beats, shallow wooze and the field’s beat at the viewer (which woozy
+grass sways on: the grass package’s <code>[with.living]</code> part), the hand tuning and the A/B
+comparison, in one place a scene without them never runs.</p>
+<p>The props themselves are a run resource (<code>crate::LivingProps</code> in
+<code>GameCore::resources</code>, ADR 0137 decision 2, #1550), posed by the procgen
+resolver beside them on its frame budget from its generators and specs;
+every hook reaches both through its context’s <code>resources</code> ([<code>props</code>],
+<a href="fn.props_and_resolver.html" title="fn flint_living::player::subsystem::props_and_resolver"><code>props_and_resolver</code></a>). The tuning and A/B code is <code>impl LivingSubsystem</code>
+in <code>living_tuning.rs</code> and <code>living_ab.rs</code>.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Capture.html" title="struct flint_living::player::subsystem::Capture">Capture</a></dt><dd>How a capture’s grove differs from the player’s: every pose a step asks
+for is made then, off the frame budget, since a pose arriving late would
+change the picture; the props are blended once, at the capture, not each
+step; and shallow wooze draws only in a capture of a moment (a plain
+render shows those meshes at rest, #215).</dd><dt><a class="struct" href="struct.CaptureWooze.html" title="struct flint_living::player::subsystem::CaptureWooze">Capture<wbr>Wooze</a></dt><dd>A capture’s wooze field (the scene’s <code>[wooze]</code> with any sweep’s knobs
+over it), which the living builder takes in a capture (#1252): the
+render stage’s living part puts it in the resources.</dd><dt><a class="struct" href="struct.LivingStart.html" title="struct flint_living::player::subsystem::LivingStart">Living<wbr>Start</a></dt><dd>What outlives one scene’s living subsystem, in the run’s resources: the
+presets <code>--compare</code> (or the panel) picked, and a comparison <code>--compare</code>
+asked to start once a scene has props (<code>--split</code>: split). Made from the
+launch’s flags the first time a scene is built (<a href="struct.LivingStart.html#method.of" title="associated function flint_living::player::subsystem::LivingStart::of"><code>LivingStart::of</code></a>),
+and each scene’s unloading puts back what its subsystem kept.</dd><dt><a class="struct" href="struct.LivingSubsystem.html" title="struct flint_living::player::subsystem::LivingSubsystem">Living<wbr>Subsystem</a></dt><dd>Living props’ and the wooze field’s state for one scene.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.living_of.html" title="fn flint_living::player::subsystem::living_of">living_<wbr>of</a></dt><dd>What <code>flint render</code> reads of a capture’s grove (#1252): the field’s
+clock and the blends the stage writes before each capture, through the
+capture’s subsystems and resources, which the render’s living part reads
+(<code>crate::cli</code>).</dd><dt><a class="fn" href="fn.props.html" title="fn flint_living::player::subsystem::props">props</a></dt><dd>The scene’s living props, in the run’s resources (#1550).</dd><dt><a class="fn" href="fn.props_and_resolver.html" title="fn flint_living::player::subsystem::props_and_resolver">props_<wbr>and_<wbr>resolver</a></dt><dd>The props and the procgen resolver that poses them, at once.</dd><dt><a class="fn" href="fn.props_mut.html" title="fn flint_living::player::subsystem::props_mut">props_<wbr>mut</a></dt><dt><a class="fn" href="fn.tables_of.html" title="fn flint_living::player::subsystem::tables_of">tables_<wbr>of</a></dt><dd>The scene’s <code>[living]</code> and <code>[wooze]</code>, read from its top-level tables as
+a host settled them (the <code>[wooze] preset</code> filled in).</dd><dt><a class="fn" href="fn.upload_living.html" title="fn flint_living::player::subsystem::upload_living">upload_<wbr>living</a></dt><dd>Blend every prop where its clock stands and write what moved, as a
+frame of the player does.</dd><dt><a class="fn" href="fn.wooze_of.html" title="fn flint_living::player::subsystem::wooze_of">wooze_<wbr>of</a></dt><dd>The wooze field and the time its clock has reached, with one.</dd></dl></section></div></main></body></html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["BAKE_REVISION","CACHE_EXTENSION"],"enum":["Baked","SplatMap"],"fn":["baked","cache_dir","decode_maps","encode_maps","footprint","forget_bakes","from_scene_dir","made_from","make_terrain","png_height","spec_path"],"struct":["BakeKey","MadeTerrain","Recipe","SpecSource"]};

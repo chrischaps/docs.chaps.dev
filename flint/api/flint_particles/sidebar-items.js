@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["DEFAULT_SEED"],"mod":["curves","effect","emitter","loader","noise","particle","rand","sim","sync"],"struct":["ParticleSystem"]};
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_SEED","PACKAGE_NAME","POLICY"],"fn":["of","of_mut","point"],"mod":["cli","curves","effect","emitter","extends","frame","loader","noise","particle","player","rand","render","sim","sync"],"struct":["CaptureDrawn","ParticleSystem"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["PREVIEW_ASSET"],"fn":["build_mesh_world","slug"],"mod":["cli","gen"],"struct":["Provenance","WrittenFile"]};

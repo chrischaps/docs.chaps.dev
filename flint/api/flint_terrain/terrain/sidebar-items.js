@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["HeightGrid","Terrain","TerrainConfig"]};
+window.SIDEBAR_ITEMS = {"constant":["SPEC_KEYS"],"struct":["HeightGrid","LayerSurface","Terrain","TerrainConfig"]};

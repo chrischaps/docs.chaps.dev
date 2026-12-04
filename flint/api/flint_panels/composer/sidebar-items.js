@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PanelEdit"],"fn":["edit"],"struct":["PanelComposer"]};

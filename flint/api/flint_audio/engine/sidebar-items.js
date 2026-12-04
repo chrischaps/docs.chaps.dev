@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["DECODE_NOW_BYTES","DEFAULT_DISTANCES","DEFAULT_ROLLOFF","MAX_ONESHOTS_PER_SOUND","SOUND_EXTENSIONS","STEAL_FADE"],"enum":["Unhosted"],"fn":["amplitude_to_db"],"struct":["AudioEngine","KeyedPlay","MixCounts"],"type":["AudioBackend"]};
+window.SIDEBAR_ITEMS = {"constant":["DECODE_NOW_BYTES","DEFAULT_DISTANCES","DEFAULT_ROLLOFF","MAX_ONESHOTS_PER_SOUND","SOUND_EXTENSIONS","STEAL_FADE"],"enum":["Unhosted"],"fn":["amplitude_to_db","of_mut"],"struct":["AudioEngine","KeyedPlay","MixCounts"],"type":["AudioBackend"]};

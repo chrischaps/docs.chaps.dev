@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["bind_with","read_with"],"struct":["BindCtx","GroundCtx","GroundPoint","GroundTile","SceneBinders","SceneGround","SplatWeights"],"type":["BindScene","GrowOnGround","ReadGround"]};

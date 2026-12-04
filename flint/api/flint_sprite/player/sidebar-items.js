@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MODULE"],"static":["PACKAGE","SCREEN_UI_MODULE","SPRITE_MODULE"],"struct":["ScreenUiModule","SpriteModule","SpritePackage"]};

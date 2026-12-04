@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["apply_preset_file","settle_scene","wooze_knobs_of"],"struct":["WoozeRules"],"trait":["SampleKnob","WoozeTable"]};

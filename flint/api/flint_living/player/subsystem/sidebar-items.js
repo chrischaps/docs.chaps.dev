@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["living_of","props","props_and_resolver","props_mut","tables_of","upload_living","wooze_of"],"struct":["Capture","CaptureWooze","LivingStart","LivingSubsystem"]};

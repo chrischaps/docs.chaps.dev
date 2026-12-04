@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ALPHA_TEST","DILATE_STEPS","SMALLEST_VIEW","SUPERSAMPLE"],"fn":["bake","frame_basis","frame_direction","hemi_oct_decode","hemi_oct_encode"],"struct":["BakeMaterial","BakeTexture","BakeTriangle","ImpostorImages","ImpostorShape"]};
